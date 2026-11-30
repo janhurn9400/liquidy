@@ -63,16 +63,22 @@ private val SERIF = FontFamily(Typeface.create("serif", Typeface.BOLD))
  */
 fun DrawScope.drawLockClock(time: String, measurer: TextMeasurer, density: Float, cx: Float, top: Float, tallH: Float, maxW: Float,
                             alpha: Float = 1f, font: Int = LockStyle.font, weight: Float = LockStyle.weight,
-                            colour: Color = LockStyle.clockColour, solid: Boolean = LockStyle.solid): Float {
+                            colour: Color = LockStyle.clockColour, solid: Boolean = LockStyle.solid,
+                            /** the edit view's clock handle: height × this, widths unchanged (LockStyle.height) */
+                            heightScale: Float = LockStyle.height): Float {
     val body = if (solid) 1f else NcLayout.clockBody.value
     when (font) {
         0, 2 -> {
-            var h = tallH
+            // the original narrows a little as it gets lower (≈ 2 % at the lowest, T-NC.clockNarrow)
+            val lowest = NcLayout.clockHMinScale.value
+            val low = ((1f - heightScale) / (1f - lowest)).coerceIn(0f, 1f)
+            var wh = tallH * (1f - NcLayout.clockHandleNarrow.value * low)
             val share = STROKE_MIN + (STROKE_MAX - STROKE_MIN) * weight
-            val need = glassClockWidth(time, h, density)
-            if (need > maxW) h *= maxW / need
-            val w = glassClockWidth(time, h, density)
-            drawGlassClock(time, Offset(cx - w / 2, top), h, density, alpha, share, colour, if (font == 2) 0f else body)
+            val need = glassClockWidth(time, wh, density)
+            if (need > maxW) wh *= maxW / need
+            val h = wh * heightScale
+            val w = glassClockWidth(time, h, density, wh)
+            drawGlassClock(time, Offset(cx - w / 2, top), h, density, alpha, share, colour, if (font == 2) 0f else body, wh)
             return top + h
         }
         else -> {
@@ -84,12 +90,12 @@ fun DrawScope.drawLockClock(time: String, measurer: TextMeasurer, density: Float
                 fontWeight = FontWeight((300 + 600 * weight).toInt().coerceIn(100, 900)), fontSize = (MEASURE_SP).sp)
             val l = measurer.measure(time, style)
             val cap = MEASURE_SP.sp.toPx() * CAP_EM
-            val sy = px / cap
-            var sx = if (wide) sy else sy * SERIF_CONDENSE
+            val sy = px * heightScale / cap
+            var sx = (px / cap) * (if (wide) 1f else SERIF_CONDENSE)
             if (l.size.width * sx > maxW) sx = maxW / l.size.width
             val w = l.size.width * sx
             val t = top
-            drawContext.canvas.saveLayer(Rect(cx - w / 2 - 20f, t - 20f, cx + w / 2 + 20f, t + px + 20f), Paint().apply { this.alpha = alpha })
+            drawContext.canvas.saveLayer(Rect(cx - w / 2 - 20f, t - 20f, cx + w / 2 + 20f, t + px * heightScale + 20f), Paint().apply { this.alpha = alpha })
             translate(cx - w / 2, t) {
                 scale(sx, sy, Offset.Zero) {
                     translate(0f, -(l.firstBaseline - cap)) {
@@ -100,7 +106,7 @@ fun DrawScope.drawLockClock(time: String, measurer: TextMeasurer, density: Float
                 }
             }
             drawContext.canvas.restore()
-            return t + px
+            return t + px * heightScale
         }
     }
 }

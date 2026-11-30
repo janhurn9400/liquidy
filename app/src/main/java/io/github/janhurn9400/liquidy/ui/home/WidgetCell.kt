@@ -140,7 +140,7 @@ internal fun WithWallpaperGlass(wallpaper: ImageBitmap, content: @Composable () 
  * corner, centre line ≈ 3 pt inside the widget edge, legs ≈ 31 pt each; clear, with a light edge.
  */
 @Composable
-internal fun ResizeHandle(modifier: Modifier) {
+fun ResizeHandle(modifier: Modifier) {
     val side = handleBox().dp
     androidx.compose.foundation.Canvas(modifier.size(side)) {
         val t = HANDLE_THICK.dp.toPx()

@@ -689,6 +689,12 @@ object NcLayout {
     val focusW = tunable("T-NC.focusW", "Gallery: Focus capsule width", "Notification Center", 86f, 40f, 160f, "pt")
     val focusH = tunable("T-NC.focusH", "Gallery: Focus capsule height", "Notification Center", 30f, 16f, 50f, "pt")
     val focusAboveCard = tunable("T-NC.focusAbove", "Gallery: Focus above the card bottom", "Notification Center", 51f, 10f, 120f, "pt")
+    // edit view: a handle at the clock box's bottom-right corner makes the clock taller / shorter continuously; tracked
+    // 50.5–56.7 s at 6 fps (digit edges only): height 253 → 97 … 335 pt (0.38 … 1.32 of normal), width 335 → 329 pt —
+    // it narrows only ≈ 2 % at the lowest [MEASURED]
+    val clockHMinScale = tunable("T-NC.clockHMin", "Clock handle: lowest height (× normal)", "Notification Center", 0.38f, 0.2f, 1f)
+    val clockHMaxScale = tunable("T-NC.clockHMax", "Clock handle: highest height (× normal)", "Notification Center", 1.32f, 1f, 1.8f)
+    val clockHandleNarrow = tunable("T-NC.clockNarrow", "Clock handle: width lost at the lowest", "Notification Center", 0.02f, 0f, 0.3f)
     val editDateTop = tunable("T-NC.editDateTop", "Edit: date cap top", "Notification Center", 74f, 40f, 200f, "pt") // [MEASURED] 21.0 vs 50.0 s
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
     val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 20f, 14f, 30f, "sp")

@@ -224,7 +224,22 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         Box(Modifier.padding(horizontal = side).offset(y = clockBoxTop.dp).fillMaxWidth()
             .height((clockBottomPt + EDIT_BOX_PAD - clockBoxTop).dp)
             .border(1.5.dp, Color.White.copy(alpha = BOX_LINE), RoundedCornerShape(EDIT_BOX_CORNER.dp))
-            .tap { model.sheet = "font" })
+            .tap { model.sheet = "font" }) {
+            // handle at the bottom-right corner: drag down = taller, up = shorter (50.5–56.5 s); live, Cancel restores
+            val base = if (LockStyle.font == 1) NcLayout.wideH.value else NcLayout.clockHeight.value
+            // never taller than the room above the widget row (the unfolded screen is only ≈ 670 pt tall)
+            val clockTopPt = if (LockStyle.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value
+            val room = widgetsTopPt - EDIT_BOX_PAD - CLOCK_WIDGET_GAP - clockTopPt
+            val maxScale = minOf(NcLayout.clockHMaxScale.value, room / base).coerceAtLeast(NcLayout.clockHMinScale.value)
+            io.github.janhurn9400.liquidy.ui.home.ResizeHandle(Modifier.align(Alignment.BottomEnd).pointerInput(base, maxScale) {
+                var start = 1f; var acc = 0f
+                detectDragGestures(onDragStart = { start = LockStyle.height; acc = 0f }) { c, d ->
+                    c.consume(); acc += d.y / density
+                    LockStyle.height = ((start * base + acc) / base)
+                        .coerceIn(NcLayout.clockHMinScale.value, maxScale)
+                }
+            })
+        }
         // widget box (when empty: "+ ADD WIDGETS"; with widgets the row itself shows − badges and taps open the sheet too)
         if (LockStyle.widgets.isEmpty()) {
             Box(Modifier.padding(horizontal = side).offset(y = widgetsTopPt.dp).fillMaxWidth().height(NcLayout.widgetSmall.value.dp)
@@ -588,11 +603,11 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
             // digits switched visibly into the refracting glass when a page turned (user 11-30)
             val clockTop = ((if (face?.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density)
             val clockW = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
-            val mask = androidx.compose.runtime.remember(timeText, face?.font, face?.weight, face?.solid, screenW, screenH) {
+            val mask = androidx.compose.runtime.remember(timeText, face?.font, face?.weight, face?.solid, face?.height, screenW, screenH) {
                 if (face == null || face.solid) null
                 else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
                     drawLockClock(timeText, measurer, density, screenW / 2, clockTop, NcLayout.clockHeight.value * density, clockW,
-                        font = face.font, weight = face.weight, colour = Color.White, solid = true)
+                        font = face.font, weight = face.weight, colour = Color.White, solid = true, heightScale = face.height)
                 }
             }
             val glassShader = androidx.compose.runtime.remember { GlassClockShader() }
@@ -628,7 +643,8 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
                         if (mask != null) with(glassShader) {
                             drawGlassClockShader(mask, img, 0f, face.tone, LockStyle.clockColourOf(face.colour), density, wallScale = sc)
                         } else drawLockClock(timeText, measurer, density, size.width / 2, top, NcLayout.clockHeight.value * density,
-                            clockW, font = face.font, weight = face.weight, colour = LockStyle.clockColourOf(face.colour), solid = face.solid)
+                            clockW, font = face.font, weight = face.weight, colour = LockStyle.clockColourOf(face.colour), solid = face.solid,
+                            heightScale = face.height)
                     }
                 }
             }
@@ -700,6 +716,7 @@ fun BoxWithConstraintsScope.PairDialog(model: NotificationCenterModel, lockWall:
 }
 
 private const val PREVIEW_DIV = 3f         // neighbour cards draw a third-size wallpaper
+private const val CLOCK_WIDGET_GAP = 12f   // pt kept between the clock box and the widget row when the clock grows
 private const val VARIANT_SWIPE = 50f      // dp sideways that change the variant [ESTIMATED]
 private const val PAIR_SHARE = 0.49f       // [MEASURED] panel top 448 / 874 pt
 private const val PAIR_PHONE_W = 100f      // [MEASURED] two previews ≈ 100 × 206 pt (27.7 s)

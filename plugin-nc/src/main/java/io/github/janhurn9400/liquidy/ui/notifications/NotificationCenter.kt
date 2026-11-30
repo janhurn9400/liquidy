@@ -377,7 +377,8 @@ fun NotificationCenter(
     val screenPt = screenH / density
     val style = io.github.janhurn9400.liquidy.data.LockStyle
     // where the clock ends and the widgets / list start (pt)
-    val clockBottomPt = if (style.font == 1) NcLayout.wideTop.value + NcLayout.wideH.value else NcLayout.clockTop.value + NcLayout.clockHeight.value
+    val clockBottomPt = (if (style.font == 1) NcLayout.wideTop.value + NcLayout.wideH.value * style.height
+        else NcLayout.clockTop.value + NcLayout.clockHeight.value * style.height)
     // widgets: right below the short wide clock, but near the bottom under the tall ones (lock-wallpaper-editor 20.2 s:
     // box 644–730 pt of 874, i.e. 230 pt from the bottom)
     val tallFace = style.font != 1
@@ -641,7 +642,7 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
     val clockTop = (if (style.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density
     val avail = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
     // Glass: the digits become a mask + height field once per minute / style change, then one shader per frame
-    val glassMask = remember(time, style.font, style.weight, style.solid, screenW, screenH) {
+    val glassMask = remember(time, style.font, style.weight, style.solid, style.height, screenW, screenH) {
         if (style.solid) null else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
             drawLockClock(time, measurer, density, screenW / 2, clockTop, NcLayout.clockHeight.value * density, avail,
                 colour = Color.White, solid = true)

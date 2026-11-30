@@ -33,11 +33,11 @@ import io.github.janhurn9400.liquidy.design.NcLayout
 // with a light rim (T-NC.digit…). Drawn as our own stroke geometry — no font asset.
 
 /** Width of [text] drawn by [drawGlassClock] for a digit height [h] (px). */
-fun glassClockWidth(text: String, h: Float, density: Float): Float {
-    val w = h * NcLayout.digitW.value
+fun glassClockWidth(text: String, h: Float, density: Float, wh: Float = h): Float {
+    val w = wh * NcLayout.digitW.value
     var x = 0f
     text.forEachIndexed { i, ch ->
-        x += if (ch == ':') (h * NcLayout.colonW.value / NcLayout.clockHeight.value) else w + (if (i < text.lastIndex && text[i + 1] != ':') (h * NcLayout.digitGap.value / NcLayout.clockHeight.value) else 0f)
+        x += if (ch == ':') (wh * NcLayout.colonW.value / NcLayout.clockHeight.value) else w + (if (i < text.lastIndex && text[i + 1] != ':') (wh * NcLayout.digitGap.value / NcLayout.clockHeight.value) else 0f)
     }
     return x
 }
@@ -48,21 +48,23 @@ fun glassClockWidth(text: String, h: Float, density: Float): Float {
  */
 fun DrawScope.drawGlassClock(text: String, origin: Offset, h: Float, density: Float, alpha: Float = 1f,
                              strokeShare: Float = NcLayout.digitStroke.value, colour: Color = Color.White,
-                             body: Float = NcLayout.clockBody.value) {
-    val w = h * NcLayout.digitW.value
+                             body: Float = NcLayout.clockBody.value,
+                             /** height the digit widths come from (the clock handle changes [h] only) */
+                             wh: Float = h) {
+    val w = wh * NcLayout.digitW.value
     val s = w * strokeShare
     val path = Path()
     val dots = ArrayList<Offset>()
     var x = origin.x
     text.forEachIndexed { i, ch ->
         if (ch == ':') {
-            val cw = (h * NcLayout.colonW.value / NcLayout.clockHeight.value)
+            val cw = (wh * NcLayout.colonW.value / NcLayout.clockHeight.value)
             dots += Offset(x + cw / 2, origin.y + h * COLON_TOP)
             dots += Offset(x + cw / 2, origin.y + h * COLON_BOTTOM)
             x += cw
         } else {
             digitPath(path, ch, x, origin.y, w, h, s)
-            x += w + (if (i < text.lastIndex && text[i + 1] != ':') (h * NcLayout.digitGap.value / NcLayout.clockHeight.value) else 0f)
+            x += w + (if (i < text.lastIndex && text[i + 1] != ':') (wh * NcLayout.digitGap.value / NcLayout.clockHeight.value) else 0f)
         }
     }
     val rim = NcLayout.clockRim.value * density
