@@ -134,9 +134,12 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
         scope.launch { gallery.animateTo(1f, Motion.ncGallery.spec()) }
     }
     fun exitGallery() { scope.launch { gallery.animateTo(0f, Motion.ncGalleryOut.spec()) } }
+    /** Edit view chrome (Cancel / Done / boxes) 0…1 (M-NC-CHROME). */
+    val editFade = Animatable(0f)
     fun customise() {
         before = io.github.janhurn9400.liquidy.data.LockStyle.snapshot()
         editing = true
+        scope.launch { editFade.snapTo(0f); editFade.animateTo(1f, Motion.ncChrome.spec()) }
         exitGallery()
     }
     /** Done saves, Cancel restores; both go back to the gallery like the original. */

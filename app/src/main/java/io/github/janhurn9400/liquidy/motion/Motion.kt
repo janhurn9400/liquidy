@@ -384,5 +384,12 @@ object Motion {
     val ncGallery = iosSpring("M-NC-GALLERY", "Lock gallery: shrink", response = 0.33f, dampingFraction = 0.83f)
     // tap on the card → back to full size [MEASURED] 29.18–29.6 s, rms 0.35 %
     val ncGalleryOut = iosSpring("M-NC-GALLERY.out", "Lock gallery: grow back", response = 0.43f, dampingFraction = 0.88f)
+    // Font & Colour / Add Widgets panels slide up from below the screen, critically damped [MEASURED] 79.19–79.6 s (fit 0.53 s /
+    // 0.98, rms 1.7 pt); away in ≈ 0.16 s [MEASURED] 78.0–78.16 s
+    val ncSheet = iosSpring("M-NC-SHEET", "Lock editor panel in", response = 0.5f, dampingFraction = 1f)
+    val ncSheetOut = iosSpring("M-NC-SHEET.out", "Lock editor panel out", response = 0.25f, dampingFraction = 1f)
+    // gallery Customise / + / dots and the edit view's Cancel / Done / boxes fade in where they are (no slide) in ≈ 0.18–0.2 s
+    // [MEASURED] contrast 0.57 → 1.0 over 27.89–28.05 s; Cancel 77 → 101 over 49.92–50.13 s
+    val ncChrome = iosSpring("M-NC-CHROME", "Lock editor chrome fade", response = 0.2f, dampingFraction = 1f)
     val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
 }

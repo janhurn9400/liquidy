@@ -371,6 +371,21 @@ a new photo lock screen (184 s). Positions from 402 pt-wide crops (1 px = 2 pt).
 | Add Widgets | sheet from 390 pt: 4-column grid of small glass widgets + wide ones, then the app list (Batteries, Calendar, …); widget box 254–336 pt under the wide clock | [MEASURED] 133 s |
 | Controls gallery | nearly full-height sheet, "Search Controls" field, sections per app, 60 pt circular controls, 4 per row (pitch 96 pt), labels below | [MEASURED] 161 s |
 
+Materials and entrances (full-res crops 28.3 / 50.0 / 79.8 / 161 s, frame-by-frame contrast / position tracks):
+
+| Element | Material | Comes in | Status |
+|---|---|---|---|
+| Customise, + (gallery) | dark Liquid Glass on black: faint fill, light rim brightest at the top | fade in where they are (no slide), contrast 0.57 → 1.0 over 27.89–28.05 s, together with the shrink; page dots likewise | [MEASURED] |
+| Status bar | — | gone at once when the gallery starts (27.87 s) | [MEASURED] |
+| Neighbour cards | lock-screen previews | peek in at the sides at the end (28.18 s) | [MEASURED] |
+| Cancel / Done | clear Liquid Glass capsules over the wallpaper, grey-white semibold text | fade in ≈ 0.2 s (Cancel 77 → 101, 49.92–50.13 s) — M-NC-CHROME | [MEASURED] |
+| Font & Colour, Add Widgets | floating clear Liquid Glass panel, 4 pt from sides and bottom, display-like corners (≈ 48 pt), top 453 pt | slides up from below, critically damped: M-NC-SHEET 0.5 s / 1.0 (79.19–79.6 s, rms 1.7 pt); away ≈ 0.16 s (78.0–78.16 s) | [MEASURED] |
+| Font tiles | selected = dark rounded square with a light outline, others bare | — | [MEASURED] |
+| Weight slider | wedge track (thin → thick), white capsule knob | — | [MEASURED] |
+| Colour dots | first = translucent multicolour "glass" swatch, white ring on the selected one | — | [MEASURED] |
+| Glass / Solid | no track; the chosen one on a light capsule | — | [MEASURED] |
+| Controls gallery | dark frosted full-height sheet, search capsule | slides up | [MEASURED visually] |
+
 Built (2026-11-30): long press on an empty spot → gallery (Customise, "+" = the launcher's wallpaper editor); Customise →
 edit view with Cancel/Done; Font & Colour (4 faces: tall rounded, wide, outline, serif; weight; 8 colours + tone; Glass /
 Solid; live); Add Widgets (Batteries, Weather, Up Next, Conditions — up to 4 units, − badges); bottom controls from a

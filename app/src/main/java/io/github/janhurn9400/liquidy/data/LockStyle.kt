@@ -32,13 +32,14 @@ object LockStyle {
     const val FONTS = 4
     const val UNITS = 4
 
-    /** The original's palette row starts with white, then soft tints [ESTIMATED from 79.5 s / 121.8 s]. */
+    /** The original's palette row (79.8 s full-res crop): glass (multicolour swatch), white, cyan, light blue, lavender,
+     *  magenta, pink, then warm tints off-screen [MEASURED visually]. */
     val PALETTE = listOf(
-        Color(0xFFFFFFFF), Color(0xFFFFB3C7), Color(0xFFFFB37A), Color(0xFFFFE07A),
-        Color(0xFFB8E6A0), Color(0xFF9EE0DB), Color(0xFFA8C6FF), Color(0xFFCDB3FF),
+        Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFF86E2FF), Color(0xFFA9C6FF), Color(0xFFD9C8FF),
+        Color(0xFFE58FF6), Color(0xFFFFA8C8), Color(0xFFFFB37A), Color(0xFFFFE07A), Color(0xFFB8E6A0),
     )
 
-    val clockColour: Color get() = if (colour == 0) Color.White else lerp(Color.White, PALETTE[colour], 0.25f + 0.75f * tone)
+    val clockColour: Color get() = if (colour <= 1) Color.White else lerp(Color.White, PALETTE[colour], 0.25f + 0.75f * tone)
 
     class Snapshot(val font: Int, val weight: Float, val colour: Int, val tone: Float, val solid: Boolean,
                    val widgets: List<String>, val left: String, val right: String)

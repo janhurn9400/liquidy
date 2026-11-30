@@ -635,6 +635,12 @@ object NcLayout {
     val fontPitch = tunable("T-NC.fontPitch", "Font & Colour: font tile pitch", "Notification Center", 96f, 60f, 130f, "pt") // [MEASURED]
     val colourDot = tunable("T-NC.colourDot", "Font & Colour: colour dot", "Notification Center", 32f, 20f, 50f, "pt") // [MEASURED]
     val colourPitch = tunable("T-NC.colourPitch", "Font & Colour: colour dot pitch", "Notification Center", 57f, 36f, 80f, "pt") // [MEASURED]
+    // Font & Colour / Add Widgets: floating clear Liquid Glass panel nearly the screen's width, display-like corners
+    // [MEASURED] 79.8 s full-res crop: top 453 pt, 4 pt from the sides and the bottom
+    val panelInset = tunable("T-NC.panelInset", "Editor panel: inset", "Notification Center", 4f, 0f, 30f, "pt")
+    val panelCorner = tunable("T-NC.panelCorner", "Editor panel: corner", "Notification Center", 48f, 10f, 70f, "pt")
+    val panelWhite = tunable("T-NC.panelWhite", "Editor panel: white tint", "Notification Center", 0.16f, 0f, 0.6f) // [MEASURED visually]
+    val panelBlack = tunable("T-NC.panelBlack", "Editor panel: dark tint", "Notification Center", 0.12f, 0f, 0.6f)
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
     val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 20f, 14f, 30f, "sp")
     val maxLines = 4
