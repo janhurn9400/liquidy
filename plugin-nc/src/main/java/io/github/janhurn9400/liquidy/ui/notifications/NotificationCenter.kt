@@ -382,6 +382,8 @@ fun NotificationCenter(
     val galleryPitch = screenW * NcLayout.galleryScale.value + NcLayout.galleryGap.value * density
     val listState = rememberLazyListState()
     val p = { model.progress.value }
+    // how far the NC's own wallpaper covers the sheet (M-NC.cover): 0 while it is clear glass, 1 once arrived
+    val sheetCover = { if (model.covered) 1f else ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f) }
     // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
     val sheetShape = remember(screenW, screenH) {
         GenericShape { size, _ ->
@@ -412,14 +414,18 @@ fun NotificationCenter(
         val a = NcLayout.dimMax.value * (edge / (NcLayout.dimFull.value * density)).coerceIn(0f, 1f)
         if (a > 0f) {
             val r = NcLayout.corner.value * density
-            val outside = androidx.compose.ui.graphics.Path().apply { addRect(Rect(0f, edge - r, size.width, size.height)) }
+            drawRect(Color.Black.copy(alpha = a), Offset(0f, edge), Size(size.width, size.height - edge))
+            // beside the rounded corners: dimmed like below, and black once the lock screen covers (on a phone the
+            // display's own round corners hide this; the square emulator showed the app there)
+            val band = androidx.compose.ui.graphics.Path().apply { addRect(Rect(0f, edge - r, size.width, edge)) }
             val sheet = androidx.compose.ui.graphics.Path().apply {
                 addRoundRect(RoundRect(0f, edge - 2 * r, size.width, edge,
                     topLeftCornerRadius = CornerRadius.Zero, topRightCornerRadius = CornerRadius.Zero,
                     bottomLeftCornerRadius = CornerRadius(r), bottomRightCornerRadius = CornerRadius(r)))
             }
-            drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, outside, sheet),
-                Color.Black.copy(alpha = a))
+            val cover = sheetCover()
+            drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, band, sheet),
+                Color.Black.copy(alpha = a + (1f - a) * cover))
         }
     })
     Box(
@@ -490,7 +496,7 @@ fun NotificationCenter(
                 .drawBehind {
                     val ty = (p() - 1f) * size.height
                     // home hidden once the sheet has arrived (M-NC.cover); while moving it is clear glass
-                    val cover = if (model.covered) 1f else ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f)
+                    val cover = sheetCover()
                     if (cover > 0f) {
                         translate(0f, -ty) { drawImage(wallpaper, alpha = cover) }
                     }
@@ -512,7 +518,9 @@ fun NotificationCenter(
             val belowPx = (NcLayout.lensAmount.value + 8f) * density
             // only while the sheet moves: settled, it covers the home and there is nothing to bend
             if (!model.editing) SheetLens(
-                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth()
+                // fades out as the lock wallpaper covers the sheet: it bends what is behind, which is hidden by then
+                // (the sides kept showing the light app as a white rim around the opened lock screen)
+                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f - sheetCover() }.fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(((sheetH + belowPx) / density).dp),
                 density, bandTopY = { (p() - 1f) * sheetH }, below = belowPx,
                 tint = if (overApp) Color.Black.copy(alpha = NcLayout.appVeil.value) else Color.White.copy(alpha = NcLayout.haze.value),
