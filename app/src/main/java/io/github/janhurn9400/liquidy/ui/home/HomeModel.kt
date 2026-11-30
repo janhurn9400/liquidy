@@ -691,6 +691,11 @@ class HomeModel(
     var pendingRemoval by mutableStateOf<String?>(null)
     /** Control Center (pull down from the top right, M-CC). */
     val control = io.github.janhurn9400.liquidy.ui.control.ControlCenterModel(scope)
+    /** Notification Center (pull down from the top left); closing from open lets the home icons zoom in like unlocking. */
+    val notifications = io.github.janhurn9400.liquidy.ui.notifications.NotificationCenterModel(scope).also {
+        it.onHideFromOpen = { prepareUnlock() }
+        it.onUnlock = { playUnlock() }
+    }
 
     var openFolder by mutableStateOf<OpenFolder?>(null)
         private set

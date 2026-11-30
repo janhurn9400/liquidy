@@ -1,0 +1,612 @@
+package io.github.janhurn9400.liquidy.ui.notifications
+
+import android.os.UserHandle
+import android.text.format.DateFormat
+import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.janhurn9400.liquidy.data.NotificationStore
+import io.github.janhurn9400.liquidy.data.SystemControls
+import io.github.janhurn9400.liquidy.design.NcLayout
+import io.github.janhurn9400.liquidy.glass.GlassSurface
+import io.github.janhurn9400.liquidy.motion.Motion
+import io.github.janhurn9400.liquidy.ui.Inter
+import io.github.janhurn9400.liquidy.ui.common.SwipeToDelete
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * Notification Center state (RESEARCH "Notification Center", M-NC). [progress] = the sheet's bottom edge / screen
+ * height: 0 = gone above the screen, 1 = down. Pulled from the home screen the edge follows the finger 1:1; released it
+ * springs (M-NC / M-NC-CLOSE) with the finger's velocity.
+ */
+class NotificationCenterModel(private val scope: CoroutineScope) {
+    val progress = Animatable(0f)
+    var open by mutableStateOf(false)
+        private set
+    var dragging by mutableStateOf(false)
+        private set
+    /** The sheet has been fully down: it hides the home (wallpaper behind, M-NC.cover) until it has left again. */
+    var covered by mutableStateOf(false)
+        private set
+    val visible: Boolean get() = dragging || open || progress.value > 0.0005f
+
+    /** Closing from open: the home icons wait far away (M-UNLOCK prepared) … */
+    var onHideFromOpen: () -> Unit = {}
+    /** … and zoom in once the sheet has nearly left (M-NC.unlockAt). */
+    var onUnlock: () -> Unit = {}
+
+    /** Expanded stack (its stackKey), card showing its actions, card with the reply field. */
+    var expanded by mutableStateOf<String?>(null)
+    var actionsKey by mutableStateOf<String?>(null)
+    var replyKey by mutableStateOf<String?>(null)
+
+    /** Pull from the home screen: [fingerPt] = finger y in pt. */
+    fun pull(fingerPt: Float, screenPt: Float) {
+        dragging = true
+        val edge = fingerPt + NcLayout.grab.value
+        val p = if (edge <= screenPt) edge / screenPt else 1f + Motion.rubberBand(edge - screenPt, screenPt) / screenPt
+        scope.launch { progress.snapTo(p.coerceAtLeast(0f)) }
+    }
+
+    /** [velocity] pt/s, positive = down. */
+    fun release(velocity: Float, screenPt: Float) {
+        dragging = false
+        val f = Motion.ncFlick.value
+        val opens = velocity > f || (velocity > -f && progress.value >= Motion.ncCommit.value)
+        if (opens) show(velocity / screenPt) else hide(velocity / screenPt)
+    }
+
+    private var closeStart = 1f
+    fun beginClose() {
+        dragging = true
+        closeStart = progress.value
+        scope.launch { progress.stop() }
+        if (covered) onHideFromOpen()
+    }
+
+    /** Swipe up inside the open sheet: [upPt] how far the finger went up. */
+    fun dragClose(upPt: Float, screenPt: Float) {
+        val p = closeStart - upPt / screenPt
+        val shown = if (p <= 1f) p else 1f + Motion.rubberBand((p - 1f) * screenPt, screenPt) / screenPt
+        scope.launch { progress.snapTo(shown.coerceAtLeast(0f)) }
+    }
+
+    fun endClose(velocity: Float, screenPt: Float) {
+        dragging = false
+        val f = Motion.ncFlick.value
+        val closes = velocity < -f || (velocity < f && progress.value < 1f - (1f - Motion.ncCommit.value) / 2f)
+        if (closes) hide(velocity / screenPt) else show(velocity / screenPt)
+    }
+
+    /** [vp] in progress/s. */
+    fun show(vp: Float = 0f) {
+        open = true
+        io.github.janhurn9400.liquidy.data.PerfBoost.kick()
+        scope.launch {
+            progress.animateTo(1f, Motion.nc.spec(), vp) { if (value >= Motion.ncCover.value) covered = true }
+        }
+    }
+
+    /** [unlock] false: an app is being opened from here — no home zoom behind it. */
+    fun hide(vp: Float = 0f, unlock: Boolean = true) {
+        val fromOpen = covered && unlock
+        if (open && fromOpen && !dragging) onHideFromOpen()
+        open = false
+        actionsKey = null; replyKey = null
+        var fired = false
+        scope.launch {
+            progress.animateTo(0f, Motion.ncClose.spec(), vp) {
+                if (fromOpen && !fired && value <= Motion.ncUnlockAt.value) { fired = true; onUnlock() }
+            }
+            if (fromOpen && !fired) onUnlock()
+            covered = false; expanded = null
+        }
+    }
+}
+
+/**
+ * Notification Center: a clear glass sheet that comes down from the top (the home stays visible through it while it
+ * moves), big clock + date like the lock screen, the notifications as glass cards grouped per app into stacks that
+ * expand, swipe to delete, long press for actions incl. inline quick reply. Flashlight + camera at the bottom.
+ */
+@Composable
+fun NotificationCenter(
+    model: NotificationCenterModel,
+    density: Float,
+    screenW: Float,
+    screenH: Float,
+    wallpaper: ImageBitmap,
+    /** The launcher's icon for an app (icon packs, styles); null → the app's own icon. */
+    iconFor: (String, UserHandle) -> ImageBitmap?,
+) {
+    if (!model.visible) return
+    val context = LocalContext.current
+    val screenPt = screenH / density
+    val listState = rememberLazyListState()
+    val p = { model.progress.value }
+    // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
+    val sheetShape = remember(screenW, screenH) {
+        GenericShape { size, _ ->
+            val r = NcLayout.corner.value * density
+            addRoundRect(RoundRect(0f, -size.height, size.width, size.height,
+                topLeftCornerRadius = CornerRadius.Zero, topRightCornerRadius = CornerRadius.Zero,
+                bottomLeftCornerRadius = CornerRadius(r), bottomRightCornerRadius = CornerRadius(r)))
+        }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            // swipe up from the bottom (or anywhere once the list can't scroll further) takes the sheet away with the finger
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (!model.open || model.dragging) return@awaitEachGesture
+                    val tracker = VelocityTracker()
+                    tracker.addPosition(down.uptimeMillis, down.position)
+                    var taking = false
+                    val slop = viewConfiguration.touchSlop
+                    while (true) {
+                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        tracker.addPosition(c.uptimeMillis, c.position)
+                        val d = c.position - down.position
+                        if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
+                            val fromBottom = down.position.y > size.height - NcLayout.edgeZone.value * density
+                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || !listState.canScrollForward)) {
+                                taking = true
+                                model.beginClose()
+                            } else break // the list / a card handles it
+                        }
+                        if (taking) {
+                            c.consume()
+                            model.dragClose((-(d.y + slop)).coerceAtLeast(0f) / density, screenPt)
+                        }
+                        if (!c.pressed) break
+                    }
+                    if (taking) model.endClose(tracker.calculateVelocity().y / density, screenPt)
+                }
+            }
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = (p() - 1f) * size.height
+                    shape = sheetShape
+                    clip = true
+                }
+                .drawBehind {
+                    val ty = (p() - 1f) * size.height
+                    // home hidden once the sheet has arrived (M-NC.cover); while moving it is clear glass
+                    val cover = if (model.covered) 1f else ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f)
+                    if (cover > 0f) {
+                        translate(0f, -ty) { drawImage(wallpaper, alpha = cover) }
+                    }
+                    drawRect(Color.Black.copy(alpha = SHEET_DIM), Offset(0f, -size.height), Size(size.width, size.height * 2))
+                    // light band + hairline along the glass edge at the bottom
+                    val band = NcLayout.rim.value * density
+                    drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = RIM_GLOW),
+                        startY = size.height - band, endY = size.height), Offset(0f, size.height - band), Size(size.width, band))
+                }
+        ) {
+            ClockAndDate(density, screenW) {
+                if (listState.firstVisibleItemIndex > 0) 0f
+                else (1f - listState.firstVisibleItemScrollOffset / (CLOCK_FADE * density)).coerceIn(0f, 1f)
+            }
+            NotificationList(model, listState, wallpaper, density, screenW, iconFor)
+            BottomButtons(model, density)
+        }
+    }
+}
+
+@Composable
+private fun ClockAndDate(density: Float, screenW: Float, alpha: () -> Float) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000L - now % 1000L) } }
+    val context = LocalContext.current
+    val locale = Locale.getDefault()
+    val time = remember(now / 60000) {
+        val pat = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
+        java.text.SimpleDateFormat(pat, locale).format(Date(now))
+    }
+    val date = remember(now / 60000) {
+        java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale).format(Date(now))
+    }
+    val measurer = rememberTextMeasurer()
+    val dateStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NcLayout.dateSize.value.sp, color = Color.White)
+    val clockStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = CLOCK_MEASURE_SP.sp, color = Color.White)
+    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
+        // date: cap top at T-NC.dateTop
+        val dl = measurer.measure(date, dateStyle)
+        val dateCapTop = dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
+        drawText(dl, color = Color.White.copy(alpha = DATE_ALPHA),
+            topLeft = Offset((size.width - dl.size.width) / 2, NcLayout.dateTop.value * density - dateCapTop))
+        // clock: the digits fill the measured box (very tall, condensed like the original): measure once, then scale
+        val cl = measurer.measure(time, clockStyle)
+        val capH = CLOCK_MEASURE_SP.sp.toPx() * CAP_HEIGHT
+        val boxW = minOf(size.width - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
+        val boxH = NcLayout.clockHeight.value * density
+        val sx = boxW / cl.size.width
+        val sy = boxH / capH
+        val top = NcLayout.clockTop.value * density
+        withTransform({
+            translate((size.width - boxW) / 2, top)
+            scale(sx, sy, Offset.Zero)
+            translate(0f, -(cl.firstBaseline - capH))
+        }) {
+            drawText(cl, color = Color.White.copy(alpha = NcLayout.clockAlpha.value))
+        }
+    }
+}
+
+@Composable
+private fun NotificationList(
+    model: NotificationCenterModel,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    wallpaper: ImageBitmap,
+    density: Float,
+    screenW: Float,
+    iconFor: (String, UserHandle) -> ImageBitmap?,
+) {
+    val context = LocalContext.current
+    val items = NotificationStore.items
+    val stacks = remember(items) { items.groupBy { it.stackKey } }
+    val maxW = NcLayout.maxWidth.value.dp
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.widthIn(max = maxW).fillMaxSize().imePadding(),
+            contentPadding = PaddingValues(top = NcLayout.listTop.value.dp,
+                bottom = (NcLayout.buttonY.value + NcLayout.button.value).dp),
+            verticalArrangement = Arrangement.spacedBy(NcLayout.gap.value.dp),
+        ) {
+            stacks.forEach { (key, list) ->
+                val isOpen = model.expanded == key && list.size > 1
+                if (isOpen) {
+                    item(key = "h:$key") {
+                        StackHeader(list.first().appLabel, Modifier.animateItem(placementSpec = Motion.ncStack.spec()),
+                            onLess = { model.expanded = null },
+                            onClear = { model.expanded = null; NotificationStore.dismissAll(list) })
+                    }
+                    items(list, key = { it.key }) { n ->
+                        Box(Modifier.animateItem(placementSpec = Motion.ncStack.spec())) {
+                            SwipeToDelete(onDelete = { NotificationStore.dismiss(n) }, rowColor = Color.Transparent, highlight = Color.Transparent) {
+                                Card(model, n, iconFor, wallpaper, onTap = { openItem(context, model, n) })
+                            }
+                        }
+                    }
+                } else {
+                    item(key = "s:$key") {
+                        Box(Modifier.animateItem(placementSpec = Motion.ncStack.spec())) {
+                            // a collapsed stack swipes away as a whole (clears the app's notifications)
+                            SwipeToDelete(onDelete = { NotificationStore.dismissAll(list) }, rowColor = Color.Transparent, highlight = Color.Transparent) {
+                                Stack(model, list, iconFor, wallpaper) {
+                                    if (list.size > 1) model.expanded = key else openItem(context, model, list.first())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun openItem(context: android.content.Context, model: NotificationCenterModel, n: NotificationStore.Item) {
+    if (NotificationStore.open(context, n)) model.hide(unlock = false)
+}
+
+@Composable
+private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onClear: () -> Unit) {
+    Row(modifier.fillMaxWidth().padding(horizontal = (NcLayout.side.value + 4f).dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.text.BasicText(app, Modifier.weight(1f),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = NcLayout.header.value.sp, color = Color.White),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = PILL_FILL))
+            .pointerInput(Unit) { detectTapGestures { onLess() } }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            androidx.compose.foundation.text.BasicText("Show Less",
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White))
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(alpha = PILL_FILL))
+            .pointerInput(Unit) { detectTapGestures { onClear() } }) {
+            Canvas(Modifier.fillMaxSize()) {
+                val c = center; val r = size.minDimension * 0.18f; val w = 1.8f * density
+                drawLine(Color.White, Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r), w, StrokeCap.Round)
+                drawLine(Color.White, Offset(c.x + r, c.y - r), Offset(c.x - r, c.y + r), w, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/** Collapsed stack: the newest card on top, up to two narrower cards peeking out below (T-NC-CARD.peek). */
+@Composable
+private fun Stack(model: NotificationCenterModel, list: List<NotificationStore.Item>, iconFor: (String, UserHandle) -> ImageBitmap?,
+                  wallpaper: ImageBitmap, onTap: () -> Unit) {
+    val behind = (list.size - 1).coerceAtMost(2)
+    Box(Modifier.fillMaxWidth().padding(bottom = (NcLayout.peek.value * behind).dp)) {
+        for (i in behind downTo 1) {
+            GlassSurface(wallpaper, RoundedCornerShape(NcLayout.cardCorner.value.dp),
+                Modifier.matchParentSize()
+                    .padding(horizontal = (NcLayout.side.value + NcLayout.peekInset.value * i).dp)
+                    .offset(y = (NcLayout.peek.value * i).dp),
+                blur = NcLayout.blur.value.dp, tint = NcLayout.tint.value + PEEK_DARKER * i, whiteTint = NcLayout.whiteTint.value)
+        }
+        Card(model, list.first(), iconFor, wallpaper, onTap = onTap, stackCount = list.size)
+    }
+}
+
+@Composable
+private fun Card(model: NotificationCenterModel, n: NotificationStore.Item, iconFor: (String, UserHandle) -> ImageBitmap?,
+                 wallpaper: ImageBitmap, onTap: () -> Unit, stackCount: Int = 1) {
+    val context = LocalContext.current
+    val showActions = model.actionsKey == n.key
+    val replying = model.replyKey == n.key
+    val white = Color.White
+    val titleStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NcLayout.title.value.sp, color = white)
+    val bodyStyle = TextStyle(fontFamily = Inter, fontSize = NcLayout.body.value.sp, color = white.copy(alpha = BODY_ALPHA))
+    val timeStyle = TextStyle(fontFamily = Inter, fontSize = NcLayout.time.value.sp, color = white.copy(alpha = TIME_ALPHA))
+    GlassSurface(wallpaper, RoundedCornerShape(NcLayout.cardCorner.value.dp),
+        Modifier.fillMaxWidth().padding(horizontal = NcLayout.side.value.dp)
+            .pointerInput(n.key) {
+                detectTapGestures(
+                    onTap = { if (model.actionsKey != null) { model.actionsKey = null; model.replyKey = null } else onTap() },
+                    onLongPress = { model.actionsKey = if (showActions) null else n.key; model.replyKey = null },
+                )
+            },
+        blur = NcLayout.blur.value.dp, tint = NcLayout.tint.value, whiteTint = NcLayout.whiteTint.value) {
+        Column(Modifier.padding(horizontal = NcLayout.padH.value.dp, vertical = NcLayout.padV.value.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val icon = iconFor(n.pkg, n.user) ?: n.appIcon
+                val iconDp = NcLayout.icon.value.dp
+                Box(Modifier.size(iconDp)) {
+                    // conversations: the sender's photo with the app icon as a small badge (like the original)
+                    val avatar = if (n.messages.isNotEmpty()) n.largeIcon else null
+                    if (avatar != null) {
+                        Image(avatar, null, Modifier.size(iconDp).clip(CircleShape), contentScale = ContentScale.Crop)
+                        if (icon != null) Image(icon, null, Modifier.size(iconDp * BADGE_SHARE).align(Alignment.BottomEnd)
+                            .offset(x = 3.dp, y = 3.dp).clip(RoundedCornerShape(iconDp * BADGE_SHARE * ICON_CORNER)))
+                    } else if (icon != null) {
+                        Image(icon, null, Modifier.size(iconDp).clip(RoundedCornerShape(iconDp * ICON_CORNER)))
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val title = n.title?.toString()?.takeIf { it.isNotBlank() } ?: n.appLabel
+                        androidx.compose.foundation.text.BasicText(title, Modifier.weight(1f), style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.width(6.dp))
+                        androidx.compose.foundation.text.BasicText(timeLabel(n.time), style = timeStyle, maxLines = 1)
+                    }
+                    val lines = if (n.messages.isNotEmpty()) {
+                        val shown = if (showActions) n.messages else n.messages.takeLast(1)
+                        shown.joinToString("\n") { m -> if (m.sender != null && shown.size > 1) "${m.sender}: ${m.text}" else m.text.toString() }
+                    } else n.text?.toString().orEmpty()
+                    if (lines.isNotBlank()) androidx.compose.foundation.text.BasicText(lines, style = bodyStyle,
+                        maxLines = if (showActions) Int.MAX_VALUE else NcLayout.maxLines, overflow = TextOverflow.Ellipsis)
+                    if (stackCount > 1) androidx.compose.foundation.text.BasicText("${stackCount - 1} more notification" + (if (stackCount > 2) "s" else ""),
+                        Modifier.padding(top = 2.dp), style = timeStyle)
+                }
+                val thumb = if (n.messages.isEmpty()) n.largeIcon else null
+                if (thumb != null && n.picture == null) {
+                    Spacer(Modifier.width(10.dp))
+                    Image(thumb, null, Modifier.size(iconDp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                }
+            }
+            n.picture?.let { pic ->
+                Image(pic, null, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = if (showActions) 320.dp else 180.dp)
+                    .clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+            }
+            AnimatedVisibility(showActions && n.actions.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                Column(Modifier.padding(top = 10.dp)) {
+                    if (replying) {
+                        n.replyAction?.let { a -> ReplyField(a.title.toString()) { text ->
+                            if (NotificationStore.reply(context, a, text)) { model.replyKey = null; model.actionsKey = null }
+                        } }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            n.actions.take(3).forEach { a ->
+                                Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = PILL_FILL))
+                                    .pointerInput(a) {
+                                        detectTapGestures {
+                                            if (a.remoteInput != null) model.replyKey = n.key
+                                            else if (NotificationStore.perform(context, a)) model.actionsKey = null
+                                        }
+                                    }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                    androidx.compose.foundation.text.BasicText(a.title.toString(), style = titleStyle.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplyField(hint: String, onSend: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
+    fun send() { val t = text.trim(); if (t.isNotEmpty()) { keyboard?.hide(); onSend(t); text = "" } }
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color.White.copy(alpha = PILL_FILL)).padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).padding(vertical = 9.dp)) {
+            if (text.isEmpty()) androidx.compose.foundation.text.BasicText(hint,
+                style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = Color.White.copy(alpha = TIME_ALPHA)))
+            BasicTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                textStyle = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = Color.White),
+                cursorBrush = SolidColor(Color.White), singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { send() }))
+        }
+        // send: round arrow button (filled once there is text)
+        Box(Modifier.size(30.dp).clip(CircleShape).background(if (text.isBlank()) Color.White.copy(alpha = PILL_FILL) else SEND_BLUE)
+            .pointerInput(Unit) { detectTapGestures { send() } }) {
+            Canvas(Modifier.fillMaxSize()) {
+                val c = center; val s = size.minDimension; val w = 2.2f * density
+                drawLine(Color.White, Offset(c.x, c.y + s * 0.22f), Offset(c.x, c.y - s * 0.22f), w, StrokeCap.Round)
+                drawLine(Color.White, Offset(c.x - s * 0.18f, c.y - s * 0.04f), Offset(c.x, c.y - s * 0.22f), w, StrokeCap.Round)
+                drawLine(Color.White, Offset(c.x + s * 0.18f, c.y - s * 0.04f), Offset(c.x, c.y - s * 0.22f), w, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/** Flashlight (left) and camera (right) like the lock screen (T-NC.button / buttonX / buttonY). */
+@Composable
+private fun BottomButtons(model: NotificationCenterModel, density: Float) {
+    val context = LocalContext.current
+    val torchOn by SystemControls.torch
+    Box(Modifier.fillMaxSize()) {
+        val d = NcLayout.button.value.dp
+        val x = (NcLayout.buttonX.value - NcLayout.button.value / 2).dp
+        val y = (NcLayout.buttonY.value - NcLayout.button.value / 2).dp
+        LockButton(Modifier.align(Alignment.BottomStart).padding(start = x, bottom = y).size(d), on = torchOn,
+            onTap = { SystemControls.toggleTorch(context) }) { tint -> drawTorch(tint) }
+        LockButton(Modifier.align(Alignment.BottomEnd).padding(end = x, bottom = y).size(d), on = false, onTap = {
+            runCatching {
+                context.startActivity(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                model.hide(unlock = false)
+            }
+        }) { tint -> drawCamera(tint) }
+    }
+}
+
+@Composable
+private fun LockButton(modifier: Modifier, on: Boolean, onTap: () -> Unit, glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Color) -> Unit) {
+    Box(modifier.clip(CircleShape).background(if (on) Color.White else Color.Black.copy(alpha = BUTTON_FILL))
+        .pointerInput(Unit) { detectTapGestures { onTap() } }) {
+        Canvas(Modifier.fillMaxSize()) { glyph(if (on) Color.Black else Color.White) }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTorch(c: Color) {
+    val s = size.minDimension; val cx = center.x; val cy = center.y
+    val st = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.045f, cap = StrokeCap.Round)
+    // head (trapezoid) + body
+    val head = androidx.compose.ui.graphics.Path().apply {
+        moveTo(cx - s * 0.13f, cy - s * 0.22f); lineTo(cx + s * 0.13f, cy - s * 0.22f)
+        lineTo(cx + s * 0.09f, cy - s * 0.08f); lineTo(cx - s * 0.09f, cy - s * 0.08f); close()
+    }
+    drawPath(head, c, style = st)
+    drawRoundRect(c, Offset(cx - s * 0.08f, cy - s * 0.08f), Size(s * 0.16f, s * 0.3f), CornerRadius(s * 0.03f), style = st)
+    drawCircle(c, s * 0.025f, Offset(cx, cy + s * 0.02f))
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCamera(c: Color) {
+    val s = size.minDimension; val cx = center.x; val cy = center.y
+    val st = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.045f, cap = StrokeCap.Round)
+    drawRoundRect(c, Offset(cx - s * 0.2f, cy - s * 0.12f), Size(s * 0.4f, s * 0.28f), CornerRadius(s * 0.05f), style = st)
+    drawRoundRect(c, Offset(cx - s * 0.07f, cy - s * 0.17f), Size(s * 0.14f, s * 0.06f), CornerRadius(s * 0.02f))
+    drawCircle(c, s * 0.075f, Offset(cx, cy + s * 0.02f), style = st)
+}
+
+private fun timeLabel(t: Long): String {
+    val d = System.currentTimeMillis() - t
+    return when {
+        d < DateUtils.MINUTE_IN_MILLIS -> "now"
+        d < DateUtils.DAY_IN_MILLIS -> DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+            DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+        else -> java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(Date(t))
+    }
+}
+
+// drawing constants (look, not layout) [ESTIMATED]
+private const val SHEET_DIM = 0.06f          // clear glass: barely darker than what lies behind
+private const val RIM_GLOW = 0.12f
+private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone
+private const val CLOCK_MEASURE_SP = 200f
+private const val CLOCK_MAX_W = 600f         // pt: keep the clock from getting absurdly wide on unfolded screens
+private const val CAP_HEIGHT = 0.727f        // Inter: cap (and digit) height in em
+private const val DATE_ALPHA = 0.92f
+private const val BODY_ALPHA = 0.92f
+private const val TIME_ALPHA = 0.6f
+private const val PILL_FILL = 0.18f
+private const val PEEK_DARKER = 0.08f
+private const val BUTTON_FILL = 0.35f
+private const val BADGE_SHARE = 0.42f
+private const val ICON_CORNER = 0.225f
+private val SEND_BLUE = Color(0xFF0A84FF)

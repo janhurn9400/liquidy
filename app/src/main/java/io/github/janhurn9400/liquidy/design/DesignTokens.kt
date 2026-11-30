@@ -559,3 +559,43 @@ object StatusOverlayLayout {
     // first sample after an app change, once its window has drawn (ms) [ESTIMATED]
     const val SAMPLE_DELAY_MS = 450L
 }
+
+/**
+ * T-NC — Notification Center [MEASURED] user's iPhone recording notification-center-lockscreen 2026-11-30 at 21.0 s
+ * (1206 px = 402 pt wide, 874 pt tall), RESEARCH "Notification Center". Card values: the recording shows no
+ * notifications → [ESTIMATED] from the original's look.
+ */
+object NcLayout {
+    val dateTop = tunable("T-NC.dateTop", "Date: cap top", "Notification Center", 87f, 40f, 200f, "pt")          // [MEASURED] 87–103
+    val dateSize = tunable("T-NC.dateSize", "Date: font size", "Notification Center", 21f, 12f, 32f, "sp")       // [MEASURED] cap 16 pt
+    val clockTop = tunable("T-NC.clockTop", "Clock: digit top", "Notification Center", 117f, 60f, 260f, "pt")    // [MEASURED]
+    val clockHeight = tunable("T-NC.clockH", "Clock: digit height", "Notification Center", 235f, 80f, 320f, "pt") // [MEASURED] 117–352
+    val clockSide = tunable("T-NC.clockSide", "Clock: side margin", "Notification Center", 26f, 0f, 80f, "pt")   // [MEASURED] 26–373
+    val clockAlpha = tunable("T-NC.clockAlpha", "Clock: opacity (glass)", "Notification Center", 0.82f, 0.3f, 1f) // [ESTIMATED]
+    val button = tunable("T-NC.button", "Flashlight/camera: diameter", "Notification Center", 50f, 30f, 70f, "pt") // [ESTIMATED]
+    val buttonX = tunable("T-NC.buttonX", "Flashlight/camera: centre from the side", "Notification Center", 71f, 30f, 120f, "pt") // [MEASURED]
+    val buttonY = tunable("T-NC.buttonY", "Flashlight/camera: centre from the bottom", "Notification Center", 79f, 30f, 140f, "pt") // [MEASURED] 795 / 874
+    val corner = tunable("T-NC.corner", "Sheet: bottom corner radius", "Notification Center", 48f, 0f, 80f, "pt")  // [ESTIMATED] display corner
+    val rim = tunable("T-NC.rim", "Sheet: light band at the bottom edge", "Notification Center", 26f, 0f, 80f, "pt") // [ESTIMATED]
+    val grab = tunable("T-NC.grab", "Sheet edge below the finger", "Notification Center", 56f, 0f, 160f, "pt")    // [ESTIMATED]
+    val edgeZone = tunable("T-NC.closeZone", "Swipe up from the bottom closes", "Notification Center", 120f, 40f, 300f, "pt") // [ESTIMATED]
+    val listTop = tunable("T-NC.listTop", "List: first card below the clock", "Notification Center", 378f, 200f, 600f, "pt") // [ESTIMATED]
+    val maxWidth = tunable("T-NC.maxWidth", "List: widest (Duo unfolded)", "Notification Center", 402f, 300f, 700f, "pt")
+    // cards [ESTIMATED]
+    val side = tunable("T-NC-CARD.side", "Card: side margin", "Notification Center", 12f, 0f, 30f, "pt")
+    val cardCorner = tunable("T-NC-CARD.corner", "Card: corner radius", "Notification Center", 24f, 8f, 40f, "pt")
+    val padH = tunable("T-NC-CARD.padH", "Card: padding across", "Notification Center", 14f, 6f, 24f, "pt")
+    val padV = tunable("T-NC-CARD.padV", "Card: padding down", "Notification Center", 12f, 6f, 24f, "pt")
+    val icon = tunable("T-NC-CARD.icon", "Card: app icon", "Notification Center", 38f, 20f, 50f, "pt")
+    val gap = tunable("T-NC-CARD.gap", "Card: gap between cards", "Notification Center", 8f, 0f, 20f, "pt")
+    val title = tunable("T-NC-CARD.title", "Card: title size", "Notification Center", 15f, 11f, 20f, "sp")
+    val body = tunable("T-NC-CARD.body", "Card: text size", "Notification Center", 15f, 11f, 20f, "sp")
+    val time = tunable("T-NC-CARD.time", "Card: time size", "Notification Center", 13f, 10f, 18f, "sp")
+    val peek = tunable("T-NC-CARD.peek", "Stack: visible edge of each card behind", "Notification Center", 9f, 3f, 20f, "pt")
+    val peekInset = tunable("T-NC-CARD.peekInset", "Stack: each card behind narrower by (per side)", "Notification Center", 10f, 0f, 30f, "pt")
+    val blur = tunable("T-NC-CARD.blur", "Card: glass blur", "Notification Center", 30f, 0f, 60f, "pt")
+    val tint = tunable("T-NC-CARD.tint", "Card: dark tint", "Notification Center", 0.28f, 0f, 0.8f)
+    val whiteTint = tunable("T-NC-CARD.white", "Card: white tint", "Notification Center", 0.06f, 0f, 0.5f)
+    val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 20f, 14f, 30f, "sp")
+    val maxLines = 4
+}

@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity() {
                         // Launcher settings behave like an app → the home gesture/button closes them (instead of an ×)
                         homeModel.settingsOpen -> homeModel.closeSettings()
                         homeModel.control.open -> homeModel.control.hide()
+                        homeModel.notifications.open -> homeModel.notifications.hide()
                         homeModel.searchOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
                         homeModel.openFolder != null -> homeModel.closeFolder()
                         homeModel.openCategory != null -> homeModel.closeCategory()
@@ -571,6 +572,11 @@ class MainActivity : ComponentActivity() {
         // Test (debug build only): --ez testsettings true → open Launcher Settings
         if (intent?.getBooleanExtra("testsettings", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             intent.removeExtra("testsettings"); model?.openSettings()
+        }
+        // Test (debug build only): --ez testnotif true → a conversation notification with quick reply
+        if (intent?.getBooleanExtra("testnotif", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            intent.removeExtra("testnotif"); io.github.janhurn9400.liquidy.data.TestNotifications.post(this)
+            io.github.janhurn9400.liquidy.data.TestNotifications.postMore(this)
         }
         if (intent?.getBooleanExtra("testdemo", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             intent.removeExtra("testdemo"); model?.debugDemoLayout()

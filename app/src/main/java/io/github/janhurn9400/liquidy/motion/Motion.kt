@@ -364,4 +364,19 @@ object Motion {
     val swipeSnap = iosSpring("M-SWIPE.snap", "Swipe: snap to full width", response = 0.2f, dampingFraction = 0.95f)
     val swipeSettle = iosSpring("M-SWIPE.settle", "Swipe: open / close", response = 0.35f, dampingFraction = 0.9f)
     val swipeCollapse = iosSpring("M-SWIPE.collapse", "Swipe: deleted row collapses", response = 0.22f, dampingFraction = 1f)
+
+    // M-NC — Notification Center (user's iPhone recording notification-center-lockscreen 2026-11-30, RESEARCH
+    // "Notification Center"). A clear glass sheet comes down from the top with the finger 1:1 (camera button tracked
+    // 9.40–10.10 s at ≈ 330 pt/s); released, it springs to the bottom with a ≈ 10–20 pt overshoot. Clock + date ride the
+    // sheet. Closing (swipe up) flings it off the top with almost no bounce, then the home icons zoom in (M-UNLOCK).
+    val nc = iosSpring("M-NC", "Notification Center open", response = 0.32f, dampingFraction = 0.73f) // [MEASURED] 13.35–13.74 s, rms 1.8 pt
+    val ncClose = iosSpring("M-NC-CLOSE", "Notification Center close", response = 0.38f, dampingFraction = 0.95f) // [MEASURED] 11.60–11.76 s, rms 0.4 pt
+    val ncFlick = tunable("M-NC.flick", "Opens/closes from velocity", "Notification Center", 300f, 50f, 1500f, "pt/s") // [ESTIMATED]
+    val ncCommit = tunable("M-NC.commit", "Opens from progress", "Notification Center", 0.45f, 0.1f, 0.9f) // [ESTIMATED]
+    // the home stays visible through the sheet while it moves and is gone in ≈ 2 frames as the sheet arrives (10.44–10.47 s)
+    val ncCover = tunable("M-NC.cover", "Home hidden from progress", "Notification Center", 0.93f, 0.5f, 1f) // [MEASURED]
+    // closing: below the rising sheet only the wallpaper; the icons zoom in once it has left (11.77 → 11.9 s)
+    val ncUnlockAt = tunable("M-NC.unlockAt", "Home icons zoom in below progress", "Notification Center", 0.12f, 0f, 0.6f) // [MEASURED]
+    // stacks expanding / collapsing — not in the recording (no notifications were shown) [ESTIMATED]
+    val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
 }

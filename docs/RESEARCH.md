@@ -314,3 +314,43 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
   its spring once Android takes over. Possible later: read the raw touchscreen via root/Shizuku (`getevent`) only
   during such a gesture.
 
+## Notification Center — user's iPhone recording `notification-center-lockscreen-2026-11-30.mp4` (1206 × 2622 = 402 × 874 pt, 60 fps, VFR)
+
+Method: frame differences over the whole video to find motion segments, a few small crops, then numbers only —
+camera button tracked by template matching (vertical, 2 px = 1 pt resolution), clock by vertical shift + scale
+search, springs fitted with `tools/measure/springfit.py`. The recording shows **no notifications** (empty lock screen),
+so all card/stack values are [ESTIMATED]. Seconds refer to the video.
+
+| ID | Value | Status |
+|---|---|---|
+| Gesture | 9.4–10.47 s and 12.72–13.75 s: pull from the top left of the home screen. A **clear glass sheet** comes down with the finger 1:1 (camera button moves at ≈ 330 pt/s with the finger 9.85–10.10 s, ≈ 550–840 pt/s 12.74–13.2 s); the home stays fully visible (not blurred) through it; its bottom edge carries the flashlight/camera buttons and a light, refracting rim | [MEASURED] |
+| M-NC | open after release: response **0.32 s**, dampingFraction **0.73**, v0 ≈ 1800 pt/s (fit 13.35–13.74 s, rms 1.8 pt); overshoot ≈ 10–20 pt past the rest position (camera 808 vs 798 pt at 13.55 s; clock +14 pt at 10.49 s) | [MEASURED] |
+| M-NC.cover | the home is visible through the sheet until it arrives, then gone within ≈ 2 frames (10.44–10.47 s) → lock-screen wallpaper | [MEASURED] |
+| Clock ride | clock + date are fixed to the sheet (clock dy −292 pt at 10.20 s while the camera button is −286 pt off); no scaling (scale search 0.9–2.2 → 1.00) | [MEASURED] |
+| M-NC-CLOSE | swipe up: sheet follows the finger (≈ 1420 pt/s 11.37–11.55 s), released it flies off the top: response **0.38 s**, dampingFraction **0.95**, v0 ≈ −2500…−3900 pt/s (fit 11.60–11.76 s, rms 0.4 pt). Below the rising sheet: only the wallpaper | [MEASURED] |
+| M-NC.unlockAt | home icons zoom in (like unlocking, M-UNLOCK) right after the sheet has left: sheet gone 11.77 s, icons visible 11.9 s; same at 14.2 s | [MEASURED] |
+| T-NC.dateTop / dateSize | date ("Mon 30. Nov") cap top 87 pt, cap height 16 pt (≈ 21 pt semibold), centred, x 140–262 | [MEASURED] 21.0 s |
+| T-NC.clockTop / clockH / clockSide | clock digits 117–352 pt (235 pt tall), x 26–373 pt — very tall, condensed, glassy (translucent with light edges) | [MEASURED] 21.0 s |
+| T-NC.buttonX / buttonY | flashlight / camera centres ≈ 71 pt from the side, 79 pt above the bottom (camera tracked at rest 794–808 pt) | [MEASURED] |
+| T-NC.button | diameter ≈ 50 pt (glass circles; edges low-contrast in the crop) | [ESTIMATED] |
+| Home indicator | 143 pt wide at y 861–866 pt (Android draws its own) | [MEASURED] |
+| Flashlight | 25.1–25.7 s: flashlight on → button turns white, Dynamic-Island light indicator | [MEASURED] visually |
+| T-NC-CARD… / M-NC-STACK | cards 12 pt side margin, 24 pt corners, 38 pt app icon, 15/15/13 pt text, stack shows ≤ 2 narrower cards 9 pt below; stack expand 0.4 s / 0.86 | [ESTIMATED] (not in the recording) |
+
+Built (2026-11-30): ui/notifications/NotificationCenter.kt (sheet, clock/date, list, stacks, swipe to delete via
+ui/common/SwipeToDelete, long press → actions + inline quick reply), data/NotificationStore.kt (fed by the existing
+NotificationBadges listener). Pull zone = the top edge left of the middle (right of it stays the Control Center).
+
+Please check on the iPhone: a pull with real notifications (where the list starts, whether it sits at the bottom or
+under the clock, how stacks expand and their spring), the exact card radius/margins, whether the clock fades or
+stays when the list scrolls, the swipe-left buttons on a notification (Options / Clear) vs. our red trash button.
+
+### Lock-screen editing in the same recording (for later, out of scope now)
+
+From thumbnails only (approximate seconds): 27.8–34.7 s long press on the lock screen → it shrinks into a card
+gallery ("Customise" button, "+", page dots); 37.8–48 s swiping between lock screens (wallpaper changes); 48–58 s
+Customise → edit view (Cancel / Done, widget slot "Add Widgets"); 60–112 s tapping the clock → "Font & Colour" sheet
+(four font samples "12", colour dots, weight slider; the clock restyles live); 120–132 s colour grid / custom colour;
+136–150 s "Add Widgets" sheet (app list, widget gallery e.g. batteries / status); 159–170 s replacing the bottom
+buttons from a controls gallery; 172–181 s Done → back to the lock screen; 184 s a new lock screen with a photo
+wallpaper. Needs a frame-by-frame pass before building.

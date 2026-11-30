@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateMapOf
 
 /**
  * Counters for the red iOS badges from the real Android notifications (like Launcher3's "Notification dots", just with a number).
+ * The same listener feeds the Notification Center ([NotificationStore]).
  * Needs notification access (Settings → apps with notification access); without access there are no badges.
  *
  * Count per app + user: sum of Notification.number (if the app sets a number) or 1 per notification;
@@ -18,13 +19,15 @@ import androidx.compose.runtime.mutableStateMapOf
  */
 class NotificationBadges : NotificationListenerService() {
 
-    override fun onListenerConnected() = recount()
-    override fun onListenerDisconnected() { counts.clear() }
+    override fun onListenerConnected() { NotificationStore.attach(this); recount() }
+    override fun onListenerDisconnected() { counts.clear(); NotificationStore.attach(null) }
     override fun onNotificationPosted(sbn: StatusBarNotification?) = recount()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = recount()
 
     private fun recount() {
         val all = runCatching { activeNotifications }.getOrNull() ?: return
+        // the Notification Center's list comes from the same snapshot
+        NotificationStore.update(this, all)
         val next = HashMap<String, Int>()
         for (sbn in all) {
             val n = sbn.notification

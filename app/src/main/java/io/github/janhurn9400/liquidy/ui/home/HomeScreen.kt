@@ -87,7 +87,7 @@ private sealed interface Hit {
     data class Library(val hit: io.github.janhurn9400.liquidy.ui.library.LibraryHit) : Hit
 }
 
-private enum class Mode { Pending, Paging, Vertical, Control, LibScroll, LibPull, TodayScroll, TodayDrag, Menu, Drag, Resize, StackScroll, WidgetTouch, Consumed }
+private enum class Mode { Pending, Paging, Vertical, Control, Notifications, LibScroll, LibPull, TodayScroll, TodayDrag, Menu, Drag, Resize, StackScroll, WidgetTouch, Consumed }
 
 /**
  * Home screen: wallpaper, pages (4×6), dock, pill, edit mode.
@@ -1394,6 +1394,7 @@ fun HomeScreen(
                                     Mode.Drag -> iconDragEnd()
                                     Mode.Vertical -> model.searchRelease()
                                     Mode.Control -> model.control.release(tracker.calculateVelocity().y / density)
+                                    Mode.Notifications -> model.notifications.release(tracker.calculateVelocity().y / density, h / density)
                                     Mode.LibPull -> model.libListRelease()
                                     Mode.Resize -> model.endResize(geo)
                                     Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
@@ -1461,10 +1462,9 @@ fun HomeScreen(
                                                 hit is Hit.DuoStatus && acc.y > 0 -> Mode.Control
                                                 acc.y > 0 && !model.editing && down.position.x > w / 2 &&
                                                     down.position.y < DesignTokens.ccEdgeZone.value * density -> Mode.Control
-                                                // …top left with our own status bar (Android's is hidden then) → Android's notifications
-                                                acc.y > 0 && !model.editing && io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled &&
-                                                    down.position.y < DesignTokens.ccEdgeZone.value * density -> {
-                                                    io.github.janhurn9400.liquidy.data.SystemControls.expandNotifications(view.context); Mode.Consumed
+                                                // …top left → our Notification Center (iOS: left of the island)
+                                                acc.y > 0 && !model.editing && down.position.y < DesignTokens.ccEdgeZone.value * density -> {
+                                                    model.notifications.pull(change.position.y / density, h / density); Mode.Notifications
                                                 }
                                                 // Pull down at the very top → A–Z list (recording2 10.1 s); otherwise scroll
                                                 hit is Hit.Library && acc.y > 0 && model.libraryScroll.value <= LIB_PULL_TOP && pager.position.value.let { abs(it - (libIndexNow() - geo.pagesVisible + 1)) < 0.01f } -> {
@@ -1532,11 +1532,12 @@ fun HomeScreen(
                                     val c = Motion.rubberBandC.value
                                     model.searchPull((pull * d * c) / (d + c * pull))
                                 }
+                                Mode.Notifications -> model.notifications.pull(change.position.y / density, h / density)
                                 Mode.Control -> model.control.pull((change.position.y - down.position.y - slop).coerceAtLeast(0f) / density, h / density)
                                 Mode.Drag -> iconDragMove(change.position)
                                 else -> Unit
                             }
-                            if (mode == Mode.Drag || mode == Mode.Paging || mode == Mode.Vertical || mode == Mode.Control || mode == Mode.LibScroll || mode == Mode.LibPull || mode == Mode.Resize || mode == Mode.StackScroll || mode == Mode.TodayScroll || mode == Mode.TodayDrag || mode == Mode.WidgetTouch) change.consume()
+                            if (mode == Mode.Drag || mode == Mode.Paging || mode == Mode.Vertical || mode == Mode.Control || mode == Mode.Notifications || mode == Mode.LibScroll || mode == Mode.LibPull || mode == Mode.Resize || mode == Mode.StackScroll || mode == Mode.TodayScroll || mode == Mode.TodayDrag || mode == Mode.WidgetTouch) change.consume()
                         }
                     }
                 }
@@ -1775,6 +1776,11 @@ fun HomeScreen(
                 )
             }
         }
+
+        // ── Notification Center ─────────────────────────────────────────────────────
+        io.github.janhurn9400.liquidy.ui.notifications.NotificationCenter(model.notifications, density, w, h, wallpaper,
+            iconFor = { pkg, user -> model.apps.values.firstOrNull { it.component.packageName == pkg && it.user == user }?.icon })
+        if (model.notifications.open) androidx.activity.compose.BackHandler { model.notifications.hide() }
 
         // ── Control Center (above everything) ──────────────────────────────────────
         io.github.janhurn9400.liquidy.ui.control.ControlCenter(model.control, density, w, h,
