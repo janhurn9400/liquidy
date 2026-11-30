@@ -63,6 +63,9 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
+    <!-- In-app updates from GitHub Releases (Settings › About); the user allows "install unknown apps". Removed in
+         Play builds by src/play/AndroidManifest.xml (Play updates the app itself). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <!-- Granted only with the Animation Module (system app): own open animation. Without the module it has no effect. -->
     <uses-permission android:name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"
@@ -125,6 +128,8 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- In-app update: PackageInstaller result (confirmation dialog / outcome), see data/AppUpdater -->
+        <receiver android:name=".data.InstallResultReceiver" android:exported="false" />
         <!-- Debug test: quick reply target for the Notification Center's test notification -->
         <receiver android:name=".data.TestNotifications" android:exported="false" />
         <!-- Bug report screen recording + the invisible step that opens the GitHub issue after stopping -->

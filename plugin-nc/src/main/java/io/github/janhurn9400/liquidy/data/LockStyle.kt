@@ -15,10 +15,10 @@ import androidx.compose.ui.graphics.lerp
  * controls at the bottom. Kept in SharedPreferences "lockstyle".
  */
 object LockStyle {
-    /** 0 = tall rounded (default), 1 = wide, 2 = outline, 3 = serif. */
+    /** Clock face, see ui/notifications/ClockFaces (sans, rounded, stencil, didone, serif, rails). */
     var font by mutableIntStateOf(0)
     /** Stroke weight 0…1 (the first slider in Font & Colour). */
-    var weight by mutableFloatStateOf(0.5f)
+    var weight by mutableFloatStateOf(DEFAULT_WEIGHT)
     /** Index into [PALETTE]; 0 = white. */
     var colour by mutableIntStateOf(0)
     /** The second slider: how much Liquid Glass the clock is (0 = milky / frosted, 1 = clear and refracting). */
@@ -33,8 +33,10 @@ object LockStyle {
     var left by mutableStateOf("torch")
     var right by mutableStateOf("camera")
 
-    const val FONTS = 4
+    const val FONTS = io.github.janhurn9400.liquidy.ui.notifications.ClockFaces.COUNT
     const val UNITS = 4
+    /** the original's weight knob sits at ≈ 78 % of the track by default (user's screenshots 11-30) */
+    const val DEFAULT_WEIGHT = 0.78f
 
     /** The original's palette row (79.8 s full-res crop): glass (multicolour swatch), white, cyan, light blue, lavender,
      *  magenta, pink, then warm tints off-screen [MEASURED visually]. */
@@ -59,16 +61,16 @@ object LockStyle {
     class Snapshot(val font: Int, val weight: Float, val colour: Int, val tone: Float, val solid: Boolean,
                    val widgets: List<String>, val left: String, val right: String, val wallpaper: String, val variant: Int,
                    val height: Float = 1f) {
-        fun toJson() = org.json.JSONObject().put("font", font).put("weight", weight.toDouble()).put("colour", colour)
+        fun toJson() = org.json.JSONObject().put("face", font).put("weight", weight.toDouble()).put("colour", colour)
             .put("tone", tone.toDouble()).put("solid", solid).put("widgets", widgets.joinToString(",")).put("left", left)
             .put("right", right).put("wallpaper", wallpaper).put("variant", variant).put("height", height.toDouble())
         companion object {
-            fun fromJson(o: org.json.JSONObject) = Snapshot(o.optInt("font").coerceIn(0, FONTS - 1), o.optDouble("weight", 0.5).toFloat(),
+            fun fromJson(o: org.json.JSONObject) = Snapshot(if (o.has("face")) o.optInt("face").coerceIn(0, FONTS - 1) else oldFace(o.optInt("font")), o.optDouble("weight", 0.5).toFloat(),
                 o.optInt("colour").coerceIn(0, PALETTE.lastIndex), o.optDouble("tone", 0.6).toFloat(), o.optBoolean("solid"),
                 o.optString("widgets").split(',').filter { it.isNotBlank() }, o.optString("left", "torch"), o.optString("right", "camera"),
                 o.optString("wallpaper", "home"), o.optInt("variant"), o.optDouble("height", 1.0).toFloat())
             /** A fresh face with the default look on [wallpaper]. */
-            fun fresh(wallpaper: String, variant: Int = 0) = Snapshot(0, 0.5f, 0, 0.6f, false, emptyList(), "torch", "camera", wallpaper, variant)
+            fun fresh(wallpaper: String, variant: Int = 0) = Snapshot(0, DEFAULT_WEIGHT, 0, 0.6f, false, emptyList(), "torch", "camera", wallpaper, variant)
         }
     }
 
@@ -100,8 +102,27 @@ object LockStyle {
     private var loaded = false
     fun ensureLoaded(c: Context) { if (!loaded) { loaded = true; load(c) } }
 
+    /** Faces up to 0.11 (key "font"): 0 tall glass, 1 wide, 2 outline, 3 serif → the closest of today's [ClockFaces]. */
+    private fun oldFace(f: Int) = when (f) {
+        2 -> io.github.janhurn9400.liquidy.ui.notifications.ClockFaces.RAILS
+        3 -> io.github.janhurn9400.liquidy.ui.notifications.ClockFaces.DIDONE
+        else -> io.github.janhurn9400.liquidy.ui.notifications.ClockFaces.SANS
+    }
+
+    /** Clock height actually used: the original only lets the first face (Sans) stretch; 🍎 Quirks can allow all. */
+    fun heightFor(face: Int, h: Float) =
+        if (canStretch(face)) h else io.github.janhurn9400.liquidy.design.NcLayout.clockHMinScale.value
+    fun canStretch(face: Int) = face == io.github.janhurn9400.liquidy.ui.notifications.ClockFaces.SANS ||
+        io.github.janhurn9400.liquidy.data.Quirks.stretchAllClocks
+
+    /** Debug builds: a fixed time for the clock (prefs key "debugTime") to compare faces with reference screenshots. */
+    var debugTime: String? = null
+        private set
+
     fun load(c: Context) {
+        io.github.janhurn9400.liquidy.ui.notifications.ClockFaces.load(c)
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if ((c.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) debugTime = p.getString("debugTime", null)
         val arr = p.getString("faces", null)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() }
         if (arr != null && arr.length() > 0) {
             faces = (0 until arr.length()).map { Snapshot.fromJson(arr.getJSONObject(it)) }
@@ -110,7 +131,7 @@ object LockStyle {
             return
         }
         // one face from the first version's single keys
-        font = p.getInt("font", 0).coerceIn(0, FONTS - 1)
+        font = oldFace(p.getInt("font", 0))
         weight = p.getFloat("weight", 0.5f)
         colour = p.getInt("colour", 0).coerceIn(0, PALETTE.lastIndex)
         tone = p.getFloat("tone", 0.6f)

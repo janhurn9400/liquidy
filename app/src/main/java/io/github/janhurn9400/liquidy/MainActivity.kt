@@ -235,10 +235,14 @@ class MainActivity : ComponentActivity() {
                 // settings) → with read access use its pixels for glass/blur, otherwise draw our own image.
                 val systemOurs = remember(systemWallpaperId, renderedFor) { io.github.janhurn9400.liquidy.glass.WallpaperStore.systemIsOurs(this@MainActivity) }
                 var systemPixels by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+                // until the first read is done we don't know yet whether to draw our own image (cold start: the grey
+                // stand-in flashed before Android's wallpaper pixels were in)
+                var systemPixelsTried by remember { mutableStateOf(false) }
                 // With read access the Android image is always the only source (also for ones chosen in the picker — we set those as the Android image)
                 LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction) {
                     systemPixels = if (colorful) null else io.github.janhurn9400.liquidy.glass.SystemWallpaper.read(this@MainActivity, w, h,
                         io.github.janhurn9400.liquidy.glass.GlassAlign.correction)
+                    systemPixelsTried = true
                 }
                 // Android draws its wallpaper itself behind our transparent window (so it's also right during the
                 // swipe-home gesture). For the glass/blur we need the same pixels: Android's crop + zoom is
@@ -251,7 +255,7 @@ class MainActivity : ComponentActivity() {
                     else -> systemPixels ?: wallpaper
                 }
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
-                val drawOwnWallpaper = colorful || (!systemOurs && systemPixels == null)
+                val drawOwnWallpaper = colorful || (systemPixelsTried && !systemOurs && systemPixels == null)
                 val launchNow: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->
                         // without an icon rect (search, A–Z list): no specific home icon
                         if (bounds.isEmpty) homeModel.launchedIconKey = null

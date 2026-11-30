@@ -434,6 +434,11 @@ object Motion {
     val getHold = tunable("M-GET.hold", "Get: full ring holds", "Plugins", 200f, 0f, 1000f, "ms")
     val getPress = tunable("M-GET.press", "Get: pressed scale", "Plugins", 0.92f, 0.7f, 1f, "×")
 
+    // M-ABOUT — Settings › About software update [ESTIMATED] like the system's Software Update page: the update card
+    // grows in when a release is found, the download bar follows the bytes smoothly (spinner: M-GET.spin)
+    val aboutReveal = iosSpring("M-ABOUT.reveal", "About: update card grows in", response = 0.35f, dampingFraction = 1f)
+    val aboutProgress = iosSpring("M-ABOUT.progress", "About: download bar", response = 0.3f, dampingFraction = 1f)
+
     // M-HINT — gesture hint after activating a plugin (user, 2026-11-30): a finger dot appears where the pull starts,
     // presses, slides down with a trail, fades, repeats. [ESTIMATED] like the system's onboarding hints
     val hintIn = tunable("M-HINT.in", "Hint: finger appears", "Plugins", 220f, 0f, 1000f, "ms")

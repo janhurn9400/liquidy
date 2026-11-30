@@ -215,6 +215,10 @@ class HomeModel(
         private set
     var pages by mutableStateOf<List<List<String>>>(listOf(emptyList()))
         private set
+    /** false until the apps + saved layout are in: before that [pages] is one empty page, which the Duo layout shows as
+     *  the App Library (blurred, search field) — HomeScreen draws only the wallpaper meanwhile (start-up flash). */
+    var layoutReady by mutableStateOf(false)
+        private set
     var dock by mutableStateOf<List<String>>(emptyList())
         private set
     var folders by mutableStateOf<Map<String, SavedFolder>>(emptyMap())
@@ -935,6 +939,7 @@ class HomeModel(
             }
             pages = GridPlacement.flow(p.ifEmpty { listOf(emptyList()) }, ::sizeOf)
         }
+        layoutReady = true
         save()
     }
 

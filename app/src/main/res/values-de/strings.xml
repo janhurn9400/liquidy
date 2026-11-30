@@ -492,4 +492,38 @@
     <string name="hint_cc_duo">Zieh die Statussymbole rechts nach unten oder tippe sie an, um das Kontrollzentrum zu öffnen.</string>
     <string name="hint_nc">Zieh von oben links nach unten, um die Mitteilungszentrale zu öffnen.</string>
     <string name="hint_done">Verstanden</string>
+
+    <!-- Settings › About + in-app update (data/AppUpdater) -->
+    <string name="about_version_line">Version %1$s (%2$s)</string>
+    <string name="about_design">Design</string>
+    <string name="about_design_value">Liquid Glass · 27</string>
+    <string name="about_style">Stil</string>
+    <string name="about_style_phone">Handy-Stil</string>
+    <string name="about_style_duo">Duo-Stil</string>
+    <string name="about_sec_update">Softwareupdate</string>
+    <string name="about_check">Nach Updates suchen</string>
+    <string name="about_checking">Suche nach Updates …</string>
+    <string name="about_up_to_date">Liquidy ist auf dem neuesten Stand</string>
+    <string name="about_up_to_date_sub">Version %1$s ist die neueste Version.</string>
+    <string name="about_failed">Suche nach Updates fehlgeschlagen</string>
+    <string name="about_try_again">Erneut versuchen</string>
+    <string name="about_update_title">Liquidy %1$s</string>
+    <string name="about_update_sub">GitHub Releases · %1$s</string>
+    <string name="about_more">Mehr</string>
+    <string name="about_less">Weniger</string>
+    <string name="about_update_now">Jetzt aktualisieren</string>
+    <string name="about_view_release">Auf GitHub ansehen</string>
+    <string name="about_downloading">Wird geladen … %1$d %%</string>
+    <string name="about_installing">Wird installiert …</string>
+    <string name="about_allow_installs">Installieren von Updates erlauben</string>
+    <string name="about_update_footer">Updates kommen aus den GitHub Releases des Projekts. Android fragt vor der Installation nach; Home-Bildschirm, Einstellungen und Plugins bleiben erhalten.</string>
+    <string name="about_update_footer_play">Diese Version wird über Google Play aktualisiert.</string>
+    <string name="about_allow_footer">Android braucht einmal dein OK, bevor Liquidy eigene Updates installieren darf (Unbekannte Apps installieren).</string>
+    <string name="about_source">Quellcode</string>
+    <string name="about_license">Lizenz</string>
+    <string name="settings_perm_install">Updates installieren</string>
+    <string name="settings_perm_install_why">Damit Liquidy eine neuere Version von GitHub installieren kann, wenn du unter Info auf „Jetzt aktualisieren“ tippst. Ohne deine Bestätigung wird nichts installiert.</string>
+    <string name="settings_sec_clock">Uhr</string>
+    <string name="settings_stretch_clocks">Alle Uhr-Stile strecken</string>
+    <string name="settings_stretch_clocks_footer">Im Original lässt sich beim Bearbeiten nur der erste Uhr-Stil mit dem Griff höher ziehen. Mit dieser Option geht das bei jedem Stil.</string>
 </resources>

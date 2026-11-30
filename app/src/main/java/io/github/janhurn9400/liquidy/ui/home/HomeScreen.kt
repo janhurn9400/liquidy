@@ -104,6 +104,13 @@ fun HomeScreen(
     /** Wallpaper editor: smoothly animated blur of the preview (0…1). */
     wallpaperBlur: () -> Float = { 0f },
 ) {
+    // Cold start: nothing but the wallpaper until the layout is loaded (otherwise the one empty start page shows as the
+    // App Library for a moment — blurred, with its search field)
+    if (!model.layoutReady) {
+        if (drawWallpaper) androidx.compose.foundation.Image(wallpaperSource, null, Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        return
+    }
     // Immutable copy: Skia keeps an immutable bitmap on the GPU, a mutable one is uploaded again on EVERY draw (the
     // wallpaper is drawn every frame for Today/App Library/folder blur and glass — simpleperf, Snapdragon 780G)
     val wallpaper = remember(wallpaperSource) { gpuCacheable(wallpaperSource) }

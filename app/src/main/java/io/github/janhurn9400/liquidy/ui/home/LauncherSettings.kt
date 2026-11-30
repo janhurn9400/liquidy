@@ -6,8 +6,16 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -75,6 +83,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.R
+import io.github.janhurn9400.liquidy.design.DesignTokens
 import io.github.janhurn9400.liquidy.data.FoldableStyle
 import io.github.janhurn9400.liquidy.data.Haptics
 import io.github.janhurn9400.liquidy.data.OwnStatusBar
@@ -279,6 +288,11 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(TOP_PAD.dp))
+        // About starts with a full-width banner: keep it below a hole-punch camera
+        if (c == Category.About) {
+            val cutout = androidx.compose.foundation.layout.WindowInsets.Companion.displayCutout.getTop(LocalDensity.current) / LocalDensity.current.density
+            Spacer(Modifier.height((cutout + io.github.janhurn9400.liquidy.design.AboutLayout.CUTOUT_GAP - TOP_PAD).coerceAtLeast(0f).dp))
+        }
         // "General" with a large header card like iOS (icon, title, description), otherwise a small title at the top
         if (c == Category.General) {
             Spacer(Modifier.height(HERO_TOP.dp))
@@ -290,7 +304,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                 BasicText(stringResource(R.string.settings_general_desc), style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = GREY))
             }
             Spacer(Modifier.height(SECTION_GAP.dp))
-        } else if (inlineTitle) BasicText(categoryTitle(c), Modifier.padding(start = 0.dp, bottom = 18.dp),
+        } else if (inlineTitle && c != Category.About) BasicText(categoryTitle(c), Modifier.padding(start = 0.dp, bottom = 18.dp),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.Black))
         when (c) {
             Category.General -> {
@@ -372,6 +386,12 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         model.reflowPages()
                     }
                 }
+                // clock height handle: the original lets only the first face stretch
+                Section(stringResource(R.string.settings_sec_clock), footer = stringResource(R.string.settings_stretch_clocks_footer)) {
+                    ToggleRow(stringResource(R.string.settings_stretch_clocks), io.github.janhurn9400.liquidy.data.Quirks.stretchAllClocks) {
+                        io.github.janhurn9400.liquidy.data.Quirks.setStretchAllClocks(context, it)
+                    }
+                }
                 // own extension: vertical Duo dock with more than 4 apps; when turned off the extra ones move to the home screen
                 if (FoldableStyle.duoStyle) Section(stringResource(R.string.settings_sec_dock), footer = stringResource(R.string.settings_more_dock_footer)) {
                     ToggleRow(stringResource(R.string.settings_more_dock), FoldableStyle.moreDockApps) {
@@ -412,6 +432,14 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     PermissionRow(stringResource(R.string.settings_perm_files), files, stringResource(R.string.settings_perm_files_why)) {
                         open(context, android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                             android.net.Uri.fromParts("package", context.packageName, null)))
+                    }
+                    // in-app updates from GitHub (Settings › About); Play builds update through the store
+                    if (io.github.janhurn9400.liquidy.data.AppUpdater.canInstall) {
+                        val installs = remember(tick) { io.github.janhurn9400.liquidy.data.AppUpdater.canRequestInstalls(context) }
+                        Divider()
+                        PermissionRow(stringResource(R.string.settings_perm_install), installs, stringResource(R.string.settings_perm_install_why)) {
+                            openInstallSources(context)
+                        }
                     }
                 }
                             // Control Center switches: who may flip them (root / Shizuku) and the no-root helpers, each with why
@@ -472,18 +500,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     }
                 }
             }
-            Category.About -> {
-                val info = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull() }
-                Section(null) {
-                    ValueRow(stringResource(R.string.settings_version), info?.versionName ?: "–")
-                    Divider()
-                    ValueRow(stringResource(R.string.settings_build), (info?.longVersionCode ?: 0L).toString())
-                    Divider()
-                    ValueRow("Android", android.os.Build.VERSION.RELEASE)
-                    Divider()
-                    ValueRow(stringResource(R.string.settings_device), android.os.Build.MODEL)
-                }
-            }
+            Category.About -> AboutDetail(tick)
         }
         Spacer(Modifier.height(40.dp))
     }
@@ -603,6 +620,309 @@ private fun DrawScope.contrastGlyph() {
     val ri = r * 0.38f
     drawArc(Color.Black, 90f, 180f, true, Offset(c.x - ri, c.y - ri), Size(2 * ri, 2 * ri))
     drawArc(Color.White, -90f, 180f, true, Offset(c.x - ri, c.y - ri), Size(2 * ri, 2 * ri))
+}
+
+// ── About ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * About: hero card like the iOS settings' Software Update page (large icon, name, version) with two capsule badges —
+ * which design generation the look follows and which home screen style is active (read from FoldableStyle.duoStyle,
+ * the same switch HomeScreen lays out by) — then Software Update (GitHub Releases, data/AppUpdater), the details and
+ * links. Values: design/AboutLayout (T-ABOUT), motion M-ABOUT.
+ */
+@Composable
+private fun AboutDetail(tick: Int) {
+    val context = LocalContext.current
+    val info = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull() }
+    val version = info?.versionName ?: io.github.janhurn9400.liquidy.BuildConfig.VERSION_NAME
+    val build = (info?.longVersionCode ?: io.github.janhurn9400.liquidy.BuildConfig.VERSION_CODE.toLong()).toString()
+    val duo = FoldableStyle.duoStyle
+    val A = io.github.janhurn9400.liquidy.design.AboutLayout
+
+    // Banner: the current wallpaper, "Liquidy", a large glass "27", version; the active style as a glass capsule
+    AboutBanner(version, build, stringResource(if (duo) R.string.about_style_duo else R.string.about_style_phone), duo)
+    Spacer(Modifier.height(SECTION_GAP.dp))
+
+    // Software Update
+    UpdateSection(tick)
+
+    // Details
+    Section(null) {
+        ValueRow(stringResource(R.string.settings_version), version)
+        Divider()
+        ValueRow(stringResource(R.string.settings_build), build)
+        Divider()
+        ValueRow(stringResource(R.string.about_design), stringResource(R.string.about_design_value))
+        Divider()
+        ValueRow(stringResource(R.string.about_style), stringResource(if (duo) R.string.about_style_duo else R.string.about_style_phone))
+        Divider()
+        ValueRow("Android", android.os.Build.VERSION.RELEASE)
+        Divider()
+        ValueRow(stringResource(R.string.settings_device), android.os.Build.MODEL)
+    }
+    Section(null) {
+        LinkRow(stringResource(R.string.about_source), "GitHub") { open(context, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(GITHUB_URL))) }
+        Divider()
+        ValueRow(stringResource(R.string.about_license), "GPL-3.0")
+    }
+}
+
+/**
+ * About banner (user 2026-11-30, like a system update banner): the wallpaper set right now (LocalWallpaper; a generated
+ * one without access), "Liquidy" on top, a large "27" in glass — inside the digits the wallpaper is magnified and soft
+ * (lens look), white tint, light falling in from the top, light rim, soft shadow — and the version. The active home
+ * screen style sits in a real Liquid Glass capsule at the bottom. Values: AboutLayout (T-ABOUT).
+ */
+@Composable
+private fun AboutBanner(version: String, build: String, style: String, duo: Boolean) {
+    val A = io.github.janhurn9400.liquidy.design.AboutLayout
+    val context = LocalContext.current
+    val wallpaper = LocalWallpaper.current
+    val image = remember(wallpaper) { wallpaper ?: io.github.janhurn9400.liquidy.glass.Wallpaper.generateColorful(1200, 800) }
+    val typeface = remember {
+        val base = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inter_variable) }.getOrNull() ?: android.graphics.Typeface.DEFAULT
+        android.graphics.Typeface.create(base, A.DIGITS_WEIGHT, false)
+    }
+    val density = LocalDensity.current.density
+    val source = rememberLayerBackdrop()
+    Box(Modifier.fillMaxWidth().aspectRatio(A.BANNER_ASPECT).clip(RoundedCornerShape(GROUP_CORNER.dp))) {
+        Box(Modifier.matchParentSize().layerBackdrop(source).drawWithCache {
+            // wallpaper, centre-cropped (ContentScale.Crop)
+            val iw = image.width.toFloat(); val ih = image.height.toFloat()
+            val k = maxOf(size.width / iw, size.height / ih)
+            val cx = (iw - size.width / k) / 2; val cy = (ih - size.height / k) / 2
+            val wallShader = android.graphics.BitmapShader(image.asAndroidBitmap(), android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+                .apply { setLocalMatrix(android.graphics.Matrix().apply { setScale(k, k); postTranslate(-cx * k, -cy * k) }) }
+            // digits as a path, cap height = DIGITS_H of the banner, centred at DIGITS_Y
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface }
+            val bounds = android.graphics.Rect()
+            paint.textSize = 100f; paint.getTextBounds("27", 0, 2, bounds)
+            paint.textSize = 100f * (size.height * A.DIGITS_H) / bounds.height()
+            paint.getTextBounds("27", 0, 2, bounds)
+            val tx = (size.width - bounds.width()) / 2f - bounds.left
+            val ty = size.height * A.DIGITS_Y + bounds.height() / 2f - bounds.bottom
+            val digits = android.graphics.Path(); paint.getTextPath("27", 0, 2, tx, ty, digits)
+            // Liquid Glass on the digit shape: lens + light rim like the dock, on a real distance field of the digits
+            val refraction = minOf(DesignTokens.glassRefraction.value.dp.toPx(), bounds.height() * A.GLASS_EDGE_MAX)
+            val glass = io.github.janhurn9400.liquidy.glass.ShapeGlass.shader(digits, size.width.roundToInt(), size.height.roundToInt(),
+                wallShader, refraction, A.GLASS_THICKNESS, A.GLASS_WHITE, A.GLASS_RIM_ALPHA, DesignTokens.glassRimWidth.dp.toPx())
+            val glassBrush = androidx.compose.ui.graphics.ShaderBrush(glass)
+            val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb((A.GLASS_SHADOW_ALPHA * 255).roundToInt(), 0, 0, 0)
+                maskFilter = android.graphics.BlurMaskFilter(A.GLASS_SHADOW * density, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            }
+            onDrawBehind {
+                drawImage(image, IntOffset(cx.roundToInt(), cy.roundToInt()), androidx.compose.ui.unit.IntSize((size.width / k).roundToInt(), (size.height / k).roundToInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = A.SCRIM)))
+                drawIntoCanvas { c ->
+                    c.nativeCanvas.save(); c.nativeCanvas.translate(0f, A.GLASS_SHADOW * density * 0.35f)
+                    c.nativeCanvas.drawPath(digits, shadow); c.nativeCanvas.restore()
+                }
+                drawRect(glassBrush)
+            }
+        })
+        val title = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = A.BANNER_TITLE.sp, color = Color.White,
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.25f), Offset(0f, 1f), 6f))
+        BoxWithConstraints(Modifier.matchParentSize()) {
+            val h = maxHeight
+            BasicText(stringResource(R.string.settings_app_name), Modifier.align(Alignment.TopCenter).padding(top = h * 0.07f), style = title)
+            BasicText(stringResource(R.string.about_version_line, version, build), Modifier.align(Alignment.BottomCenter).padding(bottom = h * 0.07f),
+                style = title.copy(fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Color.White.copy(alpha = 0.9f)))
+        }
+        // active style: real Liquid Glass capsule over the banner (bottom right)
+        CompositionLocalProvider(LocalGlassBackdrop provides source) {
+            io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassCapsule(),
+                Modifier.align(Alignment.BottomEnd).padding(12.dp).height(A.BADGE_H.dp)) {
+                Row(Modifier.padding(start = 6.dp, end = 12.dp).align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                    StyleTile(A.BADGE_TILE, duo)
+                    Spacer(Modifier.width(7.dp))
+                    BasicText(style, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateSection(tick: Int) {
+    val context = LocalContext.current
+    val A = io.github.janhurn9400.liquidy.design.AboutLayout
+    val up = io.github.janhurn9400.liquidy.data.AppUpdater
+    val st = up.state
+    val allowed = remember(tick) { up.canRequestInstalls(context) }
+    val release = when (st) {
+        is io.github.janhurn9400.liquidy.data.AppUpdater.State.Available -> st.release
+        is io.github.janhurn9400.liquidy.data.AppUpdater.State.Downloading -> st.release
+        is io.github.janhurn9400.liquidy.data.AppUpdater.State.Installing -> st.release
+        is io.github.janhurn9400.liquidy.data.AppUpdater.State.Failed -> st.release
+        else -> null
+    }
+    val footer = when {
+        !up.canInstall -> stringResource(R.string.about_update_footer_play)
+        release != null && !allowed -> stringResource(R.string.about_allow_footer)
+        else -> stringResource(R.string.about_update_footer)
+    }
+    Section(stringResource(R.string.about_sec_update), footer = footer) {
+        Column(Modifier.fillMaxWidth().animateContentSize(io.github.janhurn9400.liquidy.motion.Motion.aboutReveal.spec())) {
+            if (release != null) {
+                ReleaseCard(release)
+                Divider()
+            }
+            when (st) {
+                io.github.janhurn9400.liquidy.data.AppUpdater.State.Idle -> ActionRow(stringResource(R.string.about_check)) { up.check(context) }
+                io.github.janhurn9400.liquidy.data.AppUpdater.State.Checking -> SpinnerRow(stringResource(R.string.about_checking))
+                io.github.janhurn9400.liquidy.data.AppUpdater.State.UpToDate -> {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CheckBadge()
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            BasicText(stringResource(R.string.about_up_to_date), style = LABEL.copy(fontWeight = FontWeight.SemiBold))
+                            BasicText(stringResource(R.string.about_up_to_date_sub, io.github.janhurn9400.liquidy.BuildConfig.VERSION_NAME),
+                                style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+                        }
+                    }
+                    Divider()
+                    ActionRow(stringResource(R.string.about_check)) { up.check(context) }
+                }
+                is io.github.janhurn9400.liquidy.data.AppUpdater.State.Available -> when {
+                    !up.canInstall || st.release.apkUrl == null -> ActionRow(stringResource(R.string.about_view_release)) {
+                        open(context, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(st.release.pageUrl)))
+                    }
+                    !allowed -> ActionRow(stringResource(R.string.about_allow_installs)) { openInstallSources(context) }
+                    else -> ActionRow(stringResource(R.string.about_update_now)) { up.downloadAndInstall(context, st.release) }
+                }
+                is io.github.janhurn9400.liquidy.data.AppUpdater.State.Downloading -> {
+                    val p = remember { Animatable(0f) }
+                    LaunchedEffect(st.progress) { p.animateTo(st.progress, io.github.janhurn9400.liquidy.motion.Motion.aboutProgress.spec()) }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        BasicText(stringResource(R.string.about_downloading, (st.progress * 100).roundToInt()), style = LABEL.copy(color = GREY))
+                        Spacer(Modifier.height(10.dp))
+                        Box(Modifier.fillMaxWidth().height(A.BAR_H.dp).clip(CircleShape).background(SELECTED)) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(p.value.coerceIn(0f, 1f)).clip(CircleShape).background(A.ACCENT))
+                        }
+                    }
+                }
+                is io.github.janhurn9400.liquidy.data.AppUpdater.State.Installing -> SpinnerRow(stringResource(R.string.about_installing))
+                is io.github.janhurn9400.liquidy.data.AppUpdater.State.Failed -> {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        BasicText(stringResource(R.string.about_failed), style = LABEL.copy(color = A.RED))
+                        BasicText(st.message, Modifier.padding(top = 2.dp), style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Divider()
+                    ActionRow(stringResource(R.string.about_try_again)) {
+                        if (st.release != null && up.canInstall && allowed) up.downloadAndInstall(context, st.release) else up.check(context)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The found release like the system's update card: icon, name + version, source + size, notes (collapsed, "More"). */
+@Composable
+private fun ReleaseCard(r: io.github.janhurn9400.liquidy.data.AppUpdater.Release) {
+    val A = io.github.janhurn9400.liquidy.design.AboutLayout
+    var expanded by remember(r.version) { mutableStateOf(false) }
+    var overflows by remember(r.version) { mutableStateOf(false) }
+    val notes = remember(r.notes) { plainNotes(r.notes) }
+    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LiquidyAppIcon(A.UPDATE_ICON)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                BasicText(stringResource(R.string.about_update_title, r.version), style = LABEL.copy(fontWeight = FontWeight.SemiBold))
+                val size = if (r.apkSize > 0) android.text.format.Formatter.formatShortFileSize(LocalContext.current, r.apkSize) else "–"
+                BasicText(stringResource(R.string.about_update_sub, size), style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+            }
+        }
+        if (notes.isNotBlank()) {
+            Spacer(Modifier.height(14.dp))
+            BasicText(notes, style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 20.sp, color = Color(0xFF3A3A3C)),
+                maxLines = if (expanded) Int.MAX_VALUE else A.NOTES_LINES, overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow })
+            if (overflows || expanded) BasicText(stringResource(if (expanded) R.string.about_less else R.string.about_more),
+                Modifier.padding(top = 6.dp).clickable(remember { MutableInteractionSource() }, null) { expanded = !expanded },
+                style = LABEL.copy(fontSize = 15.sp, color = A.ACCENT))
+        }
+    }
+}
+
+/** GitHub release notes are Markdown — show them as plain text (headings, bold, list markers, links reduced). */
+private fun plainNotes(md: String): String = md.lines().joinToString("\n") { line ->
+    line.trimEnd()
+        .replace(Regex("^#{1,6}\\s*"), "")
+        .replace(Regex("^\\s*[-*]\\s+"), "• ")
+        .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
+        .replace(Regex("`([^`]+)`"), "$1")
+        .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
+}.replace(Regex("\n{3,}"), "\n\n").trim()
+
+@Composable
+private fun ActionRow(label: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = 20.dp),
+        contentAlignment = Alignment.CenterStart) {
+        BasicText(label, style = LABEL.copy(color = io.github.janhurn9400.liquidy.design.AboutLayout.ACCENT))
+    }
+}
+
+@Composable
+private fun SpinnerRow(label: String) {
+    Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spinner(io.github.janhurn9400.liquidy.design.AboutLayout.SPINNER)
+        Spacer(Modifier.width(12.dp))
+        BasicText(label, style = LABEL.copy(color = GREY))
+    }
+}
+
+/** System-style activity indicator: 8 spokes fading round (one turn = M-GET.spin). */
+@Composable
+private fun Spinner(sizePt: Float) {
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        while (true) { turn.snapTo(0f); turn.animateTo(1f, tween(Motion.getSpinMs.value.toInt(), easing = androidx.compose.animation.core.LinearEasing)) }
+    }
+    Canvas(Modifier.size(sizePt.dp)) {
+        val spokes = 8; val head = (turn.value * spokes).toInt()
+        val r = size.minDimension / 2; val w = r * 0.22f
+        for (k in 0 until spokes) {
+            val a = Math.toRadians((k * 360.0 / spokes) - 90.0)
+            val d = Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat())
+            val age = ((head - k) % spokes + spokes) % spokes
+            drawLine(GREY.copy(alpha = 1f - age * 0.11f), center + d * (r * 0.45f), center + d * (r - w / 2), w, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun CheckBadge() = Canvas(Modifier.size(28.dp)) {
+    drawCircle(io.github.janhurn9400.liquidy.design.AboutLayout.GREEN)
+    val p = androidx.compose.ui.graphics.Path().apply {
+        moveTo(size.width * 0.28f, size.height * 0.52f); lineTo(size.width * 0.44f, size.height * 0.67f); lineTo(size.width * 0.73f, size.height * 0.36f)
+    }
+    drawPath(p, Color.White, style = Stroke(size.width * 0.1f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+}
+
+/** Active home screen style: one page (phone) or two pages + dock column (Duo), drawn on the category-tile base. */
+@Composable
+private fun StyleTile(sizePt: Float, duo: Boolean) {
+    val A = io.github.janhurn9400.liquidy.design.AboutLayout
+    val bg = if (duo) A.DUO_TILE else A.PHONE_TILE
+    Box(Modifier.size(sizePt.dp).clip(io.github.janhurn9400.liquidy.design.ContinuousRoundedShape((sizePt * TILE_CORNER).dp))
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg, Color(bg.red * TILE_SHADE, bg.green * TILE_SHADE, bg.blue * TILE_SHADE))))) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.minDimension; val cr = CornerRadius(s * 0.06f)
+            if (duo) {
+                val h = s * 0.5f; val top = (s - h) / 2; val w = s * 0.27f
+                drawRoundRect(Color.White, Offset(s * 0.14f, top), Size(w, h), cr)
+                drawRoundRect(Color.White, Offset(s * 0.14f + w + s * 0.05f, top), Size(w, h), cr)
+                drawRoundRect(Color.White.copy(alpha = 0.6f), Offset(s * 0.78f, top), Size(s * 0.08f, h), cr)
+            } else {
+                val w = s * 0.36f; val h = s * 0.6f
+                drawRoundRect(Color.White, Offset((s - w) / 2, (s - h) / 2), Size(w, h), CornerRadius(s * 0.08f), style = Stroke(s * 0.07f))
+            }
+        }
+    }
 }
 
 // ── Building blocks ───────────────────────────────────────────────────────────────────────
@@ -1308,6 +1628,8 @@ private fun isDefaultHome(c: android.content.Context): Boolean {
 }
 
 private fun open(c: android.content.Context, i: android.content.Intent) { runCatching { c.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+private fun openInstallSources(c: android.content.Context) = open(c, android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+    android.net.Uri.fromParts("package", c.packageName, null)))
 private fun openAppSettings(c: android.content.Context) = open(c, android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
     android.net.Uri.fromParts("package", c.packageName, null)))
 
@@ -1367,3 +1689,4 @@ private const val PREVIEW_ICON = 54f
 /** T-ICON-R / icon size (16.33 / 60). */
 private const val ICON_CORNER_SHARE = 16.33f / 60f
 private val LABEL get() = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.Black)
+

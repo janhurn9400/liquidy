@@ -415,6 +415,39 @@ private fun dpToken(id: String, label: String, group: String, default: Float, mi
  * T-CC-EXP — expanded Control Center modules and small details, all in pt [MEASURED] user's iPhone recording 10-19 16-26
  * (1206 px = 402 pt): connectivity 21.9 s, brightness 36.5 s, media page 53.6 s, open grid 5.2 s.
  */
+/**
+ * T-ABOUT — Settings › About [ESTIMATED]: banner with the current wallpaper and a large Liquid Glass "27" (user
+ * 2026-11-30, like a system update banner), then Software Update. Values relative to the settings groups (24 pt corners, 52 pt rows).
+ */
+object AboutLayout {
+    // banner (user 2026-11-30, like a system update banner): current wallpaper, "Liquidy" on top, a large glass "27"
+    const val BANNER_ASPECT = 2.0f // width / height
+    const val BANNER_TITLE = 22f   // sp "Liquidy"
+    const val DIGITS_H = 0.50f     // glass digits' cap height relative to the banner height
+    const val DIGITS_WEIGHT = 700  // Inter weight of the digits
+    const val DIGITS_Y = 0.55f     // digits' centre from the top (title above, version below)
+    // the digits are real Liquid Glass (T-GLASS lens + light rim on the digit shape, glass/ShapeGlass)
+    const val GLASS_EDGE_MAX = 0.065f // refraction zone at most this share of the cap height (< half a stroke at weight 700)
+    const val GLASS_THICKNESS = 1.6f  // large element = thicker glass (more refraction), like LiquidGlass(thickness)
+    const val GLASS_WHITE = 0.06f  // slight brightening inside the digits
+    const val GLASS_RIM_ALPHA = 0.5f  // light rim (Kyant highlight style alpha 0.5 × rim 1)
+    const val CUTOUT_GAP = 10f     // pt between a hole-punch camera and the banner
+    const val GLASS_SHADOW = 14f   // dp soft shadow under the digits
+    const val GLASS_SHADOW_ALPHA = 0.20f
+    const val SCRIM = 0.18f        // dark veil at the bottom of the banner (keeps the white text readable)
+    const val BADGE_H = 34f        // pt capsule badges (design generation, active style)
+    const val BADGE_TILE = 22f     // pt tile inside a badge
+    const val UPDATE_ICON = 52f    // pt icon in the update card
+    const val NOTES_LINES = 6      // release notes collapsed to this many lines ("More")
+    const val BAR_H = 6f           // pt download bar
+    const val SPINNER = 18f        // pt spinner
+    val DUO_TILE = Color(0xFF30B0C7)
+    val PHONE_TILE = Color(0xFF636366)
+    val ACCENT = Color(0xFF007AFF)
+    val GREEN = Color(0xFF34C759)
+    val RED = Color(0xFFFF3B30)
+}
+
 object CcLayout {
     // page springs (page + per-row followers, in pages) settle below this: ≈ 0.25 pt on a 490 pt page, not visible
     const val PAGE_SETTLE = 0.0005f

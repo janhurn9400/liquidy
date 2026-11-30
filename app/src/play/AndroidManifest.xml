@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play builds (-Pplay): Play updates the app itself, so the in-app updater's install permission and receiver go. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <application>
+        <receiver android:name="io.github.janhurn9400.liquidy.data.InstallResultReceiver" tools:node="remove" />
+    </application>
+</manifest>

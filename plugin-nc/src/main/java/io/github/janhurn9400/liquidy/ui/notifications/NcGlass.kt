@@ -26,69 +26,35 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.asAndroidPath
+import kotlin.math.roundToInt
 import io.github.janhurn9400.liquidy.design.NcLayout
 
 // ── Clock ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-// The original's lock-screen clock: very tall, condensed digits drawn with one round stroke each, translucent glass
-// with a light rim (T-NC.digit…). Drawn as our own stroke geometry — no font asset.
-
-/** Width of [text] drawn by [drawGlassClock] for a digit height [h] (px). */
-fun glassClockWidth(text: String, h: Float, density: Float, wh: Float = h): Float {
-    val w = wh * NcLayout.digitW.value
-    var x = 0f
-    text.forEachIndexed { i, ch ->
-        x += if (ch == ':') (wh * NcLayout.colonW.value / NcLayout.clockHeight.value) else w + (if (i < text.lastIndex && text[i + 1] != ':') (wh * NcLayout.digitGap.value / NcLayout.clockHeight.value) else 0f)
-    }
-    return x
-}
+// Clock glass look (drawGlassShape) and the digit skeleton the Rails face is built from (ClockFaces in LockFace.kt).
 
 /**
- * Draws [text] (digits and ':') with its top-left at [origin], digits [h] px tall. [strokeShare] = stroke / digit
- * width, [colour] tints the glass, [body] = opacity of the inside (0 = outline only, 1 = solid).
+ * Glass look of the clock for any outline: a light rim on the inside of the edge, a translucent body ([body] 0 = rim
+ * only, 1 = solid) and light falling in from the top.
  */
-fun DrawScope.drawGlassClock(text: String, origin: Offset, h: Float, density: Float, alpha: Float = 1f,
-                             strokeShare: Float = NcLayout.digitStroke.value, colour: Color = Color.White,
-                             body: Float = NcLayout.clockBody.value,
-                             /** height the digit widths come from (the clock handle changes [h] only) */
-                             wh: Float = h) {
-    val w = wh * NcLayout.digitW.value
-    val s = w * strokeShare
-    val path = Path()
-    val dots = ArrayList<Offset>()
-    var x = origin.x
-    text.forEachIndexed { i, ch ->
-        if (ch == ':') {
-            val cw = (wh * NcLayout.colonW.value / NcLayout.clockHeight.value)
-            dots += Offset(x + cw / 2, origin.y + h * COLON_TOP)
-            dots += Offset(x + cw / 2, origin.y + h * COLON_BOTTOM)
-            x += cw
-        } else {
-            digitPath(path, ch, x, origin.y, w, h, s)
-            x += w + (if (i < text.lastIndex && text[i + 1] != ':') (wh * NcLayout.digitGap.value / NcLayout.clockHeight.value) else 0f)
-        }
-    }
-    val rim = NcLayout.clockRim.value * density
+fun DrawScope.drawGlassShape(shape: android.graphics.Path, colour: Color, body: Float, rimPx: Float, alpha: Float = 1f) {
+    val b = android.graphics.RectF().also { shape.computeBounds(it, true) }
+    val bounds = Rect(b.left - rimPx, b.top - rimPx, b.right + rimPx, b.bottom + rimPx)
+    val path = shape.asComposePath()
     val rimA = if (body >= 1f) 1f else RIM_ALPHA
-    val bounds = Rect(origin.x - s, origin.y - s, x + s, origin.y + h + s)
-    val st = Stroke(s, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    // glass: a light rim, a translucent body (the rim layer with its inside partly punched out)
     drawContext.canvas.saveLayer(bounds, Paint().apply { this.alpha = alpha })
-    drawPath(path, colour.copy(alpha = rimA), style = st)
-    val dotR = s * COLON_DOT
-    dots.forEach { drawCircle(colour.copy(alpha = rimA), dotR, it) }
-    val punch = (1f - body / rimA).coerceIn(0f, 1f)
-    if (punch > 0f) {
-        drawPath(path, Color.Black, style = Stroke((s - 2 * rim).coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round),
-            alpha = punch, blendMode = BlendMode.DstOut)
-        dots.forEach { drawCircle(Color.Black, (dotR - rim).coerceAtLeast(0.5f), it, alpha = punch, blendMode = BlendMode.DstOut) }
+    if (body < 1f) {
+        drawPath(path, colour.copy(alpha = rimA), style = Stroke(2 * rimPx))
+        drawPath(path, Color.Black, blendMode = BlendMode.DstIn)
     }
-    // light from the top: a soft brighter top half (the original's digits are lighter at their upper ends)
+    if (body > 0f) drawPath(path, colour.copy(alpha = body), blendMode = BlendMode.DstOver)
     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.White.copy(alpha = TOP_LIGHT), 0.5f to Color.Transparent,
-        startY = origin.y, endY = origin.y + h), bounds.topLeft, bounds.size, blendMode = BlendMode.SrcAtop)
+        startY = b.top, endY = b.bottom), bounds.topLeft, bounds.size, blendMode = BlendMode.SrcAtop)
     drawContext.canvas.restore()
 }
 
-private fun digitPath(p: Path, ch: Char, x0: Float, y0: Float, w: Float, h: Float, s: Float) {
+internal fun digitPath(p: Path, ch: Char, x0: Float, y0: Float, w: Float, h: Float, s: Float) {
     val l = x0 + s / 2; val r = x0 + w - s / 2; val t = y0 + s / 2; val b = y0 + h - s / 2
     val rw = (r - l) / 2; val cx = x0 + w / 2; val m = y0 + h / 2
     fun top() = Rect(l, t, r, t + 2 * rw)
@@ -253,9 +219,6 @@ fun DrawScope.drawCameraGlyph(c: Color, h: Float) {
     drawCircle(Color.Black, h * 0.05f, Offset(x + w * 0.83f, y + h * 0.3f), blendMode = BlendMode.DstOut)
 }
 
-private const val COLON_DOT = 0.45f      // dot radius / stroke [MEASURED] 20 pt dots, 22 pt stroke
-private const val COLON_TOP = 0.35f      // [MEASURED] 21.0 s
-private const val COLON_BOTTOM = 0.66f
 private const val RIM_ALPHA = 0.85f
 private const val TOP_LIGHT = 0.18f
 private const val RIM_PX_PT = 1.2f        // rim light width (pt)
@@ -388,11 +351,15 @@ half4 main(float2 c) {
     float d = (1.0 - sqrt(max(1.0 - x * x, 0.0))) * amount;  // Kyant circleMap
     // frosted a little: 9 taps around the refracted point (the stripes inside the digits are soft, 21.0 s)
     float2 q = c + n * d;
+    // while pulled the clock bends what is on screen; near the top the bend reaches above the screen, where nothing is
+    // drawn (read as black) — fall back to the pixel right behind there
+    q = mix(c, q, float(wall.eval(q).a));
     half4 col = wall.eval(q) * 0.2;
     for (int i = 0; i < 8; i++) {
         float ang = float(i) * 0.785398;
         col += wall.eval(q + float2(cos(ang), sin(ang)) * frost) * 0.1;
     }
+    if (col.a > 0.001 && col.a < 0.999) col = half4(col.rgb / col.a, 1.0); // frost taps above the screen: no darkening
     half l = dot(col.rgb, half3(0.213, 0.715, 0.072));
     col.rgb = mix(half3(l), col.rgb, half(saturation));
     col.rgb = mix(col.rgb, half3(tint.rgb), half(tint.a));

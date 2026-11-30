@@ -3,7 +3,8 @@
 An iOS-inspired home screen launcher for Android (Kotlin + Jetpack Compose), built as a faithful recreation —
 not a theme, not an icon pack. The goal is that it doesn't just *look* like the original, but *moves* like it.
 
-> Not affiliated with or endorsed by Apple. No Apple assets: the font is [Inter](docs/Inter-OFL.txt) (SIL OFL),
+> Not affiliated with or endorsed by Apple. No Apple assets: the fonts are [Inter](docs/Inter-OFL.txt), [Playfair Display](docs/PlayfairDisplay-OFL.txt) and
+> [Source Serif 4](docs/SourceSerif4-OFL.txt) (SIL OFL),
 > glyphs, widgets and wallpapers are drawn in code, app icons come from Android or your icon pack.
 
 ## What makes it different
@@ -107,4 +108,5 @@ Early preview (0.x) — expect rough edges.
 ## License
 
 [GPL-3.0](LICENSE) — forks and improvements are welcome; anything built on this code and distributed must stay open
-source under the same license. The Inter font is under the [SIL Open Font License](docs/Inter-OFL.txt).
+source under the same license. The fonts Inter, Playfair Display and Source Serif 4 are under the SIL Open Font License
+([Inter](docs/Inter-OFL.txt), [Playfair Display](docs/PlayfairDisplay-OFL.txt), [Source Serif 4](docs/SourceSerif4-OFL.txt)).

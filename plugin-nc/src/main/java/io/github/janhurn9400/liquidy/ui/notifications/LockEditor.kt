@@ -228,12 +228,13 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
             .border(1.5.dp, Color.White.copy(alpha = BOX_LINE), RoundedCornerShape(EDIT_BOX_CORNER.dp))
             .tap { model.sheet = "font" }) {
             // handle at the bottom-right corner: drag down = taller, up = shorter (50.5–56.5 s); live, Cancel restores
-            val base = if (LockStyle.font == 1) NcLayout.wideH.value else NcLayout.clockHeight.value
+            val base = NcLayout.clockHeight.value
             // never taller than the room above the widget row (the unfolded screen is only ≈ 670 pt tall)
-            val clockTopPt = if (LockStyle.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value
+            val clockTopPt = NcLayout.clockTop.value
             val room = widgetsTopPt - EDIT_BOX_PAD - CLOCK_WIDGET_GAP - clockTopPt
             val maxScale = minOf(NcLayout.clockHMaxScale.value, room / base).coerceAtLeast(NcLayout.clockHMinScale.value)
-            io.github.janhurn9400.liquidy.ui.home.ResizeHandle(Modifier.align(Alignment.BottomEnd).pointerInput(base, maxScale) {
+            // the original offers the handle only on the first face; 🍎 Quirks › Stretch Every Clock Face allows all
+            if (LockStyle.canStretch(LockStyle.font)) io.github.janhurn9400.liquidy.ui.home.ResizeHandle(Modifier.align(Alignment.BottomEnd).pointerInput(base, maxScale) {
                 var start = 1f; var acc = 0f
                 detectDragGestures(onDragStart = { start = LockStyle.height; acc = 0f }) { c, d ->
                     c.consume(); acc += d.y / density
@@ -357,8 +358,8 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
                                             withTransform({ scale(sc, sc, Offset.Zero) }) { drawImage(img) }
                                         } else with(LockWallpapers) { drawPreset(preset.id, preset.variant) }
                                         val h = size.height * 0.27f   // tall clock in the top third like the previews at 38.2 s
-                                        val w = glassClockWidth("9:41", h, density)
-                                        drawGlassClock("9:41", Offset((size.width - w) / 2, size.height * 0.1f), h, density, body = 1f)
+                                        drawLockClock("9:41", null, density, size.width / 2, size.height * 0.1f, h, size.width * 0.8f,
+                                            font = ClockFaces.SANS, weight = LockStyle.DEFAULT_WEIGHT, colour = Color.White, solid = true, heightScale = 1f)
                                     }
                                 }
                                 BasicText(preset.label, Modifier.padding(top = 4.dp), style = text(12f, FontWeight.Normal))
@@ -432,26 +433,29 @@ private fun FontColour() {
     val measurer = rememberTextMeasurer()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // font tiles: "12" in each face (79.5 s)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        // face tiles: "12" in each face, solid white; the selected tile gets a dark fill + light outline; more faces than
+        // fit → scrolls sideways [MEASURED user's screenshots 11-30, 2.29 px/pt: tile 74 × 59 pt, pitch 95 pt, digits 33 pt]
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = FACE_ROW_PAD.dp),
+            horizontalArrangement = Arrangement.spacedBy((FACE_PITCH - FACE_TILE_W).dp)) {
             for (i in 0 until LockStyle.FONTS) {
                 val sel = LockStyle.font == i
-                // selected: dark rounded square with a light outline; others bare [MEASURED 79.8 s crop]
-                val tileShape = RoundedCornerShape(16.dp)
-                Box(Modifier.size(NcLayout.fontTile.value.dp).clip(tileShape)
-                    .then(if (sel) Modifier.background(Color.Black.copy(alpha = 0.28f)).border(2.dp, Color.White.copy(alpha = 0.35f), tileShape) else Modifier)
+                val tileShape = RoundedCornerShape(FACE_TILE_R.dp)
+                Box(Modifier.size(FACE_TILE_W.dp, FACE_TILE_H.dp).clip(tileShape)
+                    .then(if (sel) Modifier.background(Color.Black.copy(alpha = FACE_SEL_FILL)).border(FACE_SEL_LINE.dp, Color.White.copy(alpha = FACE_SEL_LINE_A), tileShape) else Modifier)
                     .tap { LockStyle.font = i }) {
                     Canvas(Modifier.fillMaxSize()) {
-                        // every face about half the tile tall (the wide one scales from the tall height)
-                        val shown = size.height * 0.5f
-                        val h = if (i == 1) shown * NcLayout.clockHeight.value / NcLayout.wideH.value else shown
-                        drawLockClock("12", measurer, density, center.x, (size.height - shown) / 2, h, size.width * 0.8f,
-                            font = i, colour = Color.White, solid = LockStyle.solid)
+                        val cap = FACE_DIGITS.dp.toPx()
+                        // at the lowest handle position the clock has its plain proportions → tallH × min = cap
+                        val minScale = NcLayout.clockHMinScale.value
+                        drawLockClock("12", measurer, density, center.x, (size.height - cap) / 2, cap / minScale, size.width * 0.9f,
+                            font = i, weight = ClockFaces.tileWeight(i), colour = Color.White, solid = true, heightScale = minScale)
                     }
                 }
             }
         }
-        IosSlider(LockStyle.weight, wedge = true) { LockStyle.weight = it }
+        // the original hides the weight slider for faces without weights (Rails); a line divides it from the colours
+        if (ClockFaces.hasWeight(LockStyle.font)) IosSlider(LockStyle.weight, wedge = true) { LockStyle.weight = it }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = DIVIDER_A)))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(
             (NcLayout.colourPitch.value - NcLayout.colourDot.value).dp)) {
             LockStyle.PALETTE.forEachIndexed { i, c ->
@@ -487,14 +491,15 @@ private fun IosSlider(value: Float, wedge: Boolean = false, onChange: (Float) ->
     }) {
         Canvas(Modifier.fillMaxSize()) {
             // track: thin line (tone) or a wedge thin → thick (weight); knob = white capsule [MEASURED 79.8 s crop]
-            val y = size.height / 2; val kw = 26.dp.toPx(); val kh = 17.dp.toPx()
+            // [MEASURED user's screenshots 11-30: knob 35 × 22 pt, wedge 1.5 → 6 pt]
+            val y = size.height / 2; val kw = 35.dp.toPx(); val kh = 22.dp.toPx()
             val x0 = kw / 2; val x1 = size.width - kw / 2
             val x = x0 + (x1 - x0) * value
             if (wedge) {
                 val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(x0, y - 0.6.dp.toPx()); lineTo(x1, y - 3.dp.toPx()); lineTo(x1, y + 3.dp.toPx()); lineTo(x0, y + 0.6.dp.toPx()); close()
+                    moveTo(x0, y - 0.75.dp.toPx()); lineTo(x1, y - 3.dp.toPx()); lineTo(x1, y + 3.dp.toPx()); lineTo(x0, y + 0.75.dp.toPx()); close()
                 }
-                drawPath(path, Color.White.copy(alpha = 0.55f))
+                drawPath(path, Color.White.copy(alpha = 0.35f))
             } else {
                 drawLine(Color.White.copy(alpha = 0.3f), Offset(x0, y), Offset(x1, y), 4.dp.toPx(), StrokeCap.Round)
                 drawLine(Color.White.copy(alpha = 0.9f), Offset(x0, y), Offset(x, y), 4.dp.toPx(), StrokeCap.Round)
@@ -572,6 +577,17 @@ private const val GALLERY_CARD_TOP = 127f   // [MEASURED] card top at 28.3 s (87
 private const val BOX_LINE = 0.55f
 private const val EDIT_BOX_PAD = 14f
 private const val EDIT_BOX_CORNER = 22f
+// Font & Colour face row [MEASURED user's screenshots 11-30, 920 px = 402 pt]
+private const val FACE_TILE_W = 74f
+private const val FACE_TILE_H = 59f
+private const val FACE_TILE_R = 14f
+private const val FACE_PITCH = 95f
+private const val FACE_ROW_PAD = 18f
+private const val FACE_DIGITS = 33f
+private const val FACE_SEL_FILL = 0.22f
+private const val FACE_SEL_LINE = 1.5f
+private const val FACE_SEL_LINE_A = 0.3f
+private const val DIVIDER_A = 0.12f
 private const val FONT_SHEET_H = 0.475f    // [MEASURED] panel 453–870 pt at 79.8 s
 private const val WIDGET_SHEET_H = 0.55f   // [MEASURED] 390 / 874 at 133 s
 private const val PANEL_MIN_H = 400f
@@ -606,7 +622,7 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
             }
             // the face's own glass clock (same mask + shader + its glass setting as the real one) — plain translucent
             // digits switched visibly into the refracting glass when a page turned (user 11-30)
-            val clockTop = ((if (face?.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density)
+            val clockTop = NcLayout.clockTop.value * density
             val clockW = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
             val mask = androidx.compose.runtime.remember(timeText, face?.font, face?.weight, face?.solid, face?.height, screenW, screenH) {
                 if (face == null || face.solid) null
@@ -639,7 +655,7 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
                         // the face's glass is a little lighter than its wallpaper (T-NC.haze) — without it the card turned
                         // brighter the moment it became the current one (user 11-30)
                         drawRect(Color.White.copy(alpha = NcLayout.haze.value))
-                        val top = (if (face.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density
+                        val top = NcLayout.clockTop.value * density
                         // the same time, date and clock width as the face itself: a placeholder "9:41" across the whole
                         // card swapped visibly for the real clock when a page turned (user 11-30)
                         val dl = measurer.measure(dateText, dateStyle)

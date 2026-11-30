@@ -492,4 +492,38 @@
     <string name="hint_cc_duo">Pull the status symbols on the right down, or tap them, to open the Control Center.</string>
     <string name="hint_nc">Pull down from the top left to open the Notification Center.</string>
     <string name="hint_done">Got It</string>
+
+    <!-- Settings › About + in-app update (data/AppUpdater) -->
+    <string name="about_version_line">Version %1$s (%2$s)</string>
+    <string name="about_design">Design</string>
+    <string name="about_design_value">Liquid Glass · 27</string>
+    <string name="about_style">Style</string>
+    <string name="about_style_phone">Phone Style</string>
+    <string name="about_style_duo">Duo Style</string>
+    <string name="about_sec_update">Software Update</string>
+    <string name="about_check">Check for Updates</string>
+    <string name="about_checking">Checking for Updates…</string>
+    <string name="about_up_to_date">Liquidy is up to date</string>
+    <string name="about_up_to_date_sub">Version %1$s is the newest release.</string>
+    <string name="about_failed">Couldn\'t check for updates</string>
+    <string name="about_try_again">Try Again</string>
+    <string name="about_update_title">Liquidy %1$s</string>
+    <string name="about_update_sub">GitHub Releases · %1$s</string>
+    <string name="about_more">More</string>
+    <string name="about_less">Less</string>
+    <string name="about_update_now">Update Now</string>
+    <string name="about_view_release">View on GitHub</string>
+    <string name="about_downloading">Downloading… %1$d %%</string>
+    <string name="about_installing">Installing…</string>
+    <string name="about_allow_installs">Allow Installing Updates</string>
+    <string name="about_update_footer">Updates come from the project\'s GitHub Releases. Android asks you to confirm the install; your Home Screen, settings and plugins stay as they are.</string>
+    <string name="about_update_footer_play">This version is updated through Google Play.</string>
+    <string name="about_allow_footer">Android needs your OK once before Liquidy can install its own updates (Install unknown apps).</string>
+    <string name="about_source">Source Code</string>
+    <string name="about_license">License</string>
+    <string name="settings_perm_install">Install Updates</string>
+    <string name="settings_perm_install_why">Lets Liquidy install a newer version from GitHub when you tap Update Now in About. Nothing installs without your confirmation.</string>
+    <string name="settings_sec_clock">Clock</string>
+    <string name="settings_stretch_clocks">Stretch Every Clock Face</string>
+    <string name="settings_stretch_clocks_footer">The original lets you stretch only the first clock face taller with the handle when editing. With this on, every face can be stretched.</string>
 </resources>

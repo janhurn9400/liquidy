@@ -12,8 +12,8 @@ android {
         // 33: RenderEffect blur (31) + AGSL RuntimeShader (33), see docs/ARCHITECTURE.md
         minSdk = 33
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.11.0"
+        versionCode = 17
+        versionName = "0.12.0"
     }
 
     buildTypes {
@@ -46,6 +46,8 @@ android {
     val play = findProperty("play") != null
     defaultConfig.buildConfigField("boolean", "PLAY", play.toString())
     val pluginSources = listOf("../plugin-nc/src/main/java", "../plugin-cc/src/main/java")
+    // Play: no in-app APK updates → drop REQUEST_INSTALL_PACKAGES (Play restricts it) via an overlay manifest
+    if (play) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     if (play) pluginSources.forEach { sourceSets.getByName("main").kotlin.srcDir(it) }
     else if ((findProperty("bundlePlugins") as String?)?.toBoolean() != false) pluginSources.forEach { sourceSets.getByName("debug").kotlin.srcDir(it) }
 }

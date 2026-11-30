@@ -16,8 +16,19 @@ object Quirks {
     var freeWidgetRows by mutableStateOf(false)
         private set
 
+    /** Stretch every clock face with the edit handle (the original: only the first face, Sans). */
+    var stretchAllClocks by mutableStateOf(false)
+        private set
+
     fun load(c: Context) {
-        freeWidgetRows = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("freeWidgetRows", false)
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        freeWidgetRows = p.getBoolean("freeWidgetRows", false)
+        stretchAllClocks = p.getBoolean("stretchAllClocks", false)
+    }
+
+    fun setStretchAllClocks(c: Context, on: Boolean) {
+        stretchAllClocks = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("stretchAllClocks", on).apply()
     }
 
     fun setFreeWidgetRows(c: Context, on: Boolean) {

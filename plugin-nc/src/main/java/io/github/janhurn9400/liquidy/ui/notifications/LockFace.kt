@@ -48,6 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.data.LockStyle
+import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asComposePath
 import io.github.janhurn9400.liquidy.data.SystemControls
 import io.github.janhurn9400.liquidy.data.WeatherRepository
 import io.github.janhurn9400.liquidy.design.NcLayout
@@ -55,67 +58,448 @@ import io.github.janhurn9400.liquidy.ui.Inter
 
 // ── Clock in the chosen style (LockStyle) ──────────────────────────────────────────────────────────────────────────
 
-private val SERIF = FontFamily(Typeface.create("serif", Typeface.BOLD))
-
 /**
- * Draws the lock-screen clock in LockStyle's font/weight/colour, centred at [cx], digits starting at [top] and at most
- * [maxW] wide; [tallH] = digit height of the tall styles (the wide face scales from it). Returns the clock's bottom (px).
+ * The six clock faces of the original's Font & Colour sheet, in its order (user's iPhone screenshots 11-30): Sans
+ * (heavy grotesque), Rounded, Stencil, Didone (high-contrast serif), Serif (heavy book serif) and Rails (double-line).
+ * No system fonts of the original: Inter for the sans faces (Rounded = Inter dilated with round corners, Stencil = Inter
+ * with bridges cut out), Playfair Display and Source Serif 4 (all SIL OFL, app/src/main/res/font) for the serifs, Rails
+ * from our own digit skeleton. Outlines come as one [android.graphics.Path] (cached) and are drawn as glass or solid.
  */
-fun DrawScope.drawLockClock(time: String, measurer: TextMeasurer, density: Float, cx: Float, top: Float, tallH: Float, maxW: Float,
-                            alpha: Float = 1f, font: Int = LockStyle.font, weight: Float = LockStyle.weight,
-                            colour: Color = LockStyle.clockColour, solid: Boolean = LockStyle.solid,
-                            /** the edit view's clock handle: height × this, widths unchanged (LockStyle.height) */
-                            heightScale: Float = LockStyle.height): Float {
-    val body = if (solid) 1f else NcLayout.clockBody.value
-    when (font) {
-        0, 2 -> {
-            // the original narrows a little as it gets lower (≈ 2 % at the lowest, T-NC.clockNarrow)
-            val lowest = NcLayout.clockHMinScale.value
-            val low = ((1f - heightScale) / (1f - lowest)).coerceIn(0f, 1f)
-            var wh = tallH * (1f - NcLayout.clockHandleNarrow.value * low)
-            val share = STROKE_MIN + (STROKE_MAX - STROKE_MIN) * weight
-            val need = glassClockWidth(time, wh, density)
-            if (need > maxW) wh *= maxW / need
-            val h = wh * heightScale
-            val w = glassClockWidth(time, h, density, wh)
-            drawGlassClock(time, Offset(cx - w / 2, top), h, density, alpha, share, colour, if (font == 2) 0f else body, wh)
-            return top + h
-        }
-        else -> {
-            // text faces: wide (Inter, short and broad like 131 s) or serif (tall, condensed into the box)
-            val wide = font == 1
-            // the wide face is short: its height relative to the tall one as measured (86 / 235 pt)
-            val px = if (wide) tallH * NcLayout.wideH.value / NcLayout.clockHeight.value else tallH
-            val style = TextStyle(fontFamily = if (wide) Inter else SERIF,
-                fontWeight = FontWeight((300 + 600 * weight).toInt().coerceIn(100, 900)), fontSize = (MEASURE_SP).sp)
-            val l = measurer.measure(time, style)
-            val cap = MEASURE_SP.sp.toPx() * CAP_EM
-            val sy = px * heightScale / cap
-            var sx = (px / cap) * (if (wide) 1f else SERIF_CONDENSE)
-            if (l.size.width * sx > maxW) sx = maxW / l.size.width
-            val w = l.size.width * sx
-            val t = top
-            drawContext.canvas.saveLayer(Rect(cx - w / 2 - 20f, t - 20f, cx + w / 2 + 20f, t + px * heightScale + 20f), Paint().apply { this.alpha = alpha })
-            translate(cx - w / 2, t) {
-                scale(sx, sy, Offset.Zero) {
-                    translate(0f, -(l.firstBaseline - cap)) {
-                        drawText(l, color = colour.copy(alpha = body))
-                        if (!solid) drawText(l, color = colour.copy(alpha = 0.85f),
-                            drawStyle = Stroke(NcLayout.clockRim.value * density / sx * 1.4f))
-                    }
-                }
-            }
-            drawContext.canvas.restore()
-            return t + px * heightScale
-        }
+object ClockFaces {
+    const val SANS = 0
+    const val ROUNDED = 1
+    const val STENCIL = 2
+    const val DIDONE = 3
+    const val SERIF = 4
+    const val RAILS = 5
+    const val COUNT = 6
+
+    private var inter: Typeface? = null
+    private var playfair: Typeface? = null
+    private var serif: Typeface? = null
+
+    fun load(c: Context) {
+        if (inter != null) return
+        fun font(id: Int) = runCatching { androidx.core.content.res.ResourcesCompat.getFont(c, id) }.getOrNull()
+        inter = font(io.github.janhurn9400.liquidy.R.font.inter_variable)
+        playfair = font(io.github.janhurn9400.liquidy.R.font.playfair_display)
+        serif = font(io.github.janhurn9400.liquidy.R.font.source_serif4)
     }
+
+    /** Rails has no weight (the original hides the weight slider there). */
+    fun hasWeight(face: Int) = face != RAILS
+
+    /** Font weight (wght axis) for the slider position 0…1 — each face's own range. */
+    private fun range(face: Int) = when (face) {
+        ROUNDED -> W_ROUNDED
+        STENCIL -> W_STENCIL
+        DIDONE -> W_DIDONE
+        SERIF -> W_SERIF
+        else -> W_SANS
+    }
+    private fun wght(face: Int, w: Float): Float { val (lo, hi) = range(face); return lo + (hi - lo) * w.coerceIn(0f, 1f) }
+
+    /** Slider position that gives the face's tile weight (the tiles show every face at about semibold) [screenshots]. */
+    fun tileWeight(face: Int): Float {
+        val (lo, hi) = range(face)
+        val target = when (face) { ROUNDED -> TILE_W_ROUNDED; STENCIL -> TILE_W_STENCIL; else -> TILE_W }
+        return ((target - lo) / (hi - lo)).coerceIn(0f, 1f)
+    }
+
+    /** [dots] = colon dot centres (x, y pairs) of radius [dotR], kept round when the clock is stretched. */
+    class Outline(val path: android.graphics.Path, val width: Float, val dots: FloatArray = FloatArray(0), val dotR: Float = 0f)
+    private val cache = LinkedHashMap<String, Outline>()
+
+    /** Outline of [text] with digits [cap] px tall, top-left at (0, 0). */
+    fun outline(text: String, face: Int, weight: Float, cap: Float): Outline {
+        val key = "$text|$face|${(weight * 100).roundToInt()}|${cap.roundToInt()}"
+        cache[key]?.let { return it }
+        val o = if (face == RAILS) rails(text, cap) else fontOutline(text, face, weight, cap)
+        if (cache.size > CACHE) cache.remove(cache.keys.first())
+        cache[key] = o
+        return o
+    }
+
+    private fun fontOutline(text: String, face: Int, weight: Float, fullCap: Float): Outline {
+        // Rounded grows by r on every side: size the glyphs smaller so the result is [fullCap] tall like the others
+        val cap = if (face == ROUNDED) fullCap / (1f + 2 * ROUND_R) else fullCap
+        val tf = when (face) { DIDONE -> playfair; SERIF -> serif; else -> inter } ?: Typeface.DEFAULT
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = tf
+            fontVariationSettings = when (face) {
+                SERIF -> "'wght' ${wght(face, weight)}, 'opsz' $SERIF_OPSZ"
+                DIDONE -> "'wght' ${wght(face, weight)}"
+                else -> "'wght' ${wght(face, weight)}, 'opsz' $INTER_OPSZ" // Inter Display: tighter, like the original's
+            }
+            textSize = MEASURE
+            fontFeatureSettings = "'lnum' 1" // lining figures (Playfair defaults to old-style ones); no tnum: Inter's tabular 1 has a foot
+        }
+        // digit height = the "8"'s ink (the original's digits are all cap height)
+        val ref = android.graphics.Rect().also { paint.getTextBounds("8", 0, 1, it) }
+        paint.textSize = MEASURE * cap / ref.height()
+        paint.getTextBounds("8", 0, 1, ref)
+        val baseline = -ref.top.toFloat()
+        val tracking = paint.textSize * when (face) { DIDONE, SERIF -> TRACK_SERIF; else -> TRACK_SANS }
+        val out = android.graphics.Path()
+        val dots = ArrayList<Float>()
+        var x = 0f
+        text.forEachIndexed { i, ch ->
+            if (ch == ':') {
+                // the original's colon in every face: two large round dots [MEASURED screenshots 11-30: Ø 0.22, at 27 % / 73 %]
+                val cw = cap * COLON_W
+                dots += x + cw / 2; dots += cap * COLON_Y1; dots += x + cw / 2; dots += cap * COLON_Y2
+                x += cw
+                return@forEachIndexed
+            }
+            val glyph = android.graphics.Path()
+            paint.getTextPath(ch.toString(), 0, 1, x, baseline, glyph)
+            if (face == STENCIL) cutStencil(glyph, ch)
+            out.addPath(glyph)
+            x += paint.measureText(ch.toString()) + (if (i < text.lastIndex) tracking else 0f)
+        }
+        val merged = android.graphics.Path()
+        if (face == ROUNDED) {
+            // round every corner: grow the outline by r with round joins (the slider's weight range is lower to make up)
+            val grown = android.graphics.Path()
+            android.graphics.Paint().apply {
+                style = android.graphics.Paint.Style.STROKE; strokeWidth = 2 * cap * ROUND_R
+                strokeJoin = android.graphics.Paint.Join.ROUND; strokeCap = android.graphics.Paint.Cap.ROUND
+            }.getFillPath(out, grown)
+            if (!merged.op(out, grown, android.graphics.Path.Op.UNION)) { merged.set(out); merged.addPath(grown) }
+            merged.offset(cap * ROUND_R, cap * ROUND_R)
+            merged.transform(android.graphics.Matrix().apply { setScale(SANS_X, 1f) })
+            val dx = FloatArray(dots.size) { i -> if (i % 2 == 0) (dots[i] + cap * ROUND_R) * SANS_X else dots[i] + cap * ROUND_R }
+            return Outline(merged, (x + 2 * cap * ROUND_R) * SANS_X, dx, fullCap * COLON_R)
+        }
+        // merge overlapping contours (variable fonts keep them) so the glass rim only follows the real edge
+        if (!merged.op(out, android.graphics.Path(), android.graphics.Path.Op.UNION)) merged.set(out)
+        if (face == SANS) {
+            merged.transform(android.graphics.Matrix().apply { setScale(SANS_X, 1f) })
+            return Outline(merged, x * SANS_X, FloatArray(dots.size) { i -> if (i % 2 == 0) dots[i] * SANS_X else dots[i] }, cap * COLON_R)
+        }
+        return Outline(merged, x, dots.toFloatArray(), cap * COLON_R)
+    }
+
+    /** Stencil: bridges cut out of the glyph like the original's (screenshot 3: "1" flag, "8"/"0" top + bottom, "6"). */
+    private fun cutStencil(glyph: android.graphics.Path, ch: Char) {
+        val b = android.graphics.RectF().also { glyph.computeBounds(it, true) }
+        val gap = b.height() * STENCIL_GAP
+        val cuts = android.graphics.Path()
+        fun v(xf: Float, y0: Float, y1: Float) = cuts.addRect(b.left + b.width() * xf - gap / 2, b.top + b.height() * y0 - 1f,
+            b.left + b.width() * xf + gap / 2, b.top + b.height() * y1 + 1f, android.graphics.Path.Direction.CW)
+        fun h(yf: Float, x0: Float, x1: Float) = cuts.addRect(b.left + b.width() * x0 - 1f, b.top + b.height() * yf - gap / 2,
+            b.left + b.width() * x1 + 1f, b.top + b.height() * yf + gap / 2, android.graphics.Path.Direction.CW)
+        when (ch) {
+            '0' -> v(0.5f, 0f, 1f)
+            '8', '3' -> { v(0.5f, 0f, 0.3f); v(0.5f, 0.7f, 1f) }
+            '1' -> v(STENCIL_ONE_X, 0f, 0.42f)
+            '2' -> v(0.5f, 0f, 0.3f)
+            '4' -> h(0.56f, 0.55f, 0.7f)
+            '5' -> v(0.5f, 0.75f, 1f)
+            '6' -> { v(0.5f, 0f, 0.35f); v(0.5f, 0.75f, 1f) }   // [screenshot 3, zoomed]: top arc + bottom of the bowl
+            '7' -> v(0.62f, 0f, 0.25f)
+            '9' -> { v(0.5f, 0f, 0.25f); v(0.5f, 0.65f, 1f) }
+            else -> return
+        }
+        glyph.op(cuts, android.graphics.Path.Op.DIFFERENCE)
+    }
+
+    /**
+     * Rails (screenshot 6, zoomed): each digit is one continuous line plus a second line offset to the RIGHT by d —
+     * inside the digit on its left sides, outside on its right sides; where that line would run along the top / bottom
+     * or into the main line it breaks off (round ends). The colon: a small ring with an arc outside on its right.
+     * The outline returned here is the lines' centres; [drawLockClock] strokes them.
+     */
+    private fun rails(text: String, cap: Float): Outline {
+        val d = cap * RAILS_D
+        val out = android.graphics.Path()
+        var x = 0f
+        text.forEachIndexed { i, ch ->
+            if (ch == ':') {
+                // a small ring with a dot in it, per dot of the colon
+                val cw = cap * RAILS_COLON_W
+                for (cy in floatArrayOf(RAILS_COLON_Y1, RAILS_COLON_Y2)) {
+                    val ring = android.graphics.Path().apply { addCircle(x + cw / 2, cap * cy, cap * RAILS_RING_R, android.graphics.Path.Direction.CW) }
+                    out.addPath(ring); strands(ring, d * RAILS_COLON_D, out, minRun = 0.3f)
+                }
+                x += cw
+            } else {
+                val dw = railsDigit(ch, x, cap, out)
+                x += dw + (if (i < text.lastIndex && text[i + 1] != ':') cap * RAILS_GAP else 0f)
+            }
+        }
+        return Outline(out, x)
+    }
+
+    /**
+     * One Rails digit drawn line by line: the main line plus the second line, which is always an exact parallel of the
+     * main line one line distance [RAILS_D] away — inside on the left of round parts ("C"), outside on their right
+     * (")"), beside straight strokes. Per digit only WHICH stretch gets the second line, and on which side, is set,
+     * so nothing runs at an angle to its main line. Units: digit height 1; 0 / 1 / 6 / 8 measured on screenshot 6.
+     * Adds the centre lines at [x] to [out] and returns the advance (px).
+     */
+    private fun railsDigit(ch: Char, x: Float, cap: Float, out: android.graphics.Path): Float {
+        val d = RAILS_D; val w = RAILS_MW; val top = 0.05f
+        val p = android.graphics.Path()
+        val steps = 64
+        // ellipse arc (screen angles: 0 right, 90 down) offset along its normal: off > 0 outside, < 0 inside
+        fun ell(cx: Float, cy: Float, a: Float, b: Float, t0: Float, t1: Float, off: Float = 0f) {
+            for (k in 0..steps) {
+                val t = Math.toRadians((t0 + (t1 - t0) * k / steps).toDouble())
+                val c = kotlin.math.cos(t).toFloat(); val sn = kotlin.math.sin(t).toFloat()
+                val nx = b * c; val ny = a * sn; val nl = kotlin.math.hypot(nx, ny)
+                val px = cx + a * c + off * nx / nl; val py = cy + b * sn + off * ny / nl
+                if (k == 0) p.moveTo(px, py) else p.lineTo(px, py)
+            }
+        }
+        // straight line, optionally moved sideways by off along its left normal (−dy, dx), trimmed to [f0, f1]
+        fun seg(x0: Float, y0: Float, x1: Float, y1: Float, off: Float = 0f, f0: Float = 0f, f1: Float = 1f) {
+            val len = kotlin.math.hypot(x1 - x0, y1 - y0); val nx = -(y1 - y0) / len * off; val ny = (x1 - x0) / len * off
+            p.moveTo(x0 + (x1 - x0) * f0 + nx, y0 + (y1 - y0) * f0 + ny); p.lineTo(x0 + (x1 - x0) * f1 + nx, y0 + (y1 - y0) * f1 + ny)
+        }
+        // cubic, optionally offset along its left normal, between parameters [t0, t1]
+        fun cub(x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float, off: Float = 0f, t0: Float = 0f, t1: Float = 1f) {
+            for (k in 0..steps) {
+                val t = t0 + (t1 - t0) * k / steps; val u = 1 - t
+                val px = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3
+                val py = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3
+                val dx = 3 * u * u * (x1 - x0) + 6 * u * t * (x2 - x1) + 3 * t * t * (x3 - x2)
+                val dy = 3 * u * u * (y1 - y0) + 6 * u * t * (y2 - y1) + 3 * t * t * (y3 - y2)
+                val l = kotlin.math.hypot(dx, dy).coerceAtLeast(1e-4f)
+                val qx = px - dy / l * off; val qy = py + dx / l * off
+                if (k == 0) p.moveTo(qx, qy) else p.lineTo(qx, qy)
+            }
+        }
+        val INNER_L0 = 100f; val INNER_L1 = 260f   // "C": the left side of a round part, inside
+        val OUTER_R0 = 295f; val OUTER_R1 = 425f   // ")": its right side, outside
+        var adv = w + d
+        when (ch) {
+            '0' -> {
+                val cx = w / 2; val cy = (top + 1f) / 2; val a = w / 2; val b = (1f - top) / 2
+                ell(cx, cy, a, b, 0f, 360f); ell(cx, cy, a, b, INNER_L0, INNER_L1, -d); ell(cx, cy, a, b, OUTER_R0, OUTER_R1, d)
+            }
+            '1' -> {
+                val sx = 0.2f
+                seg(sx, top, sx, 1f); seg(sx, 1f, sx, top, d)          // stem + its parallel on the right
+                val fx0 = -0.06f; val fy0 = 0.22f; val fx1 = sx - d * 0.9f; val fy1 = 0.08f
+                seg(fx0, fy0, fx1, fy1); seg(fx1, fy1, fx0, fy0, -d, 0.25f, 1f)   // flag + its parallel below
+                adv = sx + d + 0.06f
+            }
+            '2' -> {
+                val cx = w / 2; val cy = (top + 0.58f) / 2; val a = w / 2; val b = (0.58f - top) / 2
+                ell(cx, cy, a, b, 190f, 395f)
+                val ex = cx + a * kotlin.math.cos(Math.toRadians(35.0)).toFloat(); val ey = cy + b * kotlin.math.sin(Math.toRadians(35.0)).toFloat()
+                seg(ex, ey, 0f, 1f); seg(0f, 1f, w, 1f)
+                ell(cx, cy, a, b, OUTER_R0, 390f, d)
+                seg(0f, 1f, ex, ey, d, 0.15f, 0.9f)                   // diagonal's parallel on its lower right
+                seg(w, 1f, 0f, 1f, d, 0f, 0.72f)                       // bottom bar's parallel above it
+            }
+            '3' -> {
+                val a1 = w / 2 - 0.03f; val b1 = (0.53f - top) / 2; val c1 = (top + 0.53f) / 2
+                val b2 = 0.25f; val c2 = 0.75f
+                ell(w / 2, c1, a1, b1, 200f, 450f); ell(w / 2, c2, w / 2, b2, 270f, 520f)
+                ell(w / 2, c1, a1, b1, 290f, 400f, d); ell(w / 2, c2, w / 2, b2, 320f, 435f, d)
+            }
+            '4' -> {
+                val vx = w * 0.75f; val by = 0.72f
+                seg(vx, 1f, vx, top); seg(vx, top, 0f, by); seg(0f, by, w, by)
+                seg(vx, top, vx, 1f, -d, 0.22f, 1f)                    // stem's parallel on the right
+                seg(0f, by, w, by, d, 0.2f, 0.62f)                     // bar's parallel below
+            }
+            '5' -> {
+                seg(w * 0.95f, top, 0.05f, top); seg(0.05f, top, 0.02f, 0.47f)
+                val b = 0.31f; val cy = 0.69f
+                ell(w / 2, cy, w / 2, b, 215f, 485f)
+                seg(w * 0.95f, top, 0.05f, top, -d, 0f, 0.8f)          // top bar's parallel below
+                ell(w / 2, cy, w / 2, b, 300f, 430f, d)
+            }
+            '6' -> {
+                val b = 0.29f; val cy = 0.71f
+                ell(w / 2, cy, w / 2, b, 0f, 360f)
+                cub(0f, cy, 0f, 0.25f, w * 0.35f, top, w * 0.9f, top + 0.04f)
+                cub(0f, cy, 0f, 0.25f, w * 0.35f, top, w * 0.9f, top + 0.04f, -d, 0.12f, 1f)   // stem's parallel outside (left / above) [screenshot 6]
+                ell(w / 2, cy, w / 2, b, INNER_L0, INNER_L1, -d)      // "C" in the bowl
+                ell(w / 2, cy, w / 2, b, OUTER_R0, OUTER_R1, d)
+            }
+            '7' -> {
+                seg(0f, top, w, top); seg(w, top, w * 0.35f, 1f)
+                seg(0f, top, w, top, d, 0f, 0.78f)                      // bar's parallel below
+                seg(w, top, w * 0.35f, 1f, -d, 0.18f, 1f)               // diagonal's parallel on its right
+            }
+            '8' -> {
+                // [screenshot 6, zoomed]: two separate ovals with a small gap, a "C" inside each on the left, and one
+                // outer line on the right shaped like a 3 — round the top oval, a sharp point in at the waist, round the
+                // bottom oval
+                val cx = w / 2 + 0.02f
+                val at = 0.26f; val ct = 0.28f; val bt = 0.19f          // top oval 0.09 … 0.47
+                val ab = 0.275f; val cb = 0.75f; val bb = 0.22f          // bottom oval 0.53 … 0.97 (a clear gap between)
+                ell(cx, ct, at, bt, 0f, 360f); ell(cx, cb, ab, bb, 0f, 360f)
+                ell(cx, ct, at, bt, 88f, 282f, -d); ell(cx, cb, ab, bb, 88f, 282f, -d)   // the Cs reach far round [zoomed]
+                // the 3: top arc (offset d) down to the waist point, then out and round the bottom oval
+                val wx = cx + at * RAILS_EIGHT_POINT; val wy = (ct + bt + cb - bb) / 2
+                fun off(c: Float, a: Float, b: Float, deg: Float, o: Float): Pair<Float, Float> {
+                    val t = Math.toRadians(deg.toDouble()); val co = kotlin.math.cos(t).toFloat(); val sn = kotlin.math.sin(t).toFloat()
+                    val nx = b * co; val ny = a * sn; val l = kotlin.math.hypot(nx, ny)
+                    return (cx + a * co + o * nx / l) to (c + b * sn + o * ny / l)
+                }
+                // tangent (unit) of the offset curve at deg, in the direction of increasing angle
+                fun dir(a: Float, b: Float, deg: Float): Pair<Float, Float> {
+                    val t = Math.toRadians(deg.toDouble()); val x = -a * kotlin.math.sin(t).toFloat(); val y = b * kotlin.math.cos(t).toFloat()
+                    val l = kotlin.math.hypot(x, y); return (x / l) to (y / l)
+                }
+                val k = RAILS_EIGHT_PULL
+                // upper half of the 3: round the top oval, then a smooth bend that runs in level (leftwards) to the point
+                ell(cx, ct, at, bt, 255f, RAILS_EIGHT_TOP_END, d)
+                val (tx, ty) = off(ct, at, bt, RAILS_EIGHT_TOP_END, d); val (tdx, tdy) = dir(at, bt, RAILS_EIGHT_TOP_END)
+                cub(tx, ty, tx + tdx * k, ty + tdy * k, wx + k, wy, wx, wy)
+                // lower half: leaves the point level (rightwards) and bends into the round of the bottom oval
+                val (bx, by) = off(cb, ab, bb, RAILS_EIGHT_BOTTOM_START, d); val (bdx, bdy) = dir(ab, bb, RAILS_EIGHT_BOTTOM_START)
+                cub(wx, wy, wx + k, wy, bx - bdx * k, by - bdy * k, bx, by)
+                ell(cx, cb, ab, bb, RAILS_EIGHT_BOTTOM_START, 465f, d)
+            }
+            '9' -> {
+                val b = 0.29f; val cy = 0.34f
+                ell(w / 2, cy, w / 2, b, 0f, 360f)
+                cub(w, cy, w, 0.8f, w * 0.65f, 1f, w * 0.1f, 0.96f)
+                cub(w, cy, w, 0.8f, w * 0.65f, 1f, w * 0.1f, 0.96f, -d, 0.3f, 1f)   // stem's parallel outside, right/below
+                ell(w / 2, cy, w / 2, b, INNER_L0, INNER_L1, -d)
+            }
+        }
+        p.transform(android.graphics.Matrix().apply { setScale(cap, cap); postTranslate(x, 0f) })
+        out.addPath(p)
+        return adv * cap
+    }
+
+    /** The second line: [skeleton] offset d to the right; dropped where it turns horizontal or comes near the main line. */
+    private fun strands(skeleton: android.graphics.Path, d: Float, out: android.graphics.Path, top: Float = -Float.MAX_VALUE, bottom: Float = Float.MAX_VALUE,
+                        minRun: Float = RAILS_MIN_RUN) {
+        val step = d * 0.08f
+        val xs = ArrayList<Float>(); val ys = ArrayList<Float>(); val txs = ArrayList<Float>(); val tys = ArrayList<Float>()
+        val cid = ArrayList<Int>()
+        val pm = android.graphics.PathMeasure(skeleton, false)
+        val pos = FloatArray(2); val tan = FloatArray(2)
+        var c = 0
+        do {
+            val len = pm.length
+            if (len > 0f) {
+                var t = 0f
+                while (t <= len) { pm.getPosTan(t, pos, tan); xs += pos[0]; ys += pos[1]; txs += tan[0]; tys += tan[1]; cid += c; t += step }
+                c++
+            }
+        } while (pm.nextContour())
+        val n = xs.size
+        val keep = d * RAILS_KEEP
+        // collect runs of kept points; short leftovers (a few points where the line flips sides) are dropped
+        val run = ArrayList<Float>()
+        fun flush() {
+            if (run.size / 2 * step >= d * minRun) {
+                out.moveTo(run[0], run[1]); var k = 2; while (k < run.size) { out.lineTo(run[k], run[k + 1]); k += 2 }
+            }
+            run.clear()
+        }
+        for (i in 0 until n) {
+            if (i > 0 && cid[i] != cid[i - 1]) flush()
+            // normal pointing right
+            var nx = -tys[i]; var ny = txs[i]
+            if (nx < 0f) { nx = -nx; ny = -ny }
+            val px = xs[i] + nx * d; val py = ys[i] + ny * d
+            var ok = nx >= RAILS_MIN_NX && py >= top && py <= bottom
+            if (ok) for (j in 0 until n) {
+                val dx = xs[j] - px; val dy = ys[j] - py
+                if (dx * dx + dy * dy < keep * keep) { ok = false; break }
+            }
+            if (ok) { run += px; run += py } else flush()
+        }
+        flush()
+    }
+
+    private const val MEASURE = 200f
+    private const val COLON_W = 0.36f
+    private const val COLON_R = 0.108f
+    private const val COLON_Y1 = 0.27f
+    private const val COLON_Y2 = 0.73f
+    private const val CACHE = 48
+    // wght ranges for the slider (left … right) [ESTIMATED from the screenshots: the default knob at 78 % shows heavy digits]
+    private val W_SANS = 250f to 900f
+    private val W_ROUNDED = 200f to 760f   // + the round growth
+    private val W_STENCIL = 500f to 900f
+    private val W_DIDONE = 400f to 900f
+    private val W_SERIF = 300f to 900f
+    private const val TILE_W = 620f
+    private const val TILE_W_ROUNDED = 540f  // + the round growth
+    private const val TILE_W_STENCIL = 680f
+    private const val SERIF_OPSZ = 20f
+    private const val INTER_OPSZ = 32f
+    // the original's sans digits are narrower than Inter Display's ["0" 0.79 vs 0.87 × height, screenshot 1]
+    private const val SANS_X = 0.91f     // optical size: sturdy book-serif contrast like screenshot 5
+    private const val TRACK_SANS = -0.01f  // em: the original's digits sit close
+    private const val TRACK_SERIF = 0f
+    private const val ROUND_R = 0.035f     // corner rounding (× digit height)
+    private const val STENCIL_GAP = 0.06f  // bridge width (× digit height) [18:06 side by side]
+    private const val STENCIL_ONE_X = 0.36f
+    // Rails [MEASURED screenshot 6, digit height 195 px]: "0" 136 px wide incl. its outer line, lines ≈ 20 px apart,
+    // ≈ 5.5 px thick, 27 px between digits; colon = ring + dot
+    private const val RAILS_EIGHT_POINT = 0.55f
+    private const val RAILS_EIGHT_TOP_END = 380f     // the 3's top round ends here (screen angle, 380 = 20° past right)
+    private const val RAILS_EIGHT_BOTTOM_START = 340f
+    private const val RAILS_EIGHT_PULL = 0.09f       // length of the bends into / out of the point // the 3's point at the waist: this × the half width right of centre
+    private const val RAILS_MW = 0.6f       // main line width of a round digit [screenshot 6: "0" 0.61]
+    private const val RAILS_D = 0.087f      // distance between the two lines [MEASURED "1" stems: 17 px centre to centre at 195 px]
+    const val RAILS_LINE = 0.028f           // line width
+    private const val RAILS_GAP = 0.21f
+    private const val RAILS_KEEP = 0.85f    // the second line stays only this × d away from the main line
+    private const val RAILS_MIN_NX = 0.08f  // … and only where it runs mostly up / down (breaks at tops and bottoms)
+    private const val RAILS_COLON_W = 0.34f
+    private const val RAILS_ONE_W = 0.62f
+    private const val RAILS_COLON_D = 0.8f   // the colon's arc sits a little closer to its ring
+    private const val RAILS_MIN_RUN = 1.5f   // × d: shorter pieces of the second line are left out
+    private const val RAILS_COLON_Y1 = 0.30f
+    private const val RAILS_COLON_Y2 = 0.74f
+    private const val RAILS_RING_R = 0.05f
 }
 
-private const val STROKE_MIN = 0.2f    // weight slider at the left
-private const val STROKE_MAX = 0.48f   // … at the right; 0.5 → 0.34 (the original's "0" leaves only a narrow slit, 21.0 s)
-private const val MEASURE_SP = 100f
-private const val CAP_EM = 0.72f
-private const val SERIF_CONDENSE = 0.55f
+/**
+ * Draws the lock-screen clock in LockStyle's face/weight/colour, centred at [cx], digits starting at [top] and at most
+ * [maxW] wide. [tallH] = the clock's default height (T-NC.clockH), [heightScale] = the edit handle (LockStyle.height).
+ * The glyphs keep the proportions they have at the lowest handle position (T-NC.clockHMin — the normal-looking digits of
+ * the user's screenshots 11-30) and stretch only vertically above it, like the original's taller clock. Returns the bottom (px).
+ */
+fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer: TextMeasurer?, density: Float, cx: Float, top: Float,
+                            tallH: Float, maxW: Float,
+                            alpha: Float = 1f, font: Int = LockStyle.font, weight: Float = LockStyle.weight,
+                            colour: Color = LockStyle.clockColour, solid: Boolean = LockStyle.solid,
+                            heightScale: Float = LockStyle.height): Float {
+    val cap = tallH * NcLayout.clockHMinScale.value
+    val o = ClockFaces.outline(if (time.length > 2) LockStyle.debugTime ?: time else time, font, weight, cap)
+    val stretch = (tallH * LockStyle.heightFor(font, heightScale) / cap).coerceAtLeast(1f)
+    // taller clock: the digits widen a little too (pure vertical stretch flattens the bowls and thickens horizontals,
+    // user 11-30) — as far as the width allows
+    val grow = Math.pow(stretch.toDouble(), STRETCH_WIDEN.toDouble()).toFloat()
+    val fit = if (o.width * grow > maxW) maxW / (o.width * grow) else 1f
+    val w = o.width * grow * fit; val h = cap * fit * stretch
+    val placed = android.graphics.Path()
+    val m = android.graphics.Matrix().apply { setScale(fit * grow, fit * stretch); postTranslate(cx - w / 2, top) }
+    o.path.transform(m, placed)
+    // colon dots stay round: centres follow the stretch, the radius only the width
+    if (o.dots.isNotEmpty()) {
+        val pts = o.dots.copyOf(); m.mapPoints(pts)
+        var k = 0; while (k < pts.size) { placed.addCircle(pts[k], pts[k + 1], o.dotR * fit * grow, android.graphics.Path.Direction.CW); k += 2 }
+    }
+    val rim = NcLayout.clockRim.value * density * fit
+    if (font == ClockFaces.RAILS) {
+        // rails are lines only: the outline of a thin stroke
+        drawContext.canvas.saveLayer(Rect(cx - w / 2 - 20f, top - 20f, cx + w / 2 + 20f, top + h + 20f), Paint().apply { this.alpha = alpha })
+        drawPath(placed.asComposePath(), colour.copy(alpha = if (solid) 1f else RAILS_GLASS_ALPHA),
+            style = Stroke(ClockFaces.RAILS_LINE * cap * fit, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawContext.canvas.restore()
+    } else {
+        drawGlassShape(placed, colour, if (solid) 1f else NcLayout.clockBody.value, rim, alpha)
+    }
+    return top + h
+}
+
+private const val RAILS_GLASS_ALPHA = 0.85f
+private const val STRETCH_WIDEN = 0.35f   // width grows with height^this when the clock is stretched [ESTIMATED]
 
 // ── Widgets under the clock ────────────────────────────────────────────────────────────────────────────────────────
 
