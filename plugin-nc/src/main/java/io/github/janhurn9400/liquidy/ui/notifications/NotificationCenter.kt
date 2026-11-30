@@ -525,7 +525,7 @@ fun NotificationCenter(
             if (!model.editing) SheetLens(
                 Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(((sheetH + belowPx) / density).dp),
-                density, bandTopY = { (p() - 1f) * sheetH }, below = belowPx, radiusPx = cornerPx,
+                density, bandTopY = { (p() - 1f) * sheetH }, below = belowPx, radiusPx = cornerPx, light = if (overApp) 0f else 1f,
                 tint = if (overApp) Color.Black.copy(alpha = NcLayout.appVeil.value) else Color.White.copy(alpha = NcLayout.haze.value),
                 // home hidden (closing from open): the edge bends only the wallpaper, not the home's dots / dock
                 drawBackdrop = {

@@ -138,7 +138,10 @@ fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: 
               /** the sheet's own tint (veil / haze), so the band matches the glass next to it */
               tint: Color = Color.Transparent,
               /** bottom corner radius (px) — the display's own, see sheetCornerPx */
-              radiusPx: Float = NcLayout.corner.value * density, drawBackdrop: DrawScope.() -> Unit) {
+              radiusPx: Float = NcLayout.corner.value * density,
+              /** 0…1 rim light + lighter bottom band (over an app the original has none: the edge shows only by the
+               *  refraction and the dimming behind, user 11-30) */
+              light: Float = 1f, drawBackdrop: DrawScope.() -> Unit) {
     val shader = remember { RuntimeShader(LENS_SHADER) }
     Canvas(modifier.graphicsLayer {
         shader.setFloatUniform("size", size.width, size.height - below)
@@ -149,7 +152,8 @@ fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: 
         shader.setFloatUniform("sideAmount", NcLayout.lensSideAmount.value * density)
         shader.setFloatUniform("cornerBoost", NcLayout.lensCornerBoost.value * density)
         shader.setFloatUniform("fringe", NcLayout.lensFringe.value)
-        shader.setFloatUniform("rim", NcLayout.lensRim.value)
+        shader.setFloatUniform("rim", NcLayout.lensRim.value * light)
+        shader.setFloatUniform("lift", light)
         shader.setFloatUniform("rimW", RIM_PX_PT * density)
         shader.setFloatUniform("tint", tint.red, tint.green, tint.blue, tint.alpha)
         renderEffect = if (io.github.janhurn9400.liquidy.tuning.DebugOptions.glassOff) null else RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
@@ -171,6 +175,7 @@ uniform float fringe;
 uniform float rim;
 uniform float rimW;
 uniform float4 tint;       // the sheet's veil / haze (straight colour + alpha)
+uniform float lift;        // 0…1 the bottom band's slight lightening
 // rounded rect from y = -size.y (far above) to size.y, so only the bottom corners matter
 float sd(float2 c) {
     float2 p = c - float2(size.x * 0.5, 0.0);
@@ -203,7 +208,7 @@ half4 main(float2 c) {
     half4 col = half4(s0.r, s1.g, s2.b, s1.a);
     float rl = exp(-(d * d) / (2.0 * rimW * rimW));
     col.rgb = mix(col.rgb, half3(tint.rgb) * col.a, half(tint.a));             // same veil / haze as the sheet beside it
-    col.rgb = min(col.rgb + half3(rim * rl + 0.06 * x * by) * col.a, col.aaa);   // rim + the bottom band a little lighter (9.95 s)
+    col.rgb = min(col.rgb + half3(rim * rl + 0.06 * x * by * lift) * col.a, col.aaa);   // rim + the bottom band a little lighter (9.95 s)
     // fade into the plain sheet at the band's inner end
     float fade = smoothstep(0.0, 0.35, x);
     return col * half(aa * fade);
