@@ -39,10 +39,15 @@ fun glassClockWidth(text: String, h: Float, density: Float): Float {
     return x
 }
 
-/** Draws [text] (digits and ':') with its top-left at [origin], digits [h] px tall, scaled by [scale] around origin. */
-fun DrawScope.drawGlassClock(text: String, origin: Offset, h: Float, density: Float, alpha: Float = 1f) {
+/**
+ * Draws [text] (digits and ':') with its top-left at [origin], digits [h] px tall. [strokeShare] = stroke / digit
+ * width, [colour] tints the glass, [body] = opacity of the inside (0 = outline only, 1 = solid).
+ */
+fun DrawScope.drawGlassClock(text: String, origin: Offset, h: Float, density: Float, alpha: Float = 1f,
+                             strokeShare: Float = NcLayout.digitStroke.value, colour: Color = Color.White,
+                             body: Float = NcLayout.clockBody.value) {
     val w = h * NcLayout.digitW.value
-    val s = w * NcLayout.digitStroke.value
+    val s = w * strokeShare
     val path = Path()
     val dots = ArrayList<Offset>()
     var x = origin.x
@@ -58,17 +63,20 @@ fun DrawScope.drawGlassClock(text: String, origin: Offset, h: Float, density: Fl
         }
     }
     val rim = NcLayout.clockRim.value * density
-    val body = NcLayout.clockBody.value
+    val rimA = if (body >= 1f) 1f else RIM_ALPHA
     val bounds = Rect(origin.x - s, origin.y - s, x + s, origin.y + h + s)
     val st = Stroke(s, cap = StrokeCap.Round, join = StrokeJoin.Round)
     // glass: a light rim, a translucent body (the rim layer with its inside partly punched out)
     drawContext.canvas.saveLayer(bounds, Paint().apply { this.alpha = alpha })
-    drawPath(path, Color.White.copy(alpha = RIM_ALPHA), style = st)
+    drawPath(path, colour.copy(alpha = rimA), style = st)
     val dotR = s * COLON_DOT
-    dots.forEach { drawCircle(Color.White.copy(alpha = RIM_ALPHA), dotR, it) }
-    drawPath(path, Color.Black, style = Stroke((s - 2 * rim).coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        alpha = 1f - body / RIM_ALPHA, blendMode = BlendMode.DstOut)
-    dots.forEach { drawCircle(Color.Black, (dotR - rim).coerceAtLeast(0.5f), it, alpha = 1f - body / RIM_ALPHA, blendMode = BlendMode.DstOut) }
+    dots.forEach { drawCircle(colour.copy(alpha = rimA), dotR, it) }
+    val punch = (1f - body / rimA).coerceIn(0f, 1f)
+    if (punch > 0f) {
+        drawPath(path, Color.Black, style = Stroke((s - 2 * rim).coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            alpha = punch, blendMode = BlendMode.DstOut)
+        dots.forEach { drawCircle(Color.Black, (dotR - rim).coerceAtLeast(0.5f), it, alpha = punch, blendMode = BlendMode.DstOut) }
+    }
     // light from the top: a soft brighter top half (the original's digits are lighter at their upper ends)
     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.White.copy(alpha = TOP_LIGHT), 0.5f to Color.Transparent,
         startY = origin.y, endY = origin.y + h), bounds.topLeft, bounds.size, blendMode = BlendMode.SrcAtop)

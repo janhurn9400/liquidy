@@ -1782,8 +1782,9 @@ fun HomeScreen(
         // ── Notification Center ─────────────────────────────────────────────────────
         io.github.janhurn9400.liquidy.ui.notifications.NotificationCenter(model.notifications, density, w, h, wallpaper,
             iconFor = { pkg, user -> model.apps.values.firstOrNull { it.component.packageName == pkg && it.user == user }?.icon },
-            drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer) })
-        if (model.notifications.open) androidx.activity.compose.BackHandler { model.notifications.hide() }
+            drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer) },
+            onAddWallpaper = { model.wallpaperEditorOpen = true })
+        if (model.notifications.open) androidx.activity.compose.BackHandler { model.notifications.back(view.context) }
 
         // ── Control Center (above everything) ──────────────────────────────────────
         io.github.janhurn9400.liquidy.ui.control.ControlCenter(model.control, density, w, h,

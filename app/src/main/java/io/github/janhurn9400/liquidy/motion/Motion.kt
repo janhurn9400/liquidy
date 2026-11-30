@@ -380,5 +380,9 @@ object Motion {
     // stacks expanding / collapsing — not in the recording (no notifications were shown) [ESTIMATED]
     // flashlight/camera grow while held (58 → 97 pt at 21.0 s) [ESTIMATED timing]
     val ncButton = iosSpring("M-NC-BUTTON", "Lock button grows while held", response = 0.3f, dampingFraction = 0.7f)
+    // long press → the face shrinks into the gallery card (0.71×, about the screen centre) [MEASURED] 27.79–28.2 s, rms 0.3 %
+    val ncGallery = iosSpring("M-NC-GALLERY", "Lock gallery: shrink", response = 0.33f, dampingFraction = 0.83f)
+    // tap on the card → back to full size [MEASURED] 29.18–29.6 s, rms 0.35 %
+    val ncGalleryOut = iosSpring("M-NC-GALLERY.out", "Lock gallery: grow back", response = 0.43f, dampingFraction = 0.88f)
     val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
 }

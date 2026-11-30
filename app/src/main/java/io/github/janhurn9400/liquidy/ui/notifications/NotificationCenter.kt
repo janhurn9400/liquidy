@@ -119,6 +119,40 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
     var actionsKey by mutableStateOf<String?>(null)
     var replyKey by mutableStateOf<String?>(null)
 
+    // ── lock-screen editing (RESEARCH "Lock-screen editing") ──
+    /** 0 = full face, 1 = shrunk into the gallery card (M-NC-GALLERY). */
+    val gallery = Animatable(0f)
+    /** The Customise view (Cancel / Done, boxes around clock and widgets). */
+    var editing by mutableStateOf(false)
+        private set
+    /** Open sheet: "font", "widgets", "left", "right" (controls) or null. */
+    var sheet by mutableStateOf<String?>(null)
+    private var before: io.github.janhurn9400.liquidy.data.LockStyle.Snapshot? = null
+
+    fun enterGallery() {
+        actionsKey = null; replyKey = null; expanded = null
+        scope.launch { gallery.animateTo(1f, Motion.ncGallery.spec()) }
+    }
+    fun exitGallery() { scope.launch { gallery.animateTo(0f, Motion.ncGalleryOut.spec()) } }
+    fun customise() {
+        before = io.github.janhurn9400.liquidy.data.LockStyle.snapshot()
+        editing = true
+        exitGallery()
+    }
+    /** Done saves, Cancel restores; both go back to the gallery like the original. */
+    fun finishEdit(save: Boolean, c: android.content.Context) {
+        if (save) io.github.janhurn9400.liquidy.data.LockStyle.save(c) else before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }
+        editing = false; sheet = null
+        enterGallery()
+    }
+    /** Back: sheet → edit view → gallery → closed. */
+    fun back(c: android.content.Context) = when {
+        sheet != null -> sheet = null
+        editing -> finishEdit(false, c)
+        gallery.targetValue > 0f -> exitGallery()
+        else -> hide()
+    }
+
     /** Pull from the home screen: [fingerPt] = finger y in pt. */
     fun pull(fingerPt: Float, screenPt: Float) {
         dragging = true
@@ -179,6 +213,8 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
             }
             if (fromOpen && !fired) onUnlock()
             covered = false; expanded = null
+            if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false }
+            sheet = null; gallery.snapTo(0f)
         }
     }
 }
@@ -199,10 +235,21 @@ fun NotificationCenter(
     iconFor: (String, UserHandle) -> ImageBitmap?,
     /** What lies behind the sheet (wallpaper + home), screen coordinates — bent by the glass edge. */
     drawBackdrop: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = { drawImage(wallpaper) },
+    /** Gallery "+": a new look for the wallpaper (opens the launcher's wallpaper editor). */
+    onAddWallpaper: () -> Unit = {},
 ) {
     if (!model.visible) return
     val context = LocalContext.current
+    LaunchedEffect(Unit) { io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context) }
     val screenPt = screenH / density
+    val style = io.github.janhurn9400.liquidy.data.LockStyle
+    // where the clock ends and the widgets / list start (pt)
+    val clockBottomPt = if (style.font == 1) NcLayout.wideTop.value + NcLayout.wideH.value else NcLayout.clockTop.value + NcLayout.clockHeight.value
+    val widgetsTopPt = clockBottomPt + NcLayout.widgetTop.value
+    val hasWidgetRow = style.widgets.isNotEmpty() || model.editing
+    val listTopPt = (if (hasWidgetRow) widgetsTopPt + NcLayout.widgetSmall.value else clockBottomPt) + NcLayout.listGap.value
+    val g = { model.gallery.value }
+    val galleryCorner = NcLayout.galleryCorner.value * density
     val listState = rememberLazyListState()
     val p = { model.progress.value }
     // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
@@ -214,6 +261,9 @@ fun NotificationCenter(
                 bottomLeftCornerRadius = CornerRadius(r), bottomRightCornerRadius = CornerRadius(r)))
         }
     }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // gallery: black behind the shrunk card
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = g().coerceIn(0f, 1f) }.background(Color.Black))
     Box(
         Modifier
             .fillMaxSize()
@@ -221,7 +271,7 @@ fun NotificationCenter(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    if (!model.open || model.dragging) return@awaitEachGesture
+                    if (!model.open || model.dragging || model.editing || model.gallery.value > 0f) return@awaitEachGesture
                     val tracker = VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
                     var taking = false
@@ -253,7 +303,13 @@ fun NotificationCenter(
                 .fillMaxSize()
                 .graphicsLayer {
                     translationY = (p() - 1f) * size.height
-                    shape = sheetShape
+                    val k = g()
+                    if (k > 0f) {
+                        // gallery card: the face shrinks about the screen centre, all corners round (M-NC-GALLERY)
+                        val sc = 1f + (NcLayout.galleryScale.value - 1f) * k
+                        scaleX = sc; scaleY = sc
+                        shape = RoundedCornerShape(galleryCorner * k)
+                    } else shape = sheetShape
                     clip = true
                 }
                 .drawBehind {
@@ -270,16 +326,29 @@ fun NotificationCenter(
             // thick glass along the bottom edge: bends the home behind, rim light, slight colour fringe (T-NC.lens…)
             val bandPx = NcLayout.lensBand.value * density
             val belowPx = (NcLayout.lensAmount.value + 8f) * density
-            SheetLens(
-                Modifier.fillMaxWidth().height(((bandPx + belowPx) / density).dp).offset { androidx.compose.ui.unit.IntOffset(0, (screenH - bandPx).toInt()) },
+            // only while the sheet moves: settled, it covers the home and there is nothing to bend
+            if (!model.editing) SheetLens(
+                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth().height(((bandPx + belowPx) / density).dp).offset { androidx.compose.ui.unit.IntOffset(0, (screenH - bandPx).toInt()) },
                 density, bandTopY = { (screenH - bandPx) + (p() - 1f) * screenH }, below = belowPx, drawBackdrop = drawBackdrop)
             ClockAndDate(density, screenW) {
-                if (listState.firstVisibleItemIndex > 0) 0f
+                if (model.editing) 1f
+                else if (listState.firstVisibleItemIndex > 0) 0f
                 else (1f - listState.firstVisibleItemScrollOffset / (CLOCK_FADE * density)).coerceIn(0f, 1f)
             }
-            NotificationList(model, listState, wallpaper, density, screenW, iconFor)
-            BottomButtons(model, density)
+            LockWidgetRow(model, widgetsTopPt)
+            if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {
+                NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt)
+            }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * g()).coerceIn(0f, 1f) }) { BottomButtons(model, density) }
+            if (model.editing) EditChrome(model, clockBottomPt, widgetsTopPt)
+            // gallery: a tap on the card goes back to the face
+            if (g() > 0f && !model.editing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTapGestures { if (model.gallery.targetValue > 0f) model.exitGallery() }
+            })
         }
+    }
+    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, onAdd = { model.hide(unlock = false); onAddWallpaper() })
+    LockSheets(model)
     }
 }
 
@@ -304,13 +373,11 @@ private fun ClockAndDate(density: Float, screenW: Float, alpha: () -> Float) {
         val dateCapTop = dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
         drawText(dl, color = Color.White.copy(alpha = DATE_ALPHA),
             topLeft = Offset((size.width - dl.size.width) / 2, NcLayout.dateTop.value * density - dateCapTop))
-        // clock: tall condensed glass digits (T-NC.digit…), smaller only if they wouldn't fit across
-        var hDigit = NcLayout.clockHeight.value * density
-        val avail = size.width - 2 * NcLayout.clockSide.value * density
-        val wNeed = glassClockWidth(time, hDigit, density)
-        if (wNeed > avail) hDigit *= avail / wNeed
-        val cw = glassClockWidth(time, hDigit, density)
-        drawGlassClock(time, Offset((size.width - cw) / 2, NcLayout.clockTop.value * density), hDigit, density)
+        // clock in the chosen face (LockStyle; default = tall condensed glass digits, T-NC.digit…)
+        val avail = minOf(size.width - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
+        val top = if (io.github.janhurn9400.liquidy.data.LockStyle.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value
+        drawLockClock(time, measurer, density, size.width / 2, top * density,
+            NcLayout.clockHeight.value * density, avail)
     }
 }
 
@@ -322,16 +389,37 @@ private fun NotificationList(
     density: Float,
     screenW: Float,
     iconFor: (String, UserHandle) -> ImageBitmap?,
+    listTopPt: Float,
 ) {
     val context = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val items = NotificationStore.items
     val stacks = remember(items) { items.groupBy { it.stackKey } }
     val maxW = NcLayout.maxWidth.value.dp
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize()
+        // long press on an empty spot (no card took the touch) → the gallery, like the original
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (down.isConsumed || !model.open) return@awaitEachGesture
+                val longPress = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val c = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
+                        if (!c.pressed || c.isConsumed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull false
+                    }
+                    @Suppress("UNREACHABLE_CODE") false
+                } == null
+                if (longPress && model.gallery.value == 0f && !model.dragging) {
+                    io.github.janhurn9400.liquidy.data.Haptics.tick(view)
+                    model.enterGallery()
+                }
+            }
+        }, contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             state = listState,
             modifier = Modifier.widthIn(max = maxW).fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(top = NcLayout.listTop.value.dp,
+            contentPadding = PaddingValues(top = listTopPt.dp,
                 bottom = (NcLayout.buttonY.value + NcLayout.button.value).dp),
             verticalArrangement = Arrangement.spacedBy(NcLayout.gap.value.dp),
         ) {
@@ -531,30 +619,39 @@ private fun ReplyField(hint: String, onSend: (String) -> Unit) {
     }
 }
 
-/** Flashlight (left) and camera (right) like the lock screen (T-NC.button / buttonX / buttonY): glass circles that grow
- *  while held (T-NC.buttonPress); holding switches (flashlight) or opens (camera), like the original. */
+/** The two controls at the bottom (default flashlight + camera, LockStyle.left / right; T-NC.button / buttonX / buttonY):
+ *  glass circles that grow while held (T-NC.buttonPress); holding runs them, like the original. In the edit view a tap
+ *  picks another control and the − badge removes it. */
 @Composable
 private fun BottomButtons(model: NotificationCenterModel, density: Float) {
     val context = LocalContext.current
-    val torchOn by SystemControls.torch
+    val style = io.github.janhurn9400.liquidy.data.LockStyle
     Box(Modifier.fillMaxSize()) {
         val d = NcLayout.button.value.dp
         val x = (NcLayout.buttonX.value - NcLayout.button.value / 2).dp
         val y = (NcLayout.buttonY.value - NcLayout.button.value / 2).dp
-        LockButton(Modifier.align(Alignment.BottomStart).padding(start = x, bottom = y).size(d), on = torchOn,
-            onHold = { SystemControls.toggleTorch(context) }) { tint -> drawTorchGlyph(tint, NcLayout.glyph.value * density) }
-        LockButton(Modifier.align(Alignment.BottomEnd).padding(end = x, bottom = y).size(d), on = false, onHold = {
-            runCatching {
-                context.startActivity(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                model.hide(unlock = false)
+        listOf("left" to style.left, "right" to style.right).forEach { (side, id) ->
+            val c = LockControls.byId(id) ?: return@forEach
+            val align = if (side == "left") Alignment.BottomStart else Alignment.BottomEnd
+            val pad = if (side == "left") Modifier.padding(start = x, bottom = y) else Modifier.padding(end = x, bottom = y)
+            if (id == "none" && !model.editing) return@forEach
+            Box(Modifier.align(align).then(pad).size(d)) {
+                LockButton(Modifier.fillMaxSize(), on = c.isOn(), editing = model.editing,
+                    onEditTap = { model.sheet = side },
+                    onHold = { if (c.run(context)) model.hide(unlock = false) }) { tint ->
+                    with(LockControls) { drawControlGlyph(c, tint, NcLayout.glyph.value * density) }
+                }
+                if (model.editing && id != "none") MinusBadge(Modifier.align(Alignment.TopStart).offset((-6).dp, (-6).dp)) {
+                    if (side == "left") style.left = "none" else style.right = "none"
+                }
             }
-        }) { tint -> drawCameraGlyph(tint, NcLayout.glyph.value * 0.82f * density) }
+        }
     }
 }
 
 @Composable
-private fun LockButton(modifier: Modifier, on: Boolean, onHold: () -> Unit, glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Color) -> Unit) {
+private fun LockButton(modifier: Modifier, on: Boolean, editing: Boolean = false, onEditTap: () -> Unit = {}, onHold: () -> Unit,
+                       glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Color) -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val view = androidx.compose.ui.platform.LocalView.current
     val press = remember { Animatable(0f) }
@@ -563,7 +660,8 @@ private fun LockButton(modifier: Modifier, on: Boolean, onHold: () -> Unit, glyp
             val k = 1f + (NcLayout.buttonPress.value - 1f) * press.value
             scaleX = k; scaleY = k
         }
-        .pointerInput(Unit) {
+        .pointerInput(editing) {
+            if (editing) { detectTapGestures { onEditTap() }; return@pointerInput }
             detectTapGestures(
                 onPress = {
                     scope.launch { press.animateTo(1f, Motion.ncButton.spec()) }
@@ -597,6 +695,7 @@ private fun timeLabel(t: Long): String {
 }
 
 // drawing constants (look, not layout) [ESTIMATED]
+private const val SETTLED = 0.995f
 private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone
 private const val CLOCK_MEASURE_SP = 200f
 private const val CLOCK_MAX_W = 600f         // pt: keep the clock from getting absurdly wide on unfolded screens

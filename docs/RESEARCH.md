@@ -345,12 +345,35 @@ Please check on the iPhone: a pull with real notifications (where the list start
 under the clock, how stacks expand and their spring), the exact card radius/margins, whether the clock fades or
 stays when the list scrolls, the swipe-left buttons on a notification (Options / Clear) vs. our red trash button.
 
-### Lock-screen editing in the same recording (for later, out of scope now)
+### Sheet glass, clock, buttons — closer look (full-resolution crops 9.95 / 10.15 / 13.05 / 21.0 s)
 
-From thumbnails only (approximate seconds): 27.8–34.7 s long press on the lock screen → it shrinks into a card
-gallery ("Customise" button, "+", page dots); 37.8–48 s swiping between lock screens (wallpaper changes); 48–58 s
-Customise → edit view (Cancel / Done, widget slot "Add Widgets"); 60–112 s tapping the clock → "Font & Colour" sheet
-(four font samples "12", colour dots, weight slider; the clock restyles live); 120–132 s colour grid / custom colour;
-136–150 s "Add Widgets" sheet (app list, widget gallery e.g. batteries / status); 159–170 s replacing the bottom
-buttons from a controls gallery; 172–181 s Done → back to the lock screen; 184 s a new lock screen with a photo
-wallpaper. Needs a frame-by-frame pass before building.
+| ID | Value | Status |
+|---|---|---|
+| T-NC.lens… | the sheet's bottom edge is thick glass: corners ≈ 45 pt, a ≈ 40 pt band that bends what lies behind (icons and labels visibly refracted into the edge), a bright rim line and a faint warm/cool colour fringe on the curved edge; the glass is ≈ 8 levels lighter than what lies behind | [MEASURED visually] |
+| T-NC.digit… | clock digits: one round stroke each, very condensed ("0" 76 pt wide on 235 pt, stroke ≈ 22 pt, gap 10 pt), colon = two 20 pt dots at 35 % / 66 % of the height, translucent glass with a lighter rim | [MEASURED] 21.0 s |
+| T-NC.button / buttonX | flashlight / camera: 58 pt glass circles (176 px), centres 75 pt from the sides; filled white symbols ≈ 25 pt; held, the circle grows to ≈ 97 pt (T-NC.buttonPress 1.65×) and turns light; on = white circle, dark symbol | [MEASURED] 9.95 / 21.0 / 25.6 s |
+
+## Lock-screen editing (same recording, 27.8–189 s)
+
+Sequence: long press → gallery (27.8 s) · tap card → back (29.2 s) · "+" → Add New sheet with wallpaper categories and
+Featured (37.8 s) · Customise → edit view (48–50 s) · tap the clock → Font & Colour (76–112 s) · colour grid "N colours
+selected" (118–128 s) · "Add Widgets" (131–150 s) · bottom controls → "Search Controls" gallery (159–178 s) · gallery with
+a new photo lock screen (184 s). Positions from 402 pt-wide crops (1 px = 2 pt).
+
+| ID | Value | Status |
+|---|---|---|
+| M-NC-GALLERY | face shrinks to **0.71×** about the screen centre (clock centre +54 pt): response **0.33 s**, dampingFraction **0.83** (27.79–28.2 s, rms 0.3 %) | [MEASURED] |
+| M-NC-GALLERY.out | tap on the card → full size: response **0.43 s**, dampingFraction **0.88** (29.18–29.6 s, rms 0.35 %) | [MEASURED] |
+| Gallery layout | title (wallpaper collection name) centre 96 pt; card 60–340 × 132–740 pt; "Focus" pill inside the card at 690 pt; page dots 764 pt; "Customise" capsule 184 × 52 pt centred at 812 pt; "+" 48 pt circle centred at x 340, y 812 | [MEASURED] 28.3 s |
+| Edit view | Cancel / Done capsules top left/right (y 16–48 pt); clock framed by a rounded box 20–380 × 64–366 pt; "⊕ ADD WIDGETS" box below; controls get − badges; "CUSTOM" + dots at 794 / 824 pt; a style button at (332, 710) pt | [MEASURED] 50.0 / 53.2 s |
+| Font & Colour | sheet from 456 pt (≈ 52 % height): title row 494 pt (globe left = numerals, icon right); font tiles "12" 72 pt, pitch 96 pt at 564 pt (row scrolls: wide, outline, … faces); weight slider 626 pt; colour dots 32 pt, pitch 57 pt at 708 pt (first = glass/white, ring = selected); tone slider 768 pt; Glass / Solid segments 826 pt. Changes restyle the clock live; Solid = opaque (103 s); the wide face is short (86 pt tall, top 120 pt, 131–133 s); numerals menu (Arabic, Bangla, Devanagari …, 113 s) | [MEASURED] 79.5 s |
+| Colour grid | "3 / 5 colours selected": multi-select grid of colours (≈ 6 × 6) for gradient clocks | [MEASURED visually] 118–128 s — not built |
+| Add Widgets | sheet from 390 pt: 4-column grid of small glass widgets + wide ones, then the app list (Batteries, Calendar, …); widget box 254–336 pt under the wide clock | [MEASURED] 133 s |
+| Controls gallery | nearly full-height sheet, "Search Controls" field, sections per app, 60 pt circular controls, 4 per row (pitch 96 pt), labels below | [MEASURED] 161 s |
+
+Built (2026-11-30): long press on an empty spot → gallery (Customise, "+" = the launcher's wallpaper editor); Customise →
+edit view with Cancel/Done; Font & Colour (4 faces: tall rounded, wide, outline, serif; weight; 8 colours + tone; Glass /
+Solid; live); Add Widgets (Batteries, Weather, Up Next, Conditions — up to 4 units, − badges); bottom controls from a
+gallery of 13 (flashlight, camera, Do Not Disturb, Silent, Rotation Lock, Wi-Fi, Bluetooth, Airplane, Dark Mode, Location,
+Alarm, Timer, Calculator) or none. Kept in data/LockStyle. Not built yet: several lock screens to swipe between, the
+multi-colour grid, numerals, the "Focus" link, the Add New wallpaper categories (the wallpaper stays Android's).

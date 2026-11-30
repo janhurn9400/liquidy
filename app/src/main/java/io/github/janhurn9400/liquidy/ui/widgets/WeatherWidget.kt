@@ -245,7 +245,7 @@ private fun tempColor(t: Int): Color {
 }
 
 @Composable
-private fun conditionText(code: Int, day: Boolean): String = stringResource(when (code) {
+internal fun conditionText(code: Int, day: Boolean): String = stringResource(when (code) {
     0 -> if (day) R.string.wx_sunny else R.string.wx_clear
     1 -> R.string.wx_mostly_clear
     2 -> R.string.wx_partly_cloudy
