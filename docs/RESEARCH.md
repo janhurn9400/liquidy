@@ -468,4 +468,17 @@ morph timing, ring stroke width, spinner speed and whether the store button show
 - Flashlight / camera glass buttons ride inside the sheet just above the edge, refracting what is behind.
 - The big clock fades in (white) from ≈ ⅓ of the pull; the opaque lock wallpaper replaces the clear glass only at
   the very end (≈ 22.3 s). Closing / partial pulls up: 29–36 s, not analysed yet.
-- Still to measure: lens band height and corner radius in pt, fringe strength, clock fade-in curve, closing.
+- Measured 2026-11-30 (frames 1.77 s / 2.90 s against 0.1 s without the sheet):
+  - bottom corners: radius ≈ 175 px ≈ 58 pt (the straight bottom edge starts ≈ 180 px from the side; 44 px in from
+    the side the edge sits 58 px higher — fits a circle of 175 px), i.e. about the display's own corner radius;
+  - the sheet's upper part is a faint grey veil (app 240 → 234), the last ≈ 40 pt above the edge brighten slightly
+    (245 → 248) before the rim;
+  - lens band: app content up to ≈ 27 pt (≈ 80 px) above the bottom edge is displaced — an icon there is stretched
+    down towards the edge/corner, content higher up is untouched; along the side edges ≈ 20 pt (≈ 60 px) bend inwards
+    (an icon near the left edge turns bone-shaped);
+  - in the last ≈ 5 pt at the rim a strongly compressed, mirrored copy of the content just above appears (a text
+    row ≈ 40 px tall shrinks to ≈ 10 px) — this is where the fringes are strongest: rainbow (pink / blue / yellow) on
+    every contrast edge inside the band, plus a thin yellow-white rim line; outside the band no fringes;
+  - flashlight / camera buttons: glass circles ≈ 55 pt, centre ≈ 74 pt from the side and ≈ 73 pt above the bottom
+    edge, riding with the sheet; they refract the app below like the band (an icon under one is bent).
+  Still open: clock fade-in curve (white digits over a light app are hard to measure), closing / partial pulls up.
