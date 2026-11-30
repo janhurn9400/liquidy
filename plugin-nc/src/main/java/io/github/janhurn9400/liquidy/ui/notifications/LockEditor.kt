@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -131,6 +135,50 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
             .graphicsLayer { alpha = if (model.onAddNewCard) 0f else 1f }
             .pullTap(CircleShape) { if (model.gallery.value > 0.5f && !model.onAddNewCard) model.customise() }.glassChip(CircleShape, rimTint),
             contentAlignment = Alignment.Center) { BasicText("Customise", style = text(17f)) }
+        // page dots: one per face + the ADD NEW card, the current one white (28.6 s)
+        val count = LockStyle.faces.size + 1
+        val cur = idx.coerceIn(0, count - 1)
+        // halfway between the card's bottom and Customise's top (original: 741 / 788 → 765 pt) — a fixed gap above
+        // Customise put them into the card on short (unfolded) screens
+        val customiseTopFromBottom = NcLayout.customiseY.value + NcLayout.customiseH.value / 2
+        val cardBottomFromBottom = cardTop // the card shrinks about the centre: as far from the bottom as from the top
+        val dotsFromBottom = (customiseTopFromBottom + cardBottomFromBottom) / 2
+        Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((NcLayout.galleryDot.value * 2).dp)
+            .offset(y = -(dotsFromBottom - NcLayout.galleryDot.value).dp)) {
+            val d = NcLayout.galleryDot.value * density; val pitch = NcLayout.galleryDotPitch.value * density
+            val x0 = size.width / 2 - pitch * (count - 1) / 2
+            for (i in 0 until count) drawCircle(if (i == cur) Color.White else Color.White.copy(alpha = GALLERY_DOT_DIM),
+                d / 2, Offset(x0 + i * pitch, size.height / 2))
+        }
+        // "Focus" capsule on the card: Android's Modes (Do Not Disturb) are the counterpart — opens their settings
+        if (!model.onAddNewCard) {
+            val context = LocalContext.current
+            val cardBottom = maxHeightPt - cardTop
+            Box(Modifier.align(Alignment.TopCenter)
+                .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2).dp)
+                .size(NcLayout.focusW.value.dp, NcLayout.focusH.value.dp)
+                .pullTap(CircleShape) {
+                    if (model.gallery.value > 0.5f) runCatching {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }.glassChip(CircleShape, rimTint),
+                contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.size(FOCUS_GLYPH.dp)) {
+                        // chain link: two rounded links, tilted
+                        val w = 1.8f * density
+                        rotate(-45f) {
+                            val lw = size.width * 0.62f; val lh = size.height * 0.36f
+                            drawRoundRect(Color.White, Offset(center.x - lw * 0.85f, center.y - lh / 2), Size(lw, lh), CornerRadius(lh / 2), style = Stroke(w))
+                            drawRoundRect(Color.White, Offset(center.x - lw * 0.15f, center.y - lh / 2), Size(lw, lh), CornerRadius(lh / 2), style = Stroke(w))
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    BasicText("Focus", style = text(15f, FontWeight.SemiBold))
+                }
+            }
+        }
         // "+" right of it (x measured on a 402 pt screen → kept relative to the centre)
         val plusD = NcLayout.galleryPlus.value
         Box(Modifier.align(Alignment.BottomCenter)
@@ -151,8 +199,9 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
     val context = LocalContext.current
     // Cancel / Done / boxes fade in where they are (M-NC-CHROME); a new face: a sideways swipe changes the variant
     val variants = LockWallpapers.variants(LockStyle.wallpaper)
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.editFade.value }.pointerInput(model.adding, variants) {
-        if (!model.adding || variants.isEmpty()) return@pointerInput
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.editFade.value }.pointerInput(variants) {
+        // like the original (50 s): also when editing an existing face, not only a new one
+        if (variants.isEmpty()) return@pointerInput
         var acc = 0f
         detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = {
             val step = if (acc < -VARIANT_SWIPE * density) 1 else if (acc > VARIANT_SWIPE * density) -1 else 0
@@ -485,6 +534,8 @@ private fun ChooseControl(model: NotificationCenterModel) {
     }
 }
 
+private const val GALLERY_DOT_DIM = 0.35f   // inactive gallery dots [ESTIMATED]
+private const val FOCUS_GLYPH = 15f        // link glyph in the Focus capsule (pt)
 private const val CHIP_FILL = 0.12f
 private const val RIM_TINT = 0.65f
 private val ADD_NEW_BG = Color(0xFF1C1C1E)      // [MEASURED visually] 38.2 s: dark grey sheet
@@ -554,7 +605,7 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
     }
 }
 
-/** New face from Add New: variant name + dots at the bottom; a sideways swipe changes the variant (20–26 s). */
+/** Variant name + dots at the bottom (new face 20–26 s, editing an existing one 50 s); a sideways swipe changes it. */
 @Composable
 fun NewFaceChrome(model: NotificationCenterModel) {
     val names = LockWallpapers.variants(LockStyle.wallpaper)

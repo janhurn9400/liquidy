@@ -676,6 +676,19 @@ object NcLayout {
     val variantDotsY = tunable("T-NC.variantDotsY", "Editor: variant dots from the bottom", "Notification Center", 50f, 20f, 140f, "pt") // [MEASURED] 824 / 874
     val dateBoxTop = tunable("T-NC.dateBoxTop", "Edit: date box top", "Notification Center", 66f, 30f, 120f, "pt") // [MEASURED] 20.2 s
     val dateBoxH = tunable("T-NC.dateBoxH", "Edit: date box height", "Notification Center", 30f, 16f, 50f, "pt") // [MEASURED] 66–96
+    // in the edit view the date moves up into its box: cap top 87 → 74 pt (cap 74–89 in the 66–96 box); the clock stays
+    // the home indicator rides at the sheet's bottom while it moves (closing 11.6 s): 144 × 5 pt, 8 pt above the edge
+    val barW = tunable("T-NC.barW", "Sheet: home indicator width", "Notification Center", 144f, 40f, 240f, "pt")      // [MEASURED] 21.0 s
+    val barH = tunable("T-NC.barH", "Sheet: home indicator height", "Notification Center", 5f, 1f, 12f, "pt")          // [MEASURED]
+    val barBottom = tunable("T-NC.barBottom", "Sheet: home indicator above the edge", "Notification Center", 8f, 0f, 30f, "pt") // [MEASURED]
+    // gallery: page dots halfway between the card's bottom and Customise (6.7 pt dots, pitch 17.7 pt, current white) and
+    // a "Focus" glass capsule 86 × 30 pt centred 51 pt above the card's bottom (28.6 s) [MEASURED]
+    val galleryDot = tunable("T-NC.galleryDot", "Gallery: dot size", "Notification Center", 6.7f, 2f, 14f, "pt")
+    val galleryDotPitch = tunable("T-NC.galleryDotPitch", "Gallery: dot pitch", "Notification Center", 17.7f, 6f, 30f, "pt")
+    val focusW = tunable("T-NC.focusW", "Gallery: Focus capsule width", "Notification Center", 86f, 40f, 160f, "pt")
+    val focusH = tunable("T-NC.focusH", "Gallery: Focus capsule height", "Notification Center", 30f, 16f, 50f, "pt")
+    val focusAboveCard = tunable("T-NC.focusAbove", "Gallery: Focus above the card bottom", "Notification Center", 51f, 10f, 120f, "pt")
+    val editDateTop = tunable("T-NC.editDateTop", "Edit: date cap top", "Notification Center", 74f, 40f, 200f, "pt") // [MEASURED] 21.0 vs 50.0 s
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
     val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 20f, 14f, 30f, "sp")
     val maxLines = 4

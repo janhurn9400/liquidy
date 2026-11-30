@@ -707,7 +707,7 @@ class HomeModel(
         get() {
             val p = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.NcPlugin.ID]
                 as? io.github.janhurn9400.liquidy.plugins.NcPlugin
-            if (p !== ncPlugin) { ncPlugin = p; ncModel = p?.createModel(scope, { prepareUnlock() }, { playUnlock() }) }
+            if (p !== ncPlugin) { ncPlugin = p; ncModel = p?.createModel(scope, { prepareUnlock(); unlockWatchdog() }, { playUnlock() }) }
             return ncModel
         }
     private var ncPlugin: io.github.janhurn9400.liquidy.plugins.NcPlugin? = null
@@ -1429,6 +1429,17 @@ class HomeModel(
             }
         }
     }
+    /**
+     * The Notification Center parks the icons far away when it starts closing and starts the zoom once it has left. If
+     * that close is interrupted (folding the phone mid-way, 2026-11-30) the start never came and the home stayed blurred
+     * and half transparent: zoom in anyway when nothing started it in time.
+     */
+    private fun unlockWatchdog() {
+        scope.launch {
+            kotlinx.coroutines.delay(NC_UNLOCK_WATCHDOG_MS)
+            if (unlockT == UNLOCK_WAITING) playUnlock()
+        }
+    }
     /** Unlocked into another app (or no unlock followed): back to rest without animating. */
     fun cancelUnlock() { unlockJob?.cancel(); unlockT = UNLOCK_IDLE }
     /**
@@ -2022,3 +2033,5 @@ private const val UNLOCK_IDLE = Float.MAX_VALUE
 private const val UNLOCK_WAITING = -1f
 /** Clock stops after this many base responses (the slowest corner item is ≈ 1.6× slower and at rest by then). */
 private const val UNLOCK_SETTLE_RESPONSES = 3f
+/** Closing the Notification Center takes < 0.8 s (M-NC-CLOSE): no start after this long means it was interrupted. */
+private const val NC_UNLOCK_WATCHDOG_MS = 1500L

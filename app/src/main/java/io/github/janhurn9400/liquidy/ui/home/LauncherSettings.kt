@@ -156,7 +156,9 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
                 if (duo && OwnStatusBar.enabled) {
                     val info by io.github.janhurn9400.liquidy.data.rememberStatusInfo()
                     // the Control Center takes over this status column while it is visible (one set of symbols, black → white)
-                    if (model.control?.visible != true && !io.github.janhurn9400.liquidy.data.StatusOverlay.isPreviewing)
+                    // … and so does the Notification Center (HomeScreen draws them above its sheet)
+                    if (model.control?.visible != true && !io.github.janhurn9400.liquidy.data.StatusOverlay.isPreviewing &&
+                        (model.notifications?.shown ?: 0f) == 0f)
                         DuoStatusSymbols(info, (screenW - DUO_COLUMN_FROM_RIGHT) * density, density, Color.Black)
                 }
                 val back = !wide && selected != null

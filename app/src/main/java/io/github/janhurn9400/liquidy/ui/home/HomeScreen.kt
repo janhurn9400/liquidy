@@ -1561,7 +1561,9 @@ fun HomeScreen(
                     // the Control Center has its own status row; on the Duo it takes over the status column (drawn there)
                     (if (geo.duo) (if (model.control?.visible == true) 0f else 1f) else 1f - (model.control?.shown ?: 0f).coerceIn(0f, 1f)) *
                     // app open/close: the floating symbols (data/StatusOverlay) carry them from/to the app pose meanwhile
-                    (if (geo.duo && !io.github.janhurn9400.liquidy.data.StatusOverlay.homeOwnsSymbols) 0f else 1f)
+                    (if (geo.duo && !io.github.janhurn9400.liquidy.data.StatusOverlay.homeOwnsSymbols) 0f else 1f) *
+                    // the Notification Center draws them above its sheet meanwhile
+                    (if (geo.duo && (model.notifications?.shown ?: 0f) > 0f) 0f else 1f)
             }) {
                 if (geo.duo) DuoStatusSymbols(info, w - DUO_STATUS_FROM_RIGHT * density, density, color)
                 else IosStatusBar(info, statusBarPx.takeIf { it > 0f } ?: (IOS_STATUS_H * density), density, color)
@@ -1793,6 +1795,13 @@ fun HomeScreen(
                 onAddWallpaper = { model.wallpaperEditorOpen = true },
                 overApp = model.settingsOpen)
             if (nc.open) androidx.activity.compose.BackHandler { nc.back(view.context) }
+            // Duo: the status column stays on top of the sheet like the original's status bar over its lock screen —
+            // over the launcher settings it turns from their black to white as the sheet comes down
+            if (geo.duo && io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled && nc.shown > 0f && !nc.customising) {
+                val info by io.github.janhurn9400.liquidy.data.rememberStatusInfo()
+                val c = if (model.settingsOpen) androidx.compose.ui.graphics.lerp(Color.Black, Color.White, nc.shown) else Color.White
+                DuoStatusSymbols(info, w - DUO_STATUS_FROM_RIGHT * density, density, c)
+            }
         }
 
         // ── Control Center (above everything) ──────────────────────────────────────

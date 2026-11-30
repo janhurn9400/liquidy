@@ -116,6 +116,8 @@ class NotificationCenterModel(private val scope: CoroutineScope) : io.github.jan
     var covered by mutableStateOf(false)
         private set
     val visible: Boolean get() = dragging || open || progress.value > 0.0005f
+    override val shown: Float get() = progress.value.coerceIn(0f, 1f)
+    override val customising: Boolean get() = editing || gallery.value > 0f
 
     /** Closing from open: the home icons wait far away (M-UNLOCK prepared) … */
     var onHideFromOpen: () -> Unit = {}
@@ -536,6 +538,7 @@ fun NotificationCenter(
                     if (cv > 0f) drawImage(wallpaper, alpha = cv)
                 })
             ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * sheetH },
+                edit = { if (model.editing) model.editFade.value.coerceIn(0f, 1f) else 0f },
                 // while pulled the digits bend the app / home behind, then the lock wallpaper as it covers (user 11-30)
                 behind = if (model.editing) null else ({
                     translate(0f, -(p() - 1f) * sheetH) {
@@ -555,6 +558,15 @@ fun NotificationCenter(
                 NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt)
             }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * g()).coerceIn(0f, 1f) }) { BottomButtons(model, density) }
+            // home indicator on the sheet: rides with it while it moves (original 11.6 s); at rest Android's own gesture
+            // bar sits there, so ours fades out just before the sheet arrives (two bars would show)
+            if (!model.editing) Canvas(Modifier.fillMaxSize().graphicsLayer {
+                alpha = (1f - ((p() - BAR_HIDE_FROM) / (1f - BAR_HIDE_FROM)).coerceIn(0f, 1f)) * (1f - 2f * g()).coerceIn(0f, 1f)
+            }) {
+                val bw = NcLayout.barW.value * density; val bh = NcLayout.barH.value * density
+                drawRoundRect(Color.White, Offset((size.width - bw) / 2, size.height - (NcLayout.barBottom.value + NcLayout.barH.value) * density),
+                    Size(bw, bh), CornerRadius(bh / 2))
+            }
             if (model.editing) EditChrome(model, clockBottomPt, widgetsTopPt)
             // gallery: a tap on the card goes back to the face (or, on the ADD NEW card, opens Add New); a sideways drag pages
             if (g() > 0f && !model.editing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
@@ -591,7 +603,7 @@ fun NotificationCenter(
     if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = remember(lockWall) { LockWallpapers.bottomTint(lockWall ?: homeWall) },
         onAdd = { model.openAddNew() })
     AddNewSheet(model, onPick = { model.hide(unlock = false); onAddWallpaper() })
-    if (model.adding) NewFaceChrome(model)
+    if (model.editing && model.sheet == null) NewFaceChrome(model)
     PairDialog(model, lockWall ?: homeWall, homeWall, onCustomiseHome = { model.hide(unlock = false); onAddWallpaper() })
     LockSheets(model)
     }
@@ -600,6 +612,8 @@ fun NotificationCenter(
 
 @Composable
 private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpaper: ImageBitmap, wallTop: () -> Float,
+                         /** 0 … 1 = how far the edit view is in: the date moves up into its box (T-NC.editDateTop) */
+                         edit: () -> Float = { 0f },
                          /** draws what really lies behind the clock (sheet coordinates); null = the wallpaper only */
                          behind: (DrawScope.() -> Unit)? = null, alpha: () -> Float) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -631,7 +645,8 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
         val dl = measurer.measure(date, dateStyle)
         val dateCapTop = dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
         drawText(dl, color = Color.White.copy(alpha = DATE_ALPHA),
-            topLeft = Offset((size.width - dl.size.width) / 2, NcLayout.dateTop.value * density - dateCapTop))
+            topLeft = Offset((size.width - dl.size.width) / 2,
+                (NcLayout.dateTop.value + (NcLayout.editDateTop.value - NcLayout.dateTop.value) * edit()) * density - dateCapTop))
         // clock in the chosen face: Liquid Glass refracting the wallpaper, or solid colour (LockStyle)
         val m = glassMask
         if (m != null) { if (behind == null) with(glassShader) { drawGlassClockShader(m, wallpaper, wallTop(), style.tone, style.clockColour, density) } }
@@ -983,6 +998,7 @@ private const val SETTLED = 0.995f
 private const val GALLERY_FLICK = 0.35f     // pages/s: faster than this turns a page [ESTIMATED]
 private const val ADD_NEW_DIM = 0.85f       // the gallery fades towards black behind the growing sheet [MEASURED visually 37.81–37.96 s]
 private const val GLASS_BLUR_PT = 14f      // height-field blur ≈ half the digit stroke = the refraction zone
+private const val BAR_HIDE_FROM = 0.97f    // progress from which our sheet bar fades into Android's gesture bar
 private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone
 private const val CLOCK_MEASURE_SP = 200f
 private const val CLOCK_MAX_W = 600f         // pt: keep the clock from getting absurdly wide on unfolded screens

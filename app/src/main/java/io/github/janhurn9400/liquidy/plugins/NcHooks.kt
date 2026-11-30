@@ -26,6 +26,10 @@ interface NcPlugin : LiquidyPlugin {
 
 interface NcModel {
     val open: Boolean
+    /** How far the sheet is down, 0…1 (for the status symbols drawn above it). */
+    val shown: Float
+    /** Editing the lock screen or in its gallery: no status symbols then (like the original). */
+    val customising: Boolean
     /** Pull from the home screen: [fingerPt] = finger y in pt. */
     fun pull(fingerPt: Float, screenPt: Float)
     /** [velocity] pt/s, positive = down. */
