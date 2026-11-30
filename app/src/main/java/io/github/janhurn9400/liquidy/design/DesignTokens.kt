@@ -683,6 +683,7 @@ object NcLayout {
     val barBottom = tunable("T-NC.barBottom", "Sheet: home indicator above the edge", "Notification Center", 8f, 0f, 30f, "pt") // [MEASURED]
     // gallery: page dots halfway between the card's bottom and Customise (6.7 pt dots, pitch 17.7 pt, current white) and
     // a "Focus" glass capsule 86 × 30 pt centred 51 pt above the card's bottom (28.6 s) [MEASURED]
+    val galleryMargin = tunable("T-NC.galleryMargin", "Gallery: room above / below the card", "Notification Center", 130f, 60f, 200f, "pt") // [MEASURED] 127 / 133 on 874
     val galleryDot = tunable("T-NC.galleryDot", "Gallery: dot size", "Notification Center", 6.7f, 2f, 14f, "pt")
     val galleryDotPitch = tunable("T-NC.galleryDotPitch", "Gallery: dot pitch", "Notification Center", 17.7f, 6f, 30f, "pt")
     val focusW = tunable("T-NC.focusW", "Gallery: Focus capsule width", "Notification Center", 86f, 40f, 160f, "pt")

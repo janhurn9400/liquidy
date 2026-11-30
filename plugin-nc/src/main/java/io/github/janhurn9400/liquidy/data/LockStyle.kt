@@ -41,7 +41,9 @@ object LockStyle {
         Color(0xFFE58FF6), Color(0xFFFFA8C8), Color(0xFFFFB37A), Color(0xFFFFE07A), Color(0xFFB8E6A0),
     )
 
-    val clockColour: Color get() = if (colour <= 1) Color.White else lerp(Color.White, PALETTE[colour], COLOUR_STRENGTH)
+    val clockColour: Color get() = clockColourOf(colour)
+    /** Clock tint of a colour index (the face's own setting — gallery previews draw other faces with theirs). */
+    fun clockColourOf(colour: Int): Color = if (colour <= 1) Color.White else lerp(Color.White, PALETTE[colour], COLOUR_STRENGTH)
 
     /** Variant of the wallpaper (the label + dots at the bottom of the new-face editor: Natural, Mono, …). */
     var variant by mutableIntStateOf(0)

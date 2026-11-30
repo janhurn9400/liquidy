@@ -159,12 +159,17 @@ class NotificationCenterModel(private val scope: CoroutineScope) : io.github.jan
     var zoomFrom by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
 
     /** Release of a horizontal drag in the gallery: [v] in pages/s (positive = towards the next face). */
-    fun galleryRelease(v: Float, c: android.content.Context) {
+    fun galleryRelease(v: Float, c: android.content.Context, startPage: Float = 0f) {
         val count = io.github.janhurn9400.liquidy.data.LockStyle.faces.size
         val cur = io.github.janhurn9400.liquidy.data.LockStyle.current
         // a flick turns one page in its direction even when short; otherwise the nearest page
         val page = galleryPage.value
-        val flickTo = if (v > GALLERY_FLICK) kotlin.math.floor(page) + 1f else if (v < -GALLERY_FLICK) kotlin.math.ceil(page) - 1f else null
+        // the release velocity often arrives as 0 (finger stopped before lifting, a mouse in the emulator): then a drag
+        // past a quarter card turns the page too — half a card on the wide unfolded cards was a long way
+        val moved = page - startPage
+        val flickTo = if (v > GALLERY_FLICK) kotlin.math.floor(page) + 1f else if (v < -GALLERY_FLICK) kotlin.math.ceil(page) - 1f
+            else if (moved > GALLERY_TURN) kotlin.math.floor(startPage) + 1f else if (moved < -GALLERY_TURN) kotlin.math.ceil(startPage) - 1f
+            else null
         val target = (flickTo ?: kotlin.math.round(page)).coerceIn(-cur.toFloat(), (count - cur).toFloat()) // count = the ADD NEW card
         scope.launch {
             galleryPage.animateTo(target, Motion.ncGalleryPage.spec(), v)
@@ -383,7 +388,8 @@ fun NotificationCenter(
     val g = { model.gallery.value }
     val galleryCorner = NcLayout.galleryCorner.value * density
     // card pitch in the gallery: card (0.71 of the screen) + gap [MEASURED] 282 + 24 = 306 pt on 402
-    val galleryPitch = screenW * NcLayout.galleryScale.value + NcLayout.galleryGap.value * density
+    val galleryScale = galleryScaleFor(sheetHeightPt = screenH / density)
+    val galleryPitch = screenW * galleryScale + NcLayout.galleryGap.value * density
     val listState = rememberLazyListState()
     val p = { model.progress.value }
     // how far the NC's own wallpaper covers the sheet (M-NC.cover): 0 while it is clear glass, 1 once arrived
@@ -486,7 +492,7 @@ fun NotificationCenter(
                     if (k > 0f) {
                         // gallery card: the face shrinks about the screen centre, all corners round (M-NC-GALLERY);
                         // paging moves it sideways by the card pitch (M-NC-GALLERY-PAGE)
-                        val sc = 1f + (NcLayout.galleryScale.value - 1f) * k
+                        val sc = 1f + (galleryScale - 1f) * k
                         scaleX = sc; scaleY = sc
                         translationX = -model.galleryPage.value * galleryPitch * k
                         shape = RoundedCornerShape(galleryCorner * k)
@@ -568,37 +574,39 @@ fun NotificationCenter(
                     Size(bw, bh), CornerRadius(bh / 2))
             }
             if (model.editing) EditChrome(model, clockBottomPt, widgetsTopPt)
-            // gallery: a tap on the card goes back to the face (or, on the ADD NEW card, opens Add New); a sideways drag pages
-            if (g() > 0f && !model.editing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    val tracker = VelocityTracker(); tracker.addPosition(down.uptimeMillis, down.position)
-                    val start = model.galleryPage.value
-                    var dragging = false
-                    scope.launch { model.galleryPage.stop() }
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                        tracker.addPosition(c.uptimeMillis, c.position)
-                        // inside the scaled card the finger moves 1 / scale as far: page by window distance
-                        val dx = (c.position.x - down.position.x) * NcLayout.galleryScale.value
-                        if (!dragging && abs(dx) > viewConfiguration.touchSlop) dragging = true
-                        if (dragging) {
-                            c.consume()
-                            val raw = start - dx / galleryPitch
-                            val max = (style.faces.size - style.current).toFloat(); val min = -style.current.toFloat()
-                            val shown = when { raw < min -> min - Motion.rubberBand((min - raw) * galleryPitch, galleryPitch) / galleryPitch
-                                raw > max -> max + Motion.rubberBand((raw - max) * galleryPitch, galleryPitch) / galleryPitch; else -> raw }
-                            scope.launch { model.galleryPage.snapTo(shown) }
-                        }
-                        if (!c.pressed) break
-                    }
-                    if (dragging) model.galleryRelease(-tracker.calculateVelocity().x * NcLayout.galleryScale.value / galleryPitch, context)
-                    else if (model.gallery.targetValue > 0f) { if (model.onAddNewCard) model.openAddNew() else model.exitGallery() }
-                }
-            })
         }
     }
+    // gallery (outside the card's transform, below the chrome): a tap on the card goes back to the face (or, on the ADD NEW card, opens Add New); a sideways drag pages
+        if (g() > 0f && !model.editing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val tracker = VelocityTracker(); tracker.addPosition(down.uptimeMillis, down.position)
+                val start = model.galleryPage.value
+                var dragging = false
+                scope.launch { model.galleryPage.stop() }
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    tracker.addPosition(c.uptimeMillis, c.position)
+                    // window coordinates: this layer doesn't move with the card (it used to sit inside the moving,
+                    // scaled card — the finger was measured in a frame that moved with it, so the card only half
+                    // followed and jumped while the neighbours ran ahead)
+                    val dx = c.position.x - down.position.x
+                    if (!dragging && abs(dx) > viewConfiguration.touchSlop) dragging = true
+                    if (dragging) {
+                        c.consume()
+                        val raw = start - dx / galleryPitch
+                        val max = (style.faces.size - style.current).toFloat(); val min = -style.current.toFloat()
+                        val shown = when { raw < min -> min - Motion.rubberBand((min - raw) * galleryPitch, galleryPitch) / galleryPitch
+                            raw > max -> max + Motion.rubberBand((raw - max) * galleryPitch, galleryPitch) / galleryPitch; else -> raw }
+                        scope.launch { model.galleryPage.snapTo(shown) }
+                    }
+                    if (!c.pressed) break
+                }
+                if (dragging) model.galleryRelease(-tracker.calculateVelocity().x / galleryPitch, context, start)
+                else if (model.gallery.targetValue > 0f) { if (model.onAddNewCard) model.openAddNew() else model.exitGallery() }
+            }
+        })
     if (g() > 0f) GalleryNeighbours(model, density, screenW, screenH, galleryPitch, homeWall)
     if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = remember(lockWall) { LockWallpapers.bottomTint(lockWall ?: homeWall) },
         onAdd = { model.openAddNew() })
@@ -996,14 +1004,15 @@ private fun timeLabel(t: Long): String {
 // drawing constants (look, not layout) [ESTIMATED]
 private const val SETTLED = 0.995f
 private const val GALLERY_FLICK = 0.35f     // pages/s: faster than this turns a page [ESTIMATED]
+private const val GALLERY_TURN = 0.25f      // pages dragged that turn a page without a flick [ESTIMATED]
 private const val ADD_NEW_DIM = 0.85f       // the gallery fades towards black behind the growing sheet [MEASURED visually 37.81–37.96 s]
-private const val GLASS_BLUR_PT = 14f      // height-field blur ≈ half the digit stroke = the refraction zone
+internal const val GLASS_BLUR_PT = 14f      // height-field blur ≈ half the digit stroke = the refraction zone
 private const val BAR_HIDE_FROM = 0.97f    // progress from which our sheet bar fades into Android's gesture bar
 private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone
 private const val CLOCK_MEASURE_SP = 200f
-private const val CLOCK_MAX_W = 600f         // pt: keep the clock from getting absurdly wide on unfolded screens
-private const val CAP_HEIGHT = 0.727f        // Inter: cap (and digit) height in em
-private const val DATE_ALPHA = 0.92f
+internal const val CLOCK_MAX_W = 600f         // pt: keep the clock from getting absurdly wide on unfolded screens
+internal const val CAP_HEIGHT = 0.727f        // Inter: cap (and digit) height in em
+internal const val DATE_ALPHA = 0.92f
 private const val BODY_ALPHA = 0.92f
 private const val TIME_ALPHA = 0.6f
 private const val PILL_FILL = 0.18f
@@ -1026,3 +1035,11 @@ internal fun sheetCornerPx(view: android.view.View, density: Float): Float {
     else 0
     return if (reported > 0) reported.toFloat() else NcLayout.corner.value * density
 }
+
+/**
+ * Gallery card scale: the original leaves ≈ 130 pt above and below the card (127–741 pt on 874) for the title, dots and
+ * Customise; T-NC.galleryScale (0.71) only on screens tall enough — on the short unfolded screen a fixed 0.71 left no
+ * room between card, dots and Customise.
+ */
+internal fun galleryScaleFor(sheetHeightPt: Float): Float =
+    minOf(NcLayout.galleryScale.value, (sheetHeightPt - 2 * NcLayout.galleryMargin.value) / sheetHeightPt).coerceAtLeast(0.3f)

@@ -311,9 +311,11 @@ class GlassClockShader {
 
     /** [wallOffsetY] = where the wallpaper's top lies in this canvas (the sheet moves, the wallpaper stays). */
     fun DrawScope.drawGlassClockShader(m: GlassClockMask, wallpaper: androidx.compose.ui.graphics.ImageBitmap, wallOffsetY: Float,
-                                       glass: Float, tint: Color, density: Float) {
+                                       glass: Float, tint: Color, density: Float,
+                                       /** the wallpaper drawn scaled by this (gallery previews use a smaller bitmap) */
+                                       wallScale: Float = 1f) {
         val wall = android.graphics.BitmapShader(wallpaper.asAndroidBitmap(), android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
-        wall.setLocalMatrix(android.graphics.Matrix().apply { setTranslate(0f, wallOffsetY) })
+        wall.setLocalMatrix(android.graphics.Matrix().apply { setScale(wallScale, wallScale); postTranslate(0f, wallOffsetY) })
         wall.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
         shader.setInputShader("wall", wall)
         setup(m, glass, tint, density)

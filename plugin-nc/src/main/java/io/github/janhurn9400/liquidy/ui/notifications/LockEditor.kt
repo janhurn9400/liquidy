@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -123,7 +124,7 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
     val g = { ((model.gallery.value - GALLERY_FADE_FROM) / GALLERY_FADE_SPAN).coerceIn(0f, 1f) }
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = g() * (1f - model.addNew.value) }) {
         // title above the card: 31 pt above its top on the measured phone (96 vs 127 pt), kept that way on other heights
-        val cardTop = maxHeightPt * (1f - NcLayout.galleryScale.value) / 2f
+        val cardTop = maxHeightPt * (1f - galleryScaleFor(maxHeightPt)) / 2f
         val titleY = cardTop - (GALLERY_CARD_TOP - NcLayout.galleryTitleY.value)
         val idx = LockStyle.current + kotlin.math.round(model.galleryPage.value).toInt()
         val title = LockStyle.faces.getOrNull(idx)?.let { LockWallpapers.title(it.wallpaper) } ?: "ADD NEW"
@@ -567,6 +568,15 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
     val cur = LockStyle.current
     val measurer = rememberTextMeasurer()
     val context = LocalContext.current
+    // ticks with the minute like the real clock (a preview stuck on the opening minute showed a jump at the switch)
+    val now by androidx.compose.runtime.produceState(System.currentTimeMillis() / 60000) {
+        while (true) { kotlinx.coroutines.delay(1000L - System.currentTimeMillis() % 1000L); value = System.currentTimeMillis() / 60000 }
+    }
+    val locale = java.util.Locale.getDefault()
+    val timeText = androidx.compose.runtime.remember(now) { java.text.SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", locale).format(java.util.Date()) }
+    val dateText = androidx.compose.runtime.remember(now) { java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale).format(java.util.Date()) }
+    val dateStyle = androidx.compose.ui.text.TextStyle(fontFamily = io.github.janhurn9400.liquidy.ui.Inter, fontWeight = FontWeight.SemiBold,
+        fontSize = NcLayout.dateSize.value.sp, color = Color.White)
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.gallery.value.coerceIn(0f, 1f) }) {
         for (j in 0..faces.size) {
             if (j == cur) continue
@@ -574,10 +584,22 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
             val bmp = androidx.compose.runtime.remember(face?.wallpaper, face?.variant) {
                 face?.let { LockWallpapers.bitmap(context, it.wallpaper, it.variant, (screenW / PREVIEW_DIV).toInt(), (screenH / PREVIEW_DIV).toInt()) }
             }
+            // the face's own glass clock (same mask + shader + its glass setting as the real one) — plain translucent
+            // digits switched visibly into the refracting glass when a page turned (user 11-30)
+            val clockTop = ((if (face?.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density)
+            val clockW = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
+            val mask = androidx.compose.runtime.remember(timeText, face?.font, face?.weight, face?.solid, screenW, screenH) {
+                if (face == null || face.solid) null
+                else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
+                    drawLockClock(timeText, measurer, density, screenW / 2, clockTop, NcLayout.clockHeight.value * density, clockW,
+                        font = face.font, weight = face.weight, colour = Color.White, solid = true)
+                }
+            }
+            val glassShader = androidx.compose.runtime.remember { GlassClockShader() }
             Box(Modifier.fillMaxSize().graphicsLayer {
                 val off = (j - cur) - model.galleryPage.value
                 alpha = if (kotlin.math.abs(off) > 2.2f) 0f else 1f
-                val sc = NcLayout.galleryScale.value
+                val sc = galleryScaleFor(screenH / density)
                 scaleX = sc; scaleY = sc
                 translationX = off * pitch
                 shape = RoundedCornerShape(NcLayout.galleryCorner.value.dp); clip = true
@@ -595,9 +617,15 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
                         val sc = maxOf(size.width / img.width, size.height / img.height)
                         withTransform({ scale(sc, sc, Offset.Zero) }) { drawImage(img) }
                         val top = (if (face.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density
-                        drawLockClock("9:41", measurer, density, size.width / 2, top, NcLayout.clockHeight.value * density,
-                            size.width - 2 * NcLayout.clockSide.value * density, font = face.font, weight = face.weight,
-                            colour = if (face.colour <= 1) Color.White else LockStyle.PALETTE[face.colour], solid = face.solid)
+                        // the same time, date and clock width as the face itself: a placeholder "9:41" across the whole
+                        // card swapped visibly for the real clock when a page turned (user 11-30)
+                        val dl = measurer.measure(dateText, dateStyle)
+                        drawText(dl, color = Color.White.copy(alpha = DATE_ALPHA), topLeft = Offset((size.width - dl.size.width) / 2,
+                            NcLayout.dateTop.value * density - (dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT)))
+                        if (mask != null) with(glassShader) {
+                            drawGlassClockShader(mask, img, 0f, face.tone, LockStyle.clockColourOf(face.colour), density, wallScale = sc)
+                        } else drawLockClock(timeText, measurer, density, size.width / 2, top, NcLayout.clockHeight.value * density,
+                            clockW, font = face.font, weight = face.weight, colour = LockStyle.clockColourOf(face.colour), solid = face.solid)
                     }
                 }
             }
@@ -644,7 +672,9 @@ fun BoxWithConstraintsScope.PairDialog(model: NotificationCenterModel, lockWall:
         thickness = 2f, whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
         Column(Modifier.fillMaxSize().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(lockWall, homeWall).forEach { img ->
+                // both previews show what "Set as Wallpaper Pair" makes of them: the new picture on the lock screen AND the
+                // home (showing the current home picture there promised a pair that wasn't the result, user 11-30)
+                listOf(lockWall, lockWall).forEach { img ->
                     Box(Modifier.width(phoneW.dp).height((phoneW * 2.06f).dp).clip(RoundedCornerShape(16.dp))) {
                         Canvas(Modifier.fillMaxSize()) {
                             val sc = maxOf(size.width / img.width, size.height / img.height)
