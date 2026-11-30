@@ -53,7 +53,11 @@ object PluginRepo {
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("plugins", Context.MODE_PRIVATE)
 
-    fun indexUrl(c: Context): String = prefs(c).getString(KEY_INDEX, null)
+    /**
+     * A test index (debug / -PpluginTestKey builds only) is ignored by published builds: it survived an in-app update from
+     * a test build and pointed the release at a stale local index ("index is for app 18", user 11-30).
+     */
+    fun indexUrl(c: Context): String = prefs(c).getString(KEY_INDEX, null)?.takeIf { PluginKeys.testKeyAccepted }
         ?: "https://github.com/janhurn9400/liquidy/releases/download/v${io.github.janhurn9400.liquidy.BuildConfig.VERSION_NAME}/plugins.json"
 
     /** Test: point the index elsewhere (debug intent `--es testpluginindex <url>`, "" = back to GitHub). */
