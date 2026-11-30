@@ -481,4 +481,12 @@ morph timing, ring stroke width, spinner speed and whether the store button show
     every contrast edge inside the band, plus a thin yellow-white rim line; outside the band no fringes;
   - flashlight / camera buttons: glass circles ≈ 55 pt, centre ≈ 74 pt from the side and ≈ 73 pt above the bottom
     edge, riding with the sheet; they refract the app below like the band (an icon under one is bent).
+  - side edges (both sides identical; tracked the app's card edge, 48 px = 16 pt from the screen side, at five
+    sheet lengths, edge at 770 / 1112 / 1630 / 2257 px): content next to the sides is pulled OUTWARD (magnified
+    towards the edge) — far above the bottom edge (≥ 300 px ≈ 100 pt) the card edge shows at ≈ 32 px (≈ 11 pt,
+    5 pt shift), up to ≈ 2 px on a mid-length sheet; in the corner zone ≈ 100–140 px (35–47 pt) above the bottom
+    edge the pull is strongest (card edge at 5–22 px, 9–14 pt shift); in the bottom band (≤ 60 px ≈ 20 pt above the
+    edge) it reverses — the card edge appears further IN (37–126 px), part of the compressed mirror at the rim. On a
+    short sheet (edge ≈ 570 px) the corner zone covers the whole side: the "S" of the app's large title next to the
+    left edge curls into a mirrored, rainbow-fringed hook. [MEASURED frames 1.0–3.7 s at 10 fps]
   Still open: clock fade-in curve (white digits over a light app are hard to measure), closing / partial pulls up.
