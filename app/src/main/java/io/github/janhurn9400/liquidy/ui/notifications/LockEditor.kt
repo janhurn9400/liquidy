@@ -201,15 +201,18 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
     val plusD = NcLayout.galleryPlus.value
     // + button rect (pt): its centre relative to the screen centre as measured on 402 pt
     val px = wPt / 2 + (NcLayout.galleryPlusX.value - 201f); val py = hPt - NcLayout.customiseY.value
-    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }
-        .drawBehind {
-            val t = a().coerceIn(0f, 1.05f)
-            val l = (px - plusD / 2) * (1 - t) * density; val tp = (py - plusD / 2) * (1 - t) * density
-            val r = (px + plusD / 2 + (wPt - px - plusD / 2) * t) * density; val b = (py + plusD / 2 + (hPt - py - plusD / 2) * t) * density
-            val rad = (plusD / 2 + (NcLayout.panelCorner.value - plusD / 2) * t) * density
-            drawRoundRect(ADD_NEW_BG, Offset(l, tp), androidx.compose.ui.geometry.Size(r - l, b - tp), androidx.compose.ui.geometry.CornerRadius(rad))
-        }) {
-        Column(Modifier.fillMaxSize().graphicsLayer { alpha = ((a() - ADD_NEW_CONTENT_FROM) / (1f - ADD_NEW_CONTENT_FROM)).coerceIn(0f, 1f) }
+    // a scaled-down copy of the full sheet zooms out of the + to full size (content laid out at full size the whole
+    // time, aspect kept, corners scaled with it) — 37.957 s: 0.42×, 38.085 s: 0.9×, 38.183 s: 1× (M-NC-ADDNEW)
+    Box(Modifier.fillMaxSize().graphicsLayer {
+            val t = a().coerceAtLeast(0f)
+            val sc = ADD_NEW_FROM + (1f - ADD_NEW_FROM) * t
+            scaleX = sc; scaleY = sc
+            translationX = (px - wPt / 2) * density * (1f - t)
+            translationY = (py - hPt / 2) * density * (1f - t)
+            alpha = (t / ADD_NEW_FADE).coerceIn(0f, 1f)
+            shape = RoundedCornerShape(NcLayout.panelCorner.value.dp); clip = true
+        }.background(ADD_NEW_BG).pointerInput(Unit) { detectTapGestures { } }) {
+        Column(Modifier.fillMaxSize()
             .padding(top = 20.dp)) {
             Box(Modifier.padding(start = 20.dp).height(34.dp).glassChip(CircleShape).tap { model.closeAddNew() }.padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center) { BasicText("Cancel", style = text(16f)) }
@@ -434,7 +437,8 @@ private fun ChooseControl(model: NotificationCenterModel) {
 
 private const val CHIP_FILL = 0.12f
 private val ADD_NEW_BG = Color(0xFF1C1C1E)      // [MEASURED visually] 38.2 s: dark grey sheet
-private const val ADD_NEW_CONTENT_FROM = 0.6f  // content shows only near the end of the grow
+private const val ADD_NEW_FROM = 0.15f          // scale the zoom starts from (≈ the + size)
+private const val ADD_NEW_FADE = 0.15f          // fades in over the first part of the zoom
 private const val ADD_NEW_ROW_GAP = 40f
 private const val ADD_NEW_ICON = 46f          // [MEASURED] ≈ 44–48 pt category circles
 private const val ADD_NEW_CARD_W = 110f       // [MEASURED] three previews per row on 402 pt        // [MEASURED] categories row ≈ 168 pt, Cancel ≈ 72 pt

@@ -392,6 +392,11 @@ squeeze, ≈ 10 pt); the clock is real Liquid Glass (lens profile along the digi
 rim) and the Font & Colour second slider sets how much glass it is; flashlight/camera and the editor chips stretch under
 the finger (GlassPull); the gallery background is black at once; "+" grows a dark Add New sheet out of the button while
 the gallery blurs and darkens (37.78–38.19 s, M-NC-ADDNEW estimated from the frames around the missing ones).
+Third pass: the recording drops the frames 37.96–38.09 and 38.09–38.18 s (screen recorder), but the ones around them show
+the shape: the gallery blurs and goes almost black first (37.80 → 37.89 s), then a scaled copy of the whole Add New
+sheet (content laid out, aspect kept) zooms out of the + to full screen — 0.42× at 37.957 s, 0.9× at 38.085 s, 1× at
+38.183 s → critically damped, response ≈ 0.33 s, ≈ 80 ms after the tap. Closing from open, below the rising sheet (and
+inside its glass edge) there is only the wallpaper until the home zooms in (11.45–11.9 s).
 
 Built (2026-11-30): long press on an empty spot → gallery (Customise, "+" = the launcher's wallpaper editor); Customise →
 edit view with Cancel/Done; Font & Colour (4 faces: tall rounded, wide, outline, serif; weight; 8 colours + tone; Glass /

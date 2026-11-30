@@ -391,9 +391,12 @@ object Motion {
     // gallery Customise / + / dots and the edit view's Cancel / Done / boxes fade in where they are (no slide) in ≈ 0.18–0.2 s
     // [MEASURED] contrast 0.57 → 1.0 over 27.89–28.05 s; Cancel 77 → 101 over 49.92–50.13 s
     val ncChrome = iosSpring("M-NC-CHROME", "Lock editor chrome fade", response = 0.2f, dampingFraction = 1f)
-    // gallery "+": the gallery blurs/darkens 37.81–37.96 s, the Add New sheet stands at ≈ 0.93 of full size at 38.09 s and
-    // is settled at 38.19 s (frames in between missing) → grows out of the + in ≈ 0.4 s [ESTIMATED from those frames]
-    val ncAddNew = iosSpring("M-NC-ADDNEW", "Add New sheet grows from +", response = 0.38f, dampingFraction = 0.9f)
+    // gallery "+" [MEASURED] (frames 37.96–38.09 and 38.09–38.18 s are missing in the recording): the gallery blurs and goes
+    // almost black 37.80 → 37.89 s; then a scaled copy of the Add New sheet zooms out of the + to full screen — 0.42× at
+    // 37.957 s, 0.9× at 38.085 s, 1× at 38.183 s → critically damped, response ≈ 0.33 s, starting ≈ 80 ms after the tap
+    val ncAddNewBg = iosSpring("M-NC-ADDNEW.bg", "Add New: gallery blurs behind", response = 0.15f, dampingFraction = 1f)
+    val ncAddNewDelay = tunable("M-NC-ADDNEW.delay", "Add New: zoom starts after", "Notification Center", 80f, 0f, 300f, "ms")
+    val ncAddNew = iosSpring("M-NC-ADDNEW", "Add New sheet zooms from +", response = 0.33f, dampingFraction = 1f)
     val ncAddNewOut = iosSpring("M-NC-ADDNEW.out", "Add New sheet back into +", response = 0.3f, dampingFraction = 1f)
     val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
 }

@@ -138,8 +138,22 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
     fun exitGallery() { scope.launch { gallery.animateTo(0f, Motion.ncGalleryOut.spec()) } }
     /** Gallery "+": the Add New sheet grows out of the button (0…1, M-NC-ADDNEW). */
     val addNew = Animatable(0f)
-    fun openAddNew() { scope.launch { addNew.animateTo(1f, Motion.ncAddNew.spec()) } }
-    fun closeAddNew() { scope.launch { addNew.animateTo(0f, Motion.ncAddNewOut.spec()) } }
+    /** The gallery blurring and darkening behind it (starts at once; the zoom follows, M-NC-ADDNEW.delay). */
+    val addNewBg = Animatable(0f)
+    fun openAddNew() {
+        scope.launch { addNewBg.animateTo(1f, Motion.ncAddNewBg.spec()) }
+        scope.launch { delay(Motion.ncAddNewDelay.value.toLong()); addNew.animateTo(1f, Motion.ncAddNew.spec()) }
+    }
+    fun closeAddNew() {
+        scope.launch { addNew.animateTo(0f, Motion.ncAddNewOut.spec()); addNewBg.animateTo(0f, Motion.ncAddNewBg.spec()) }
+    }
+
+    /**
+     * While the face has covered the home and until the home's icons zoom back in: below the sheet only the wallpaper
+     * (the original: 11.45–11.77 s) — otherwise the home's page dots / dock showed in a strip under the rising sheet.
+     */
+    var homeHidden by mutableStateOf(false)
+        private set
 
     /** Edit view chrome (Cancel / Done / boxes) 0…1 (M-NC-CHROME). */
     val editFade = Animatable(0f)
@@ -207,7 +221,7 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
         open = true
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         scope.launch {
-            progress.animateTo(1f, Motion.nc.spec(), vp) { if (value >= Motion.ncCover.value) covered = true }
+            progress.animateTo(1f, Motion.nc.spec(), vp) { if (value >= Motion.ncCover.value) { covered = true; homeHidden = true } }
         }
     }
 
@@ -220,12 +234,13 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
         var fired = false
         scope.launch {
             progress.animateTo(0f, Motion.ncClose.spec(), vp) {
-                if (fromOpen && !fired && value <= Motion.ncUnlockAt.value) { fired = true; onUnlock() }
+                if (fromOpen && !fired && value <= Motion.ncUnlockAt.value) { fired = true; homeHidden = false; onUnlock() }
             }
-            if (fromOpen && !fired) onUnlock()
+            if (fromOpen && !fired) { homeHidden = false; onUnlock() }
+            homeHidden = false
             covered = false; expanded = null
             if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false }
-            sheet = null; gallery.snapTo(0f); addNew.snapTo(0f)
+            sheet = null; gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f)
         }
     }
 }
@@ -278,6 +293,8 @@ fun NotificationCenter(
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // gallery: black behind the shrunk card
+    // closing from open: only the wallpaper below the rising sheet until the home zooms in
+    if (model.homeHidden) Box(Modifier.fillMaxSize().drawBehind { drawImage(wallpaper) })
     // black at once (the original: 27.87 s) — a fade let the home's dock flash around the shrinking card
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (g() > 0f) 1f else 0f }.background(Color.Black))
     Box(
@@ -320,7 +337,7 @@ fun NotificationCenter(
                 .graphicsLayer {
                     translationY = (p() - 1f) * size.height
                     val k = g()
-                    val a = model.addNew.value
+                    val a = model.addNewBg.value
                     if (a > 0f) {
                         val b = a * NcLayout.addNewBlur.value * density
                         renderEffect = androidx.compose.ui.graphics.BlurEffect(b, b, androidx.compose.ui.graphics.TileMode.Decal)
@@ -351,7 +368,9 @@ fun NotificationCenter(
             // only while the sheet moves: settled, it covers the home and there is nothing to bend
             if (!model.editing) SheetLens(
                 Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth().height(((bandPx + belowPx) / density).dp).offset { androidx.compose.ui.unit.IntOffset(0, (screenH - bandPx).toInt()) },
-                density, bandTopY = { (screenH - bandPx) + (p() - 1f) * screenH }, below = belowPx, drawBackdrop = drawBackdrop)
+                density, bandTopY = { (screenH - bandPx) + (p() - 1f) * screenH }, below = belowPx,
+                // home hidden (closing from open): the edge bends only the wallpaper, not the home's dots / dock
+                drawBackdrop = { if (model.homeHidden || testBg != null) drawImage(wallpaper) else drawBackdrop() })
             ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * screenH }) {
                 if (model.editing) 1f
                 else if (listState.firstVisibleItemIndex > 0) 0f
@@ -748,7 +767,7 @@ private fun timeLabel(t: Long): String {
 
 // drawing constants (look, not layout) [ESTIMATED]
 private const val SETTLED = 0.995f
-private const val ADD_NEW_DIM = 0.7f        // the gallery fades towards black behind the growing sheet [MEASURED visually 37.81–37.96 s]
+private const val ADD_NEW_DIM = 0.85f       // the gallery fades towards black behind the growing sheet [MEASURED visually 37.81–37.96 s]
 private const val GLASS_BLUR_PT = 14f      // height-field blur ≈ half the digit stroke = the refraction zone
 private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone
 private const val CLOCK_MEASURE_SP = 200f

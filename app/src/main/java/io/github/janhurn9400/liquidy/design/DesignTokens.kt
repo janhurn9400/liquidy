@@ -648,7 +648,7 @@ object NcLayout {
     val clockMilkMax = tunable("T-NC.clockMilkMax", "Glass clock: extra tint when frosted", "Notification Center", 0.45f, 0f, 1f)
     val clockFrost = tunable("T-NC.clockFrost", "Glass clock: frost (blur radius)", "Notification Center", 3f, 0f, 12f, "pt") // [MEASURED visually] 21.0 s
     val clockGlassRim = tunable("T-NC.clockGlassRim", "Glass clock: rim light", "Notification Center", 0.6f, 0f, 2f)
-    val addNewBlur = tunable("T-NC.addNewBlur", "Add New: gallery blur behind", "Notification Center", 24f, 0f, 60f, "pt") // [MEASURED visually] 37.96 s
+    val addNewBlur = tunable("T-NC.addNewBlur", "Add New: gallery blur behind", "Notification Center", 40f, 0f, 60f, "pt") // [MEASURED visually] 37.96 s
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
     val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 20f, 14f, 30f, "sp")
     val maxLines = 4
