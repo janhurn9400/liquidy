@@ -442,16 +442,19 @@ fun FolderDragCopy(model: HomeModel, density: Float, wallpaper: ImageBitmap) {
     // Released: fly from the finger position into the slot (M-DROP), the lift goes back, then show the real icon
     val land = androidx.compose.runtime.remember(fd) { Animatable(Offset.Zero, Offset.VectorConverter) }
     val target = fd.landingAt
+    // until the effect has put [land] at the finger, keep drawing at the finger (one frame at land's old value otherwise)
+    val landing = androidx.compose.runtime.remember(fd) { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(target) {
         if (target == null) return@LaunchedEffect
         land.snapTo(fd.pointer - fd.grab)
+        landing.value = true
         launch { lift.animateTo(1f, Motion.drop.spec()) }
         land.animateTo(target, Motion.drop.spec())
         if (model.folderDrag === fd) model.folderDrag = null
     }
     androidx.compose.foundation.layout.Box(
         Modifier
-            .offset { val tl = if (target != null) land.value else fd.pointer - fd.grab; IntOffset(cellOffsetX(tl.x, density).roundToInt(), tl.y.roundToInt()) }
+            .offset { val tl = if (target != null && landing.value) land.value else fd.pointer - fd.grab; IntOffset(cellOffsetX(tl.x, density).roundToInt(), tl.y.roundToInt()) }
             .graphicsLayer { scaleX = lift.value; scaleY = lift.value; transformOrigin = TransformOrigin(0.5f, 0.5f) }
     ) {
         AppIconView(app = app, showLabel = false, wallpaper = wallpaper, pressAlpha = { 0f }, jiggle = { 0f },

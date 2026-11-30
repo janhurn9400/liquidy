@@ -135,7 +135,8 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
         val bottom = (NcLayout.customiseY.value - NcLayout.customiseH.value / 2).dp
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom)
             .size(NcLayout.customiseW.value.dp, NcLayout.customiseH.value.dp)
-            .graphicsLayer { alpha = if (model.onAddNewCard) 0f else 1f }
+            // fades with the swipe towards the ADD NEW card (it popped off halfway through the swipe)
+            .graphicsLayer { alpha = (LockStyle.faces.size - (LockStyle.current + model.galleryPage.value)).coerceIn(0f, 1f) }
             .pullTap(CircleShape) { if (model.gallery.value > 0.5f && !model.onAddNewCard) model.customise() }.glassChip(CircleShape, rimTint),
             contentAlignment = Alignment.Center) { BasicText("Customise", style = text(17f)) }
         // page dots: one per face + the ADD NEW card, the current one white (28.6 s)
@@ -635,9 +636,14 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
             Box(Modifier.fillMaxSize().graphicsLayer {
                 val off = (j - cur) - model.galleryPage.value
                 alpha = if (kotlin.math.abs(off) > 2.2f) 0f else 1f
-                val sc = galleryScaleFor(screenH / density)
+                // the neighbours ride along with the current card as it grows back / shrinks: same scale, always one
+                // gap beside it — left at their gallery spots they flashed over the growing card (user 11-30)
+                val gs = galleryScaleFor(screenH / density)
+                val k = model.gallery.value
+                val sc = 1f + (gs - 1f) * k
+                val gap = pitch - screenW * gs
                 scaleX = sc; scaleY = sc
-                translationX = off * pitch
+                translationX = -model.galleryPage.value * pitch * k + (j - cur) * (screenW * sc + gap)
                 shape = RoundedCornerShape(NcLayout.galleryCorner.value.dp); clip = true
             }) {
                 Canvas(Modifier.fillMaxSize()) {

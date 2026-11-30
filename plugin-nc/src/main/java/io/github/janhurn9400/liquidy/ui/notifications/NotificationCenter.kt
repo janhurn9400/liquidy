@@ -183,10 +183,11 @@ class NotificationCenterModel(private val scope: CoroutineScope) : io.github.jan
     fun startNewFace(id: String, variant: Int, from: androidx.compose.ui.geometry.Rect?) {
         before = io.github.janhurn9400.liquidy.data.LockStyle.snapshot()
         io.github.janhurn9400.liquidy.data.LockStyle.restore(io.github.janhurn9400.liquidy.data.LockStyle.Snapshot.fresh(id, variant))
+        // start values before the first frame (dispatched snaps let the old chrome / the gallery card show for one frame)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { editFade.snapTo(0f); gallery.snapTo(0f); galleryPage.snapTo(0f) }
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { newZoom.snapTo(0f); newZoom.animateTo(1f, Motion.ncNewZoom.spec()) }
         adding = true; editing = true
         zoomFrom = from
-        scope.launch { editFade.snapTo(0f); gallery.snapTo(0f); galleryPage.snapTo(0f) }
-        scope.launch { newZoom.snapTo(0f); newZoom.animateTo(1f, Motion.ncNewZoom.spec()) }
         scope.launch { delay(Motion.ncNewChromeDelay.value.toLong()); editFade.animateTo(1f, Motion.ncChrome.spec()) }
         scope.launch { addNew.snapTo(0f); addNewBg.animateTo(0f, Motion.ncAddNewBg.spec()) }
     }
@@ -234,8 +235,8 @@ class NotificationCenterModel(private val scope: CoroutineScope) : io.github.jan
     val editFade = Animatable(0f)
     fun customise() {
         before = io.github.janhurn9400.liquidy.data.LockStyle.snapshot()
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { editFade.snapTo(0f); editFade.animateTo(1f, Motion.ncChrome.spec()) }
         editing = true
-        scope.launch { editFade.snapTo(0f); editFade.animateTo(1f, Motion.ncChrome.spec()) }
         exitGallery()
     }
     /** Done saves, Cancel restores; both go back to the gallery like the original. */

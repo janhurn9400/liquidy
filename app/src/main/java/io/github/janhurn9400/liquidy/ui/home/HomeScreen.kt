@@ -210,6 +210,16 @@ fun HomeScreen(
         val homePillLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
         val settingsLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
         var folderBlurSnap by remember { androidx.compose.runtime.mutableStateOf<Pair<ImageBitmap, ImageBitmap>?>(null) }
+        // folder progress when the snapshot arrived (it is made in the background, mid-way through opening): the live blur
+        // stays at that level and the snapshot fades in from there — switching outright sharpened the home for an instant
+        var folderSnapAt by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        /** 0…1 how far the snapshot has taken over (0 at arrival, 1 by half the folder progress). */
+        fun folderSnapTake(): Float {
+            if (folderBlurSnap == null) return 0f
+            val t = (model.openFolder?.progress?.value ?: 0f).coerceIn(0f, 1f)
+            val span = maxOf(FOLDER_SNAP_HALF - folderSnapAt, FOLDER_SNAP_MIN_SPAN)
+            return ((t - folderSnapAt) / span).coerceIn(0f, 1f)
+        }
         /** Android blurs its own wallpaper behind the window (see "Wallpaper blur" below). */
         var useSystemWallpaperBlur by remember { androidx.compose.runtime.mutableStateOf(false) }
         // Dock slots: Duo with "More Apps in Dock" as many as fit into the right column, otherwise 4 like iOS
@@ -233,6 +243,10 @@ fun HomeScreen(
             }
             wasUnfolded = geo.unfolded
         }
+        // the effect above runs only after the first folded frame was drawn — that frame showed the outer display bright
+        // and sharp for an instant: treat "just folded, effect not run yet" as fully dimmed
+        val foldPending = wasUnfolded && !geo.unfolded
+        fun foldAmount() = if (foldPending) 1f else foldIn.value
         val libGeo = remember(w, h, density, duo) { io.github.janhurn9400.liquidy.ui.library.LibraryGeometry(density, w, h, duo) }
         /** 1 on the home pages, 0 on the App Library: dock + pill fade out. */
         /** Page overview: home content disappears immediately (video: ≈ 3 frames), the card takes over. */
@@ -654,7 +668,8 @@ fun HomeScreen(
         /** [forWallpaper]: for the wallpaper itself (system blur) — the folder snapshot then only covers the icons. */
         fun backgroundBlurPx(includeToday: Boolean = false, withSearch: Boolean = true, forWallpaper: Boolean = false): Float {
             // folder: pre-blurred snapshot (folderBlurSnap) stands in once ready — no live full-screen blur
-            val pf = if (folderBlurSnap != null && !forWallpaper) 0f else model.openFolder?.progress?.value ?: 0f
+            val prog = model.openFolder?.progress?.value ?: 0f
+            val pf = if (folderBlurSnap != null && !forWallpaper) minOf(prog, folderSnapAt) else prog
             val hs = model.searchProgress.value
             val ramp = (hs / Motion.searchBlurRamp.value).coerceIn(0f, 1f)
             val openA = model.searchOpenAmount.value.coerceIn(0f, 1f)
@@ -756,12 +771,14 @@ fun HomeScreen(
                 layer.toImageBitmap()
             } catch (e: Exception) { null } finally { graphicsContext.releaseGraphicsLayer(layer) }
             if (img == null) return@LaunchedEffect
-            folderBlurSnap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val snap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 val sharp = img.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false).asImageBitmap()
                 val r = DesignTokens.folderBgBlur.value * density
                 io.github.janhurn9400.liquidy.glass.WallpaperRenderer.softBlur(sharp, r / 2) to
                     io.github.janhurn9400.liquidy.glass.WallpaperRenderer.softBlur(sharp, r)
             }
+            folderSnapAt = (model.openFolder?.progress?.value ?: 0f).coerceIn(0f, 1f)
+            folderBlurSnap = snap
         }
 
         // Home content (icons, dock, pill): blurred + shifted/shrunk for search. Decal = transparent outside.
@@ -770,15 +787,14 @@ fun HomeScreen(
                 .fillMaxSize()
                 .graphicsLayer {
                     // Folding: first only dimmed+blurred, from 62 % of the sequence it sharpens
-                    val f = foldIn.value
+                    val f = foldAmount()
                     val foldBlur = (f / FOLD_SHARPEN_SHARE).coerceIn(0f, 1f) * FOLD_BLUR_DP * density
                     // Duo: during search the dock column stays sharp and still [video 5, 13.1 s] → search blur/offset
                     // then only on pages + Today (below), not on this shared layer
                     val r = maxOf(backgroundBlurPx(withSearch = !geo.duo), foldBlur)
                     renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Decal) else null
                     // folder snapshot without wallpaper (system blur): sharp icons crossfade into the blurred ones
-                    val fade = if (folderBlurSnap != null && useSystemWallpaperBlur)
-                        ((model.openFolder?.progress?.value ?: 0f) * 2f).coerceIn(0f, 1f) else 0f
+                    val fade = if (folderBlurSnap != null && useSystemWallpaperBlur) folderSnapTake() else 0f
                     alpha = overviewHide() * (1f - fade)
                     if (!geo.duo) {
                         val hs = model.searchProgress.value // home offset h (pt)
@@ -942,14 +958,15 @@ fun HomeScreen(
         folderBlurSnap?.let { (half, full) ->
             Canvas(Modifier.fillMaxSize()) {
                 val t = (model.openFolder?.progress?.value ?: 0f).coerceIn(0f, 1f)
-                if (t <= 0f) return@Canvas
-                if (t < 0.5f) drawImage(half, alpha = t * 2f)
-                else { drawImage(half); drawImage(full, alpha = (t - 0.5f) * 2f) }
+                val take = folderSnapTake()
+                if (t <= 0f || take <= 0f) return@Canvas
+                drawImage(half, alpha = take)
+                if (t > FOLDER_SNAP_HALF) drawImage(full, alpha = ((t - FOLDER_SNAP_HALF) / (1f - FOLDER_SNAP_HALF)) * take)
             }
         }
 
         // Folding: dimming (measured brightness 105 → 142, i.e. ≈ 26 % darker at the start), brightening linearly
-        if (foldIn.value > 0f) Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black.copy(alpha = FOLD_DIM * foldIn.value)) }
+        if (foldAmount() > 0f) Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black.copy(alpha = FOLD_DIM * foldAmount())) }
 
         // Search: dimming proportional to progress (T-SEARCH.dim)
         if (model.searchVisible) {
@@ -2136,6 +2153,8 @@ private const val DUO_EDIT_MENU_RIGHT_OVER = 4.4f // right edge 4 pt beyond the 
 private const val DUO_EDIT_MENU_GAP = -19f      // top 120 pt; brush bottom 139 pt → menu slightly covers the button
 private const val DUO_SEARCH_SUGGEST_EXTRA = 30f // suggestions 458 pt vs. field 428 pt [MEASURED]
 private const val DUO_DOCK_CORNER = 22f
+private const val FOLDER_SNAP_HALF = 0.5f      // folder progress where the half-blurred snapshot is fully in
+private const val FOLDER_SNAP_MIN_SPAN = 0.15f // a late snapshot still fades in over this much progress
 private const val FOLD_IN_MS = 1300         // total: brightening 0.85 s + sharpening 0.45 s
 private const val FOLD_SHARPEN_SHARE = 0.35f // blur holds until 35 % remain (= last 0.45 s)
 private const val FOLD_BLUR_DP = 18f

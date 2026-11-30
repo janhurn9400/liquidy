@@ -484,7 +484,8 @@ class HomeModel(
         if (spec.cols == cols && spec.rows == rows) return
         val r = WidgetResize(key, geo.widgetSize(spec.cols, spec.rows))
         resize = r
-        scope.launch { r.blur.snapTo(1f) }
+        // undispatched: blurred before the next frame (a dispatched launch could let one sharp frame of the new size through)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { r.blur.snapTo(1f) }
         widgets = widgets + (key to spec.copy(cols = cols, rows = rows))
         pages = GridPlacement.flow(pages, ::sizeOf)
         endResize(geo)
@@ -876,7 +877,7 @@ class HomeModel(
     fun closeCategoryNow() { openCategory = null }
 
     /** When pulling out: undo category effects (blur, shrunk App Library) immediately, the view stays. */
-    fun collapseCategoryForDrag() { openCategory?.let { c -> scope.launch { c.progress.snapTo(0f) } } }
+    fun collapseCategoryForDrag() { openCategory?.let { c -> scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { c.progress.snapTo(0f) } } }
 
     fun closeCategory() {
         val c = openCategory ?: return
@@ -1397,7 +1398,7 @@ class HomeModel(
     }
 
     private fun holdReturnBlur() {
-        scope.launch { returnBlur.snapTo(1f) }
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { returnBlur.snapTo(1f) }
         returnPending = true
     }
 
@@ -1539,13 +1540,14 @@ class HomeModel(
         shortcutPrefetch = null
         val m = ContextMenuState(key, iconTopLeft, items, widgetRect, if (isWidget(key)) WIDGET_SIZES else emptyList(), iconScale)
         contextMenu = m
-        scope.launch { pressAlpha.snapTo(0f); pressedKey = null }
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { pressAlpha.snapTo(0f); pressedKey = null }
         // Widgets barely lift (large area) — icons as measured 1.15× and 10 pt
         val liftScale = if (widgetRect != null) WIDGET_LIFT else Motion.ctxLiftScale.value
         // take over the hold growth as drawn: widgets grew by an icon's distance, not by the raw factor (else they jump at the haptic)
         val held = if (widgetRect == null) pressScale.value
             else 1f + (pressScale.value - 1f) * DesignTokens.iconSize.value * density / widgetRect.width
-        scope.launch { m.lift.snapTo(held); pressScale.snapTo(1f); m.lift.animateTo(liftScale, Motion.ctxLift.spec()) }
+        // undispatched: the lifted icon starts at the held size in the very first frame (else one frame at 1× — a twitch)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { m.lift.snapTo(held); pressScale.snapTo(1f); m.lift.animateTo(liftScale, Motion.ctxLift.spec()) }
         if (widgetRect == null) scope.launch { m.liftY.animateTo(Motion.ctxLiftY.value, Motion.ctxLift.spec()) }
         scope.launch { m.menu.animateTo(1f, Motion.ctxMenu.spec()) }
         scope.launch { m.dim.animateTo(1f, androidx.compose.animation.core.tween(Motion.ctxDimIn.value.roundToInt())) }
@@ -1610,9 +1612,10 @@ class HomeModel(
     fun openFolder(id: String, iconTopLeft: Offset, iconScale: Float = 1f) {
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         val f = OpenFolder(id, iconTopLeft, iconScale)
+        // page 0 before the first frame (a dispatched snap could show the last folder's page for one frame)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { folderPage.snapTo(0f) }
         openFolder = f
         folderDrag = null
-        scope.launch { folderPage.snapTo(0f) }
         scope.launch { f.progress.animateTo(1f, Motion.folder.spec()) }
     }
 

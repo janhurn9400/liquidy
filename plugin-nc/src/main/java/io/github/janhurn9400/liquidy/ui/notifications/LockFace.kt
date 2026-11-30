@@ -107,7 +107,9 @@ object ClockFaces {
     }
 
     /** [dots] = colon dot centres (x, y pairs) of radius [dotR], kept round when the clock is stretched. */
-    class Outline(val path: android.graphics.Path, val width: Float, val dots: FloatArray = FloatArray(0), val dotR: Float = 0f)
+    class Outline(val path: android.graphics.Path, val width: Float, val dots: FloatArray = FloatArray(0), val dotR: Float = 0f,
+                  /** stencil bridges, cleared when drawing (see drawGlassShape) */
+                  val cuts: android.graphics.Path? = null)
     private val cache = LinkedHashMap<String, Outline>()
 
     /** Outline of [text] with digits [cap] px tall, top-left at (0, 0). */
@@ -122,7 +124,9 @@ object ClockFaces {
 
     private fun fontOutline(text: String, face: Int, weight: Float, fullCap: Float): Outline {
         // Rounded grows by r on every side: size the glyphs smaller so the result is [fullCap] tall like the others
-        val cap = if (face == ROUNDED) fullCap / (1f + 2 * ROUND_R) else fullCap
+        // Rounded grows by r on every side; r follows the weight so the thinnest stays a hairline (screenshots 11-30)
+        val rr = ROUND_R_MIN + (ROUND_R - ROUND_R_MIN) * weight.coerceIn(0f, 1f)
+        val cap = if (face == ROUNDED) fullCap / (1f + 2 * rr) else fullCap
         val tf = when (face) { DIDONE -> playfair; SERIF -> serif; else -> inter } ?: Typeface.DEFAULT
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             typeface = tf
@@ -132,15 +136,20 @@ object ClockFaces {
                 else -> "'wght' ${wght(face, weight)}, 'opsz' $INTER_OPSZ" // Inter Display: tighter, like the original's
             }
             textSize = MEASURE
-            fontFeatureSettings = "'lnum' 1" // lining figures (Playfair defaults to old-style ones); no tnum: Inter's tabular 1 has a foot
+            // lining figures only for Playfair (old-style by default); Inter's 'lnum' switches to a 4 whose counter is filled
+            if (face == DIDONE) fontFeatureSettings = "'lnum' 1"
         }
         // digit height = the "8"'s ink (the original's digits are all cap height)
         val ref = android.graphics.Rect().also { paint.getTextBounds("8", 0, 1, it) }
         paint.textSize = MEASURE * cap / ref.height()
         paint.getTextBounds("8", 0, 1, ref)
         val baseline = -ref.top.toFloat()
-        val tracking = paint.textSize * when (face) { DIDONE, SERIF -> TRACK_SERIF; else -> TRACK_SANS }
+        val tracking = paint.textSize * (when (face) { DIDONE, SERIF -> TRACK_SERIF; else -> TRACK_SANS }) +
+            // heavier than the default: bold glyphs grow past their advance — open the spacing so they never touch
+            (cap * heavyTrack(face) * ((weight - io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT) /
+                (1f - io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT)).coerceAtLeast(0f))
         val out = android.graphics.Path()
+        val allCuts = android.graphics.Path()
         val dots = ArrayList<Float>()
         var x = 0f
         text.forEachIndexed { i, ch ->
@@ -153,7 +162,7 @@ object ClockFaces {
             }
             val glyph = android.graphics.Path()
             paint.getTextPath(ch.toString(), 0, 1, x, baseline, glyph)
-            if (face == STENCIL) cutStencil(glyph, ch)
+            if (face == STENCIL) allCuts.addPath(stencilCuts(glyph, ch))
             out.addPath(glyph)
             x += paint.measureText(ch.toString()) + (if (i < text.lastIndex) tracking else 0f)
         }
@@ -162,26 +171,29 @@ object ClockFaces {
             // round every corner: grow the outline by r with round joins (the slider's weight range is lower to make up)
             val grown = android.graphics.Path()
             android.graphics.Paint().apply {
-                style = android.graphics.Paint.Style.STROKE; strokeWidth = 2 * cap * ROUND_R
+                style = android.graphics.Paint.Style.STROKE; strokeWidth = 2 * cap * rr
                 strokeJoin = android.graphics.Paint.Join.ROUND; strokeCap = android.graphics.Paint.Cap.ROUND
             }.getFillPath(out, grown)
             if (!merged.op(out, grown, android.graphics.Path.Op.UNION)) { merged.set(out); merged.addPath(grown) }
-            merged.offset(cap * ROUND_R, cap * ROUND_R)
-            merged.transform(android.graphics.Matrix().apply { setScale(SANS_X, 1f) })
-            val dx = FloatArray(dots.size) { i -> if (i % 2 == 0) (dots[i] + cap * ROUND_R) * SANS_X else dots[i] + cap * ROUND_R }
-            return Outline(merged, (x + 2 * cap * ROUND_R) * SANS_X, dx, fullCap * COLON_R)
+            merged.offset(cap * rr, cap * rr)
+            val sx = widthFor(face, weight)
+            merged.transform(android.graphics.Matrix().apply { setScale(sx, 1f) })
+            val dx = FloatArray(dots.size) { i -> if (i % 2 == 0) (dots[i] + cap * rr) * sx else dots[i] + cap * rr }
+            return Outline(merged, (x + 2 * cap * rr) * sx, dx, fullCap * colonR(weight))
         }
         // merge overlapping contours (variable fonts keep them) so the glass rim only follows the real edge
-        if (!merged.op(out, android.graphics.Path(), android.graphics.Path.Op.UNION)) merged.set(out)
-        if (face == SANS) {
-            merged.transform(android.graphics.Matrix().apply { setScale(SANS_X, 1f) })
-            return Outline(merged, x * SANS_X, FloatArray(dots.size) { i -> if (i % 2 == 0) dots[i] * SANS_X else dots[i] }, cap * COLON_R)
-        }
-        return Outline(merged, x, dots.toFloatArray(), cap * COLON_R)
+        // no Path.op UNION here: Skia's path ops filled the 4's counter (and the serif 8s') for these variable-font
+        // outlines (user 11-30). The glass is rasterised from the path anyway (nonzero winding fills overlaps right).
+        merged.set(out)
+        val sx = widthFor(face, weight)
+        val scale = android.graphics.Matrix().apply { setScale(sx, 1f) }
+        merged.transform(scale); allCuts.transform(scale)
+        return Outline(merged, x * sx, FloatArray(dots.size) { i -> if (i % 2 == 0) dots[i] * sx else dots[i] }, cap * colonR(weight),
+            allCuts.takeIf { !it.isEmpty })
     }
 
-    /** Stencil: bridges cut out of the glyph like the original's (screenshot 3: "1" flag, "8"/"0" top + bottom, "6"). */
-    private fun cutStencil(glyph: android.graphics.Path, ch: Char) {
+    /** Stencil: the bridges to cut out of the glyph like the original's (screenshots 3, 11, 12). */
+    private fun stencilCuts(glyph: android.graphics.Path, ch: Char): android.graphics.Path {
         val b = android.graphics.RectF().also { glyph.computeBounds(it, true) }
         val gap = b.height() * STENCIL_GAP
         val cuts = android.graphics.Path()
@@ -189,19 +201,28 @@ object ClockFaces {
             b.left + b.width() * xf + gap / 2, b.top + b.height() * y1 + 1f, android.graphics.Path.Direction.CW)
         fun h(yf: Float, x0: Float, x1: Float) = cuts.addRect(b.left + b.width() * x0 - 1f, b.top + b.height() * yf - gap / 2,
             b.left + b.width() * x1 + 1f, b.top + b.height() * yf + gap / 2, android.graphics.Path.Direction.CW)
+        // a cut along the line (x0, y0) → (x1, y1) in bounds fractions, gap wide
+        fun slant(x0: Float, y0: Float, x1: Float, y1: Float) {
+            val ax = b.left + b.width() * x0; val ay = b.top + b.height() * y0
+            val bx = b.left + b.width() * x1; val by = b.top + b.height() * y1
+            val len = kotlin.math.hypot(bx - ax, by - ay); val nx = -(by - ay) / len * gap / 2; val ny = (bx - ax) / len * gap / 2
+            cuts.moveTo(ax + nx, ay + ny); cuts.lineTo(bx + nx, by + ny); cuts.lineTo(bx - nx, by - ny); cuts.lineTo(ax - nx, ay - ny); cuts.close()
+        }
         when (ch) {
             '0' -> v(0.5f, 0f, 1f)
             '8', '3' -> { v(0.5f, 0f, 0.3f); v(0.5f, 0.7f, 1f) }
             '1' -> v(STENCIL_ONE_X, 0f, 0.42f)
-            '2' -> v(0.5f, 0f, 0.3f)
-            '4' -> h(0.56f, 0.55f, 0.7f)
+            // [screenshots 11 / 12, zoomed]: a cut through the top of the bowl just left of centre, and one parallel to
+            // the diagonal that parts the base from it (the base starts with a slanted end)
+            '2' -> { v(STENCIL_TWO_TOP_X, 0f, 0.3f); slant(0.41f, 1.04f, 0.61f, 0.73f) }
+            '4' -> {}   // uncut, as in the user's screenshot 11-30
             '5' -> v(0.5f, 0.75f, 1f)
             '6' -> { v(0.5f, 0f, 0.35f); v(0.5f, 0.75f, 1f) }   // [screenshot 3, zoomed]: top arc + bottom of the bowl
             '7' -> v(0.62f, 0f, 0.25f)
             '9' -> { v(0.5f, 0f, 0.25f); v(0.5f, 0.65f, 1f) }
-            else -> return
+            else -> {}
         }
-        glyph.op(cuts, android.graphics.Path.Op.DIFFERENCE)
+        return cuts
     }
 
     /**
@@ -314,12 +335,19 @@ object ClockFaces {
                 ell(w / 2, cy, w / 2, b, 300f, 430f, d)
             }
             '6' -> {
-                val b = 0.29f; val cy = 0.71f
-                ell(w / 2, cy, w / 2, b, 0f, 360f)
-                cub(0f, cy, 0f, 0.25f, w * 0.35f, top, w * 0.9f, top + 0.04f)
-                cub(0f, cy, 0f, 0.25f, w * 0.35f, top, w * 0.9f, top + 0.04f, -d, 0.12f, 1f)   // stem's parallel outside (left / above) [screenshot 6]
-                ell(w / 2, cy, w / 2, b, INNER_L0, INNER_L1, -d)      // "C" in the bowl
-                ell(w / 2, cy, w / 2, b, OUTER_R0, OUTER_R1, d)
+                // [screenshot 6, zoomed 3×, digit height 585 px]: two separate parts — a near-round bowl and a hook arc
+                // from its upper left over the top to the upper right, not joined to the bowl
+                // measured on the reference (digit 207 px): bowl x 0.03–0.556, y 0.396–0.9; hook left end at x 0 / y 0.52,
+                // top 0.073, right end x 0.517 / y 0.24 — the hook reaches further left than the bowl
+                val bx = 0.293f; val by = 0.648f; val brx = 0.263f; val bry = 0.252f
+                ell(bx, by, brx, bry, 0f, 360f)
+                ell(bx, by, brx, bry, 90f, 270f, -d)                   // "C" inside, top to bottom
+                ell(bx, by, brx, bry, 270f, 450f, d)                   // ")" outside, the whole right half
+                val hx = 0.277f; val hy = 0.407f; val hrx = 0.277f; val hry = 0.334f
+                ell(hx, hy, hrx, hry, 150f, 330f)                      // the hook
+                ell(hx, hy, hrx, hry, 172f, 270f, -d)                  // inside: from the left up to the top
+                ell(hx, hy, hrx, hry, 270f, 332f, d)                   // outside: from the top to the right
+                adv = bx + brx + d
             }
             '7' -> {
                 seg(0f, top, w, top); seg(w, top, w * 0.35f, 1f)
@@ -414,36 +442,57 @@ object ClockFaces {
     }
 
     private const val MEASURE = 200f
-    private const val COLON_W = 0.36f
+    private const val COLON_W = 0.30f
     private const val COLON_R = 0.108f
+    private const val COLON_R_THIN = 0.042f
+    private const val COLON_R_HEAVY = 0.12f
     private const val COLON_Y1 = 0.27f
     private const val COLON_Y2 = 0.73f
     private const val CACHE = 48
     // wght ranges for the slider (left … right) [ESTIMATED from the screenshots: the default knob at 78 % shows heavy digits]
-    private val W_SANS = 250f to 900f
-    private val W_ROUNDED = 200f to 760f   // + the round growth
-    private val W_STENCIL = 500f to 900f
+    // [user's screenshots 11-30, slider left / right]: hairline … black in every face (Playfair has no lighter cut than 400)
+    private val W_SANS = 100f to 900f
+    private val W_ROUNDED = 100f to 860f   // + the round growth
+    private val W_STENCIL = 200f to 900f
     private val W_DIDONE = 400f to 900f
-    private val W_SERIF = 300f to 900f
+    private val W_SERIF = 200f to 900f
     private const val TILE_W = 620f
     private const val TILE_W_ROUNDED = 540f  // + the round growth
     private const val TILE_W_STENCIL = 680f
     private const val SERIF_OPSZ = 20f
     private const val INTER_OPSZ = 32f
-    // the original's sans digits are narrower than Inter Display's ["0" 0.79 vs 0.87 × height, screenshot 1]
-    private const val SANS_X = 0.91f     // optical size: sturdy book-serif contrast like screenshot 5
+    /** Horizontal scale per face so the whole time is as wide as the original's [span / height at 18:06, screenshots]. */
+    private fun faceX(face: Int) = when (face) { SANS -> X_SANS; ROUNDED -> X_ROUNDED; STENCIL -> X_STENCIL; DIDONE -> X_DIDONE; SERIF -> X_SERIF; else -> 1f }
+    // [user's screenshots 11-30, 20:22 at slider left / right; span ÷ height compared]
+    private fun heavyTrack(face: Int) = when (face) { ROUNDED -> 0.10f; SANS -> 0.088f; STENCIL -> 0.115f; else -> 0f }  // × cap at full weight
+    // thin digits are broad in the original (as wide as the heavy ones), not spaced out: widen the glyphs
+    private fun thinWiden(face: Int) = when (face) { SERIF -> 0.23f; STENCIL -> 0.14f; DIDONE -> 0.115f; ROUNDED -> 0.10f; else -> 0.114f }
+    private fun heavyWiden(face: Int) = when (face) { DIDONE -> 0.14f; SERIF -> 0.135f; else -> 0f }        // fat-face digits are broad
+    private fun widthFor(face: Int, weight: Float) = faceX(face) *
+        (1f + thinWiden(face) * ((io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT - weight) / io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT).coerceAtLeast(0f)) *
+        (1f + heavyWiden(face) * ((weight - io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT) / (1f - io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT)).coerceAtLeast(0f))
+    /** The colon's dots follow the weight: fine points when thin, big round dots when heavy. */
+    private fun colonR(weight: Float) = COLON_R_THIN + (COLON_R - COLON_R_THIN) * (weight / io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT).coerceAtMost(1f) +
+        (COLON_R_HEAVY - COLON_R) * ((weight - io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT) / (1f - io.github.janhurn9400.liquidy.data.LockStyle.DEFAULT_WEIGHT)).coerceAtLeast(0f)
+    private const val X_SANS = 0.95f
+    private const val X_ROUNDED = 1.0f
+    private const val X_STENCIL = 0.94f
+    private const val X_DIDONE = 0.975f
+    private const val X_SERIF = 0.91f     // optical size: sturdy book-serif contrast like screenshot 5
     private const val TRACK_SANS = -0.01f  // em: the original's digits sit close
     private const val TRACK_SERIF = 0f
-    private const val ROUND_R = 0.035f     // corner rounding (× digit height)
+    private const val ROUND_R = 0.035f
+    private const val ROUND_R_MIN = 0.004f     // corner rounding (× digit height)
     private const val STENCIL_GAP = 0.06f  // bridge width (× digit height) [18:06 side by side]
     private const val STENCIL_ONE_X = 0.36f
+    private const val STENCIL_TWO_TOP_X = 0.47f
     // Rails [MEASURED screenshot 6, digit height 195 px]: "0" 136 px wide incl. its outer line, lines ≈ 20 px apart,
     // ≈ 5.5 px thick, 27 px between digits; colon = ring + dot
     private const val RAILS_EIGHT_POINT = 0.55f
     private const val RAILS_EIGHT_TOP_END = 380f     // the 3's top round ends here (screen angle, 380 = 20° past right)
     private const val RAILS_EIGHT_BOTTOM_START = 340f
     private const val RAILS_EIGHT_PULL = 0.09f       // length of the bends into / out of the point // the 3's point at the waist: this × the half width right of centre
-    private const val RAILS_MW = 0.6f       // main line width of a round digit [screenshot 6: "0" 0.61]
+    private const val RAILS_MW = 0.55f       // main line width of a round digit [screenshot 6: "0" 0.61]
     private const val RAILS_D = 0.087f      // distance between the two lines [MEASURED "1" stems: 17 px centre to centre at 195 px]
     const val RAILS_LINE = 0.028f           // line width
     private const val RAILS_GAP = 0.21f
@@ -480,10 +529,12 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
     val placed = android.graphics.Path()
     val m = android.graphics.Matrix().apply { setScale(fit * grow, fit * stretch); postTranslate(cx - w / 2, top) }
     o.path.transform(m, placed)
-    // colon dots stay round: centres follow the stretch, the radius only the width
+    // colon dots stay round: centres follow the stretch, the radius only the width. Their own path: added to the
+    // digits' path they switched the GPU to another fill method that filled Inter's 4 counter (user 11-30)
+    val dotsPath = android.graphics.Path()
     if (o.dots.isNotEmpty()) {
         val pts = o.dots.copyOf(); m.mapPoints(pts)
-        var k = 0; while (k < pts.size) { placed.addCircle(pts[k], pts[k + 1], o.dotR * fit * grow, android.graphics.Path.Direction.CW); k += 2 }
+        var k = 0; while (k < pts.size) { dotsPath.addCircle(pts[k], pts[k + 1], o.dotR * fit * grow, android.graphics.Path.Direction.CW); k += 2 }
     }
     val rim = NcLayout.clockRim.value * density * fit
     if (font == ClockFaces.RAILS) {
@@ -493,7 +544,8 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
             style = Stroke(ClockFaces.RAILS_LINE * cap * fit, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         drawContext.canvas.restore()
     } else {
-        drawGlassShape(placed, colour, if (solid) 1f else NcLayout.clockBody.value, rim, alpha)
+        val cutsPlaced = o.cuts?.let { android.graphics.Path().also { c -> it.transform(m, c) } }
+        drawGlassShape(placed, colour, if (solid) 1f else NcLayout.clockBody.value, rim, alpha, dotsPath, cutsPlaced)
     }
     return top + h
 }

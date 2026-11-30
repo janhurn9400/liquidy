@@ -38,17 +38,28 @@ import io.github.janhurn9400.liquidy.design.NcLayout
  * Glass look of the clock for any outline: a light rim on the inside of the edge, a translucent body ([body] 0 = rim
  * only, 1 = solid) and light falling in from the top.
  */
-fun DrawScope.drawGlassShape(shape: android.graphics.Path, colour: Color, body: Float, rimPx: Float, alpha: Float = 1f) {
+fun DrawScope.drawGlassShape(shape: android.graphics.Path, colour: Color, body: Float, rimPx: Float, alpha: Float = 1f,
+                             /** drawn the same way but as its own path (the clock's colon dots) */
+                             extra: android.graphics.Path? = null,
+                             /** areas cleared out of the finished shape (stencil bridges) */
+                             cuts: android.graphics.Path? = null) {
     val b = android.graphics.RectF().also { shape.computeBounds(it, true) }
+    if (extra != null && !extra.isEmpty) b.union(android.graphics.RectF().also { extra.computeBounds(it, true) })
     val bounds = Rect(b.left - rimPx, b.top - rimPx, b.right + rimPx, b.bottom + rimPx)
-    val path = shape.asComposePath()
+    val paths = listOfNotNull(shape.asComposePath(), extra?.takeIf { !it.isEmpty }?.asComposePath())
     val rimA = if (body >= 1f) 1f else RIM_ALPHA
     drawContext.canvas.saveLayer(bounds, Paint().apply { this.alpha = alpha })
     if (body < 1f) {
-        drawPath(path, colour.copy(alpha = rimA), style = Stroke(2 * rimPx))
-        drawPath(path, Color.Black, blendMode = BlendMode.DstIn)
+        paths.forEach { drawPath(it, colour.copy(alpha = rimA), style = Stroke(2 * rimPx)) }
+        // keep only the inner half of the rim: clear outside every shape (DstIn with one path would also clear the others)
+        drawContext.canvas.saveLayer(bounds, Paint().apply { blendMode = BlendMode.DstIn })
+        paths.forEach { drawPath(it, Color.Black) }
+        drawContext.canvas.restore()
     }
-    if (body > 0f) drawPath(path, colour.copy(alpha = body), blendMode = BlendMode.DstOver)
+    if (body > 0f) paths.forEach { drawPath(it, colour.copy(alpha = body), blendMode = BlendMode.DstOver) }
+    // stencil bridges are cut out here, not with Path.op: Skia's path ops filled the counter of Inter's 4 (its
+    // overlapping contours) when the cuts were subtracted from the outline (user 11-30)
+    if (cuts != null && !cuts.isEmpty) drawPath(cuts.asComposePath(), Color.Black, blendMode = BlendMode.Clear)
     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.White.copy(alpha = TOP_LIGHT), 0.5f to Color.Transparent,
         startY = b.top, endY = b.bottom), bounds.topLeft, bounds.size, blendMode = BlendMode.SrcAtop)
     drawContext.canvas.restore()

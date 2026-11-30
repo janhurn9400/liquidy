@@ -218,7 +218,11 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
         open = false
         revealTo(false, closing = true)
         unfoldTo(false)
-        if (editing || gallery) { editing = false; gallery = false; scope.launch { edit.snapTo(0f) }; scope.launch { galleryAmount.snapTo(0f) } }
+        // edit chrome (− badges, gallery) fades with the closing sheet instead of popping off while it still moves
+        if (editing || gallery) {
+            editing = false; gallery = false
+            scope.launch { edit.animateTo(0f, Motion.ccClose.spec()) }; scope.launch { galleryAmount.animateTo(0f, Motion.ccClose.spec()) }
+        }
         scope.launch {
             // closing is much quicker than opening (M-CC close)
             progress.animateTo(0f, Motion.ccClose.spec(), initialVelocity = velocity / Motion.ccPull.value)

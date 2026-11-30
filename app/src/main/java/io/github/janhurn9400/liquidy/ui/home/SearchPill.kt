@@ -171,7 +171,11 @@ fun SearchPill(
     // Only when closing does the field glide back from its last position to the pill with M-SEARCH-CLOSE.
     val closeAnim = remember { androidx.compose.animation.core.Animatable(restTopPx) }
     val closing = remember { booleanArrayOf(false) }
+    // open as of the last effect run: between closing and the effect below starting the glide, one frame would place the
+    // field at rest (a jump down and back) — hold it where it was instead
+    val wasOpen = remember { booleanArrayOf(open) }
     LaunchedEffect(open) {
+        wasOpen[0] = open
         if (!open && lastTopPx[0] < restTopPx - 1f) {
             closing[0] = true
             closeAnim.snapTo(lastTopPx[0])
@@ -183,6 +187,7 @@ fun SearchPill(
         val y = when {
             open -> minOf(restTopPx, keyboardTopPx(this))
             closing[0] -> closeAnim.value
+            wasOpen[0] -> lastTopPx[0]   // just closed, glide not started yet
             else -> restTopPx
         }
         lastTopPx[0] = y
