@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -229,22 +230,31 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
                 }
             }
             BasicText("Featured", Modifier.padding(start = 20.dp, top = 28.dp), style = text(22f, FontWeight.Bold).copy(textAlign = TextAlign.Start))
-            // Featured: lock-screen previews (tall cards with a small clock) in rows of three (38.2 s)
-            val previews = listOf(
-                listOf(Color(0xFF2B5876), Color(0xFF4E4376)), listOf(Color(0xFFFF9A8B), Color(0xFFFF6A88)), listOf(Color(0xFF1D976C), Color(0xFF93F9B9)),
-                listOf(Color(0xFF232526), Color(0xFF414345)), listOf(Color(0xFFF7971E), Color(0xFFFFD200)), listOf(Color(0xFF6A82FB), Color(0xFFFC5C7D)),
-            )
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                previews.chunked(3).forEach { row ->
+            // Featured: lock-screen previews (tall cards with a small clock) in rows of three (38.2 s); picking one gives the
+            // Notification Center its own wallpaper (the home's stays as it is)
+            val context = LocalContext.current
+            val homeWall = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LockWallpapers.all.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { cols ->
-                            Box(Modifier.width(ADD_NEW_CARD_W.dp).height((ADD_NEW_CARD_W * 2.1f).dp).clip(RoundedCornerShape(14.dp))
-                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(cols)).tap { onPick() }) {
-                                Canvas(Modifier.fillMaxSize()) {
-                                    val h = size.height * 0.27f   // tall clock in the top third like the previews at 38.2 s
-                                    val w = glassClockWidth("9:41", h, density)
-                                    drawGlassClock("9:41", Offset((size.width - w) / 2, size.height * 0.1f), h, density, body = 1f)
+                        row.forEach { preset ->
+                            val sel = LockStyle.wallpaper == preset.id
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.width(ADD_NEW_CARD_W.dp).height((ADD_NEW_CARD_W * 2.1f).dp).clip(RoundedCornerShape(14.dp))
+                                    .then(if (sel) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(14.dp)) else Modifier)
+                                    .tap { LockStyle.wallpaper = preset.id; LockStyle.save(context); model.closeAddNew() }) {
+                                    Canvas(Modifier.fillMaxSize()) {
+                                        if (preset.id == "home") homeWall?.let { img ->
+                                            // the home wallpaper, scaled to fill the card
+                                            val sc = maxOf(size.width / img.width, size.height / img.height)
+                                            withTransform({ scale(sc, sc, Offset.Zero) }) { drawImage(img) }
+                                        } else with(LockWallpapers) { drawPreset(preset.id) }
+                                        val h = size.height * 0.27f   // tall clock in the top third like the previews at 38.2 s
+                                        val w = glassClockWidth("9:41", h, density)
+                                        drawGlassClock("9:41", Offset((size.width - w) / 2, size.height * 0.1f), h, density, body = 1f)
+                                    }
                                 }
+                                BasicText(preset.label, Modifier.padding(top = 4.dp), style = text(12f, FontWeight.Normal))
                             }
                         }
                     }

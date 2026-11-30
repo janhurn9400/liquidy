@@ -26,6 +26,8 @@ object LockStyle {
     var solid by mutableStateOf(false)
     /** Widget ids in order (see LockWidgets): small ones take one unit, wide ones two; at most 4 units. */
     var widgets by mutableStateOf<List<String>>(emptyList())
+    /** The Notification Center's own wallpaper (ui.notifications.LockWallpapers): "home" = same as the home screen. */
+    var wallpaper by mutableStateOf("home")
     var left by mutableStateOf("torch")
     var right by mutableStateOf("camera")
 
@@ -62,6 +64,7 @@ object LockStyle {
         solid = p.getBoolean("solid", false)
         widgets = p.getString("widgets", "")!!.split(',').filter { it.isNotBlank() }
         left = p.getString("left", "torch")!!
+        wallpaper = p.getString("wallpaper", "home")!!
         right = p.getString("right", "camera")!!
     }
 
@@ -69,7 +72,7 @@ object LockStyle {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt("font", font).putFloat("weight", weight).putInt("colour", colour).putFloat("tone", tone)
             .putBoolean("solid", solid).putString("widgets", widgets.joinToString(","))
-            .putString("left", left).putString("right", right).apply()
+            .putString("left", left).putString("right", right).putString("wallpaper", wallpaper).apply()
     }
 
     private const val PREFS = "lockstyle"

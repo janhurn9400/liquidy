@@ -266,10 +266,12 @@ fun NotificationCenter(
 ) {
     if (!model.visible) return
     val context = LocalContext.current
-    // debug builds: `--ez testbg true` swaps in grey stripes like the reference video's wallpaper, so the glass can be
-    // compared 1:1 (the real wallpaper stays untouched)
-    val testBg = remember(NcDebug.stripes, screenW, screenH) { if (NcDebug.stripes) stripeBitmap(screenW.toInt(), screenH.toInt()) else null }
-    @Suppress("NAME_SHADOWING") val wallpaper = testBg ?: wallpaper
+    // its own lock-screen wallpaper (LockStyle.wallpaper; "home" = the home's). Debug `--ez testbg true` forces the
+    // stripes like the reference video's for 1:1 glass comparisons
+    val lockId = if (NcDebug.stripes) "stripes" else io.github.janhurn9400.liquidy.data.LockStyle.wallpaper
+    val lockWall = remember(lockId, screenW, screenH) { LockWallpapers.bitmap(lockId, screenW.toInt(), screenH.toInt()) }
+    val homeWall = wallpaper
+    @Suppress("NAME_SHADOWING") val wallpaper = lockWall ?: wallpaper
     LaunchedEffect(Unit) { io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context) }
     val screenPt = screenH / density
     val style = io.github.janhurn9400.liquidy.data.LockStyle
@@ -294,7 +296,7 @@ fun NotificationCenter(
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // gallery: black behind the shrunk card
     // closing from open: only the wallpaper below the rising sheet until the home zooms in
-    if (model.homeHidden) Box(Modifier.fillMaxSize().drawBehind { drawImage(wallpaper) })
+    if (model.homeHidden) Box(Modifier.fillMaxSize().drawBehind { drawImage(homeWall) })
     // black at once (the original: 27.87 s) — a fade let the home's dock flash around the shrinking card
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (g() > 0f) 1f else 0f }.background(Color.Black))
     Box(
@@ -370,7 +372,7 @@ fun NotificationCenter(
                 Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth().height(((bandPx + belowPx) / density).dp).offset { androidx.compose.ui.unit.IntOffset(0, (screenH - bandPx).toInt()) },
                 density, bandTopY = { (screenH - bandPx) + (p() - 1f) * screenH }, below = belowPx,
                 // home hidden (closing from open): the edge bends only the wallpaper, not the home's dots / dock
-                drawBackdrop = { if (model.homeHidden || testBg != null) drawImage(wallpaper) else drawBackdrop() })
+                drawBackdrop = { if (model.homeHidden) drawImage(homeWall) else drawBackdrop() })
             ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * screenH }) {
                 if (model.editing) 1f
                 else if (listState.firstVisibleItemIndex > 0) 0f
@@ -787,17 +789,3 @@ private val SEND_BLUE = Color(0xFF0A84FF)
 
 /** Debug-only switches for comparing against the reference video. */
 object NcDebug { var stripes by mutableStateOf(false) }
-
-/** Vertical grey bands of varying brightness, like the reference video's wallpaper (21.0 s). */
-private fun stripeBitmap(w: Int, h: Int): ImageBitmap {
-    val img = ImageBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1))
-    val c = androidx.compose.ui.graphics.Canvas(img)
-    val greys = floatArrayOf(0.22f, 0.32f, 0.12f, 0.45f, 0.28f, 0.05f, 0.38f, 0.18f)
-    val band = w / 8f
-    val paint = androidx.compose.ui.graphics.Paint()
-    for (i in 0 until 8) {
-        paint.color = Color(greys[i], greys[i], greys[i])
-        c.drawRect(i * band, 0f, (i + 1) * band, h.toFloat(), paint)
-    }
-    return img
-}
