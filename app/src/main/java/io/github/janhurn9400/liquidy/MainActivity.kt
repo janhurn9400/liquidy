@@ -426,6 +426,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         homeOnTop = true
+        // after an app update Android may leave our notification listener unbound until asked (badges + Notification Center)
+        io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeVisible(true)
         resumedAt = android.os.SystemClock.uptimeMillis()
         log("resume armed=$unlockArmed locked=${keyguard.isKeyguardLocked}")
@@ -577,6 +579,10 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra("testnotif", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             intent.removeExtra("testnotif"); io.github.janhurn9400.liquidy.data.TestNotifications.post(this)
             io.github.janhurn9400.liquidy.data.TestNotifications.postMore(this)
+        }
+        // Test (debug build only): --ez testnc true → open the Notification Center
+        if (intent?.getBooleanExtra("testnc", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            intent.removeExtra("testnc"); model?.notifications?.show()
         }
         if (intent?.getBooleanExtra("testdemo", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             intent.removeExtra("testdemo"); model?.debugDemoLayout()

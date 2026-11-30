@@ -1463,7 +1463,9 @@ fun HomeScreen(
                                                 acc.y > 0 && !model.editing && down.position.x > w / 2 &&
                                                     down.position.y < DesignTokens.ccEdgeZone.value * density -> Mode.Control
                                                 // …top left → our Notification Center (iOS: left of the island)
-                                                acc.y > 0 && !model.editing && down.position.y < DesignTokens.ccEdgeZone.value * density -> {
+                                                // (with Android's status bar shown, its own strip belongs to Android → the zone starts below it)
+                                                acc.y > 0 && !model.editing && down.position.y < DesignTokens.ccEdgeZone.value * density +
+                                                    (if (io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled) 0f else statusBarPx.toFloat()) -> {
                                                     model.notifications.pull(change.position.y / density, h / density); Mode.Notifications
                                                 }
                                                 // Pull down at the very top → A–Z list (recording2 10.1 s); otherwise scroll
@@ -1779,7 +1781,8 @@ fun HomeScreen(
 
         // ── Notification Center ─────────────────────────────────────────────────────
         io.github.janhurn9400.liquidy.ui.notifications.NotificationCenter(model.notifications, density, w, h, wallpaper,
-            iconFor = { pkg, user -> model.apps.values.firstOrNull { it.component.packageName == pkg && it.user == user }?.icon })
+            iconFor = { pkg, user -> model.apps.values.firstOrNull { it.component.packageName == pkg && it.user == user }?.icon },
+            drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer) })
         if (model.notifications.open) androidx.activity.compose.BackHandler { model.notifications.hide() }
 
         // ── Control Center (above everything) ──────────────────────────────────────

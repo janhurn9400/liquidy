@@ -572,10 +572,26 @@ object NcLayout {
     val clockHeight = tunable("T-NC.clockH", "Clock: digit height", "Notification Center", 235f, 80f, 320f, "pt") // [MEASURED] 117–352
     val clockSide = tunable("T-NC.clockSide", "Clock: side margin", "Notification Center", 26f, 0f, 80f, "pt")   // [MEASURED] 26–373
     val clockAlpha = tunable("T-NC.clockAlpha", "Clock: opacity (glass)", "Notification Center", 0.82f, 0.3f, 1f) // [ESTIMATED]
-    val button = tunable("T-NC.button", "Flashlight/camera: diameter", "Notification Center", 50f, 30f, 70f, "pt") // [ESTIMATED]
-    val buttonX = tunable("T-NC.buttonX", "Flashlight/camera: centre from the side", "Notification Center", 71f, 30f, 120f, "pt") // [MEASURED]
+    val button = tunable("T-NC.button", "Flashlight/camera: diameter", "Notification Center", 58f, 30f, 80f, "pt") // [MEASURED] 176 px at 9.95 s
+    val buttonX = tunable("T-NC.buttonX", "Flashlight/camera: centre from the side", "Notification Center", 75f, 30f, 120f, "pt") // [MEASURED] 224 / 226 px
+    val buttonPress = tunable("T-NC.buttonPress", "Flashlight/camera: grows while held", "Notification Center", 1.65f, 1f, 2f, "×") // [MEASURED] 97 / 58 pt at 21.0 s
+    val glyph = tunable("T-NC.glyph", "Flashlight/camera: symbol height", "Notification Center", 25f, 10f, 40f, "pt") // [MEASURED] ≈ 24–26 pt
+    // clock digits: rounded, very condensed strokes [MEASURED] 21.0 s ("0" 76 pt wide, stroke ≈ 22 pt, gap 10 pt, colon dots 20 pt)
+    val digitW = tunable("T-NC.digitW", "Clock: digit width / height", "Notification Center", 0.32f, 0.2f, 0.6f)
+    val digitStroke = tunable("T-NC.digitStroke", "Clock: stroke / digit width", "Notification Center", 0.29f, 0.1f, 0.45f)
+    val digitGap = tunable("T-NC.digitGap", "Clock: gap between digits", "Notification Center", 10f, 0f, 30f, "pt")
+    val colonW = tunable("T-NC.colonW", "Clock: colon cell (incl. gaps)", "Notification Center", 46f, 10f, 80f, "pt")
+    val clockRim = tunable("T-NC.clockRim", "Clock: light glass rim width", "Notification Center", 2.5f, 0f, 8f, "pt") // [ESTIMATED]
+    val clockBody = tunable("T-NC.clockBody", "Clock: glass body opacity", "Notification Center", 0.55f, 0f, 1f) // [ESTIMATED]
+    // the sheet's bottom edge is thick glass: a band that bends what lies behind, light rim, slight colour fringe
+    // [MEASURED visually] 9.95 / 10.15 s crops: corners ≈ 45 pt, band ≈ 40 pt, warm/cool fringe on the curved edge
+    val lensBand = tunable("T-NC.lensBand", "Sheet edge: refracting band", "Notification Center", 40f, 0f, 120f, "pt")
+    val lensAmount = tunable("T-NC.lensAmount", "Sheet edge: refraction", "Notification Center", 28f, 0f, 80f, "pt")
+    val lensFringe = tunable("T-NC.lensFringe", "Sheet edge: colour fringe", "Notification Center", 0.05f, 0f, 0.5f)
+    val lensRim = tunable("T-NC.lensRim", "Sheet edge: rim light", "Notification Center", 0.35f, 0f, 1f)
+    val haze = tunable("T-NC.haze", "Sheet: lighter than behind", "Notification Center", 0.04f, 0f, 0.3f) // [MEASURED] ≈ +8 levels
     val buttonY = tunable("T-NC.buttonY", "Flashlight/camera: centre from the bottom", "Notification Center", 79f, 30f, 140f, "pt") // [MEASURED] 795 / 874
-    val corner = tunable("T-NC.corner", "Sheet: bottom corner radius", "Notification Center", 48f, 0f, 80f, "pt")  // [ESTIMATED] display corner
+    val corner = tunable("T-NC.corner", "Sheet: bottom corner radius", "Notification Center", 45f, 0f, 80f, "pt")  // [MEASURED visually] 10.15 s
     val rim = tunable("T-NC.rim", "Sheet: light band at the bottom edge", "Notification Center", 26f, 0f, 80f, "pt") // [ESTIMATED]
     val grab = tunable("T-NC.grab", "Sheet edge below the finger", "Notification Center", 56f, 0f, 160f, "pt")    // [ESTIMATED]
     val edgeZone = tunable("T-NC.closeZone", "Swipe up from the bottom closes", "Notification Center", 120f, 40f, 300f, "pt") // [ESTIMATED]

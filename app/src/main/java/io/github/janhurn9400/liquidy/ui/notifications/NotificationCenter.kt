@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -196,6 +197,8 @@ fun NotificationCenter(
     wallpaper: ImageBitmap,
     /** The launcher's icon for an app (icon packs, styles); null → the app's own icon. */
     iconFor: (String, UserHandle) -> ImageBitmap?,
+    /** What lies behind the sheet (wallpaper + home), screen coordinates — bent by the glass edge. */
+    drawBackdrop: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = { drawImage(wallpaper) },
 ) {
     if (!model.visible) return
     val context = LocalContext.current
@@ -260,13 +263,16 @@ fun NotificationCenter(
                     if (cover > 0f) {
                         translate(0f, -ty) { drawImage(wallpaper, alpha = cover) }
                     }
-                    drawRect(Color.Black.copy(alpha = SHEET_DIM), Offset(0f, -size.height), Size(size.width, size.height * 2))
-                    // light band + hairline along the glass edge at the bottom
-                    val band = NcLayout.rim.value * density
-                    drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = RIM_GLOW),
-                        startY = size.height - band, endY = size.height), Offset(0f, size.height - band), Size(size.width, band))
+                    // the glass is a little lighter than what lies behind it (T-NC.haze)
+                    drawRect(Color.White.copy(alpha = NcLayout.haze.value), Offset(0f, -size.height), Size(size.width, size.height * 2))
                 }
         ) {
+            // thick glass along the bottom edge: bends the home behind, rim light, slight colour fringe (T-NC.lens…)
+            val bandPx = NcLayout.lensBand.value * density
+            val belowPx = (NcLayout.lensAmount.value + 8f) * density
+            SheetLens(
+                Modifier.fillMaxWidth().height(((bandPx + belowPx) / density).dp).offset { androidx.compose.ui.unit.IntOffset(0, (screenH - bandPx).toInt()) },
+                density, bandTopY = { (screenH - bandPx) + (p() - 1f) * screenH }, below = belowPx, drawBackdrop = drawBackdrop)
             ClockAndDate(density, screenW) {
                 if (listState.firstVisibleItemIndex > 0) 0f
                 else (1f - listState.firstVisibleItemScrollOffset / (CLOCK_FADE * density)).coerceIn(0f, 1f)
@@ -292,28 +298,19 @@ private fun ClockAndDate(density: Float, screenW: Float, alpha: () -> Float) {
     }
     val measurer = rememberTextMeasurer()
     val dateStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NcLayout.dateSize.value.sp, color = Color.White)
-    val clockStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = CLOCK_MEASURE_SP.sp, color = Color.White)
     Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
         // date: cap top at T-NC.dateTop
         val dl = measurer.measure(date, dateStyle)
         val dateCapTop = dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
         drawText(dl, color = Color.White.copy(alpha = DATE_ALPHA),
             topLeft = Offset((size.width - dl.size.width) / 2, NcLayout.dateTop.value * density - dateCapTop))
-        // clock: the digits fill the measured box (very tall, condensed like the original): measure once, then scale
-        val cl = measurer.measure(time, clockStyle)
-        val capH = CLOCK_MEASURE_SP.sp.toPx() * CAP_HEIGHT
-        val boxW = minOf(size.width - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
-        val boxH = NcLayout.clockHeight.value * density
-        val sx = boxW / cl.size.width
-        val sy = boxH / capH
-        val top = NcLayout.clockTop.value * density
-        withTransform({
-            translate((size.width - boxW) / 2, top)
-            scale(sx, sy, Offset.Zero)
-            translate(0f, -(cl.firstBaseline - capH))
-        }) {
-            drawText(cl, color = Color.White.copy(alpha = NcLayout.clockAlpha.value))
-        }
+        // clock: tall condensed glass digits (T-NC.digit…), smaller only if they wouldn't fit across
+        var hDigit = NcLayout.clockHeight.value * density
+        val avail = size.width - 2 * NcLayout.clockSide.value * density
+        val wNeed = glassClockWidth(time, hDigit, density)
+        if (wNeed > avail) hDigit *= avail / wNeed
+        val cw = glassClockWidth(time, hDigit, density)
+        drawGlassClock(time, Offset((size.width - cw) / 2, NcLayout.clockTop.value * density), hDigit, density)
     }
 }
 
@@ -534,7 +531,8 @@ private fun ReplyField(hint: String, onSend: (String) -> Unit) {
     }
 }
 
-/** Flashlight (left) and camera (right) like the lock screen (T-NC.button / buttonX / buttonY). */
+/** Flashlight (left) and camera (right) like the lock screen (T-NC.button / buttonX / buttonY): glass circles that grow
+ *  while held (T-NC.buttonPress); holding switches (flashlight) or opens (camera), like the original. */
 @Composable
 private fun BottomButtons(model: NotificationCenterModel, density: Float) {
     val context = LocalContext.current
@@ -544,44 +542,48 @@ private fun BottomButtons(model: NotificationCenterModel, density: Float) {
         val x = (NcLayout.buttonX.value - NcLayout.button.value / 2).dp
         val y = (NcLayout.buttonY.value - NcLayout.button.value / 2).dp
         LockButton(Modifier.align(Alignment.BottomStart).padding(start = x, bottom = y).size(d), on = torchOn,
-            onTap = { SystemControls.toggleTorch(context) }) { tint -> drawTorch(tint) }
-        LockButton(Modifier.align(Alignment.BottomEnd).padding(end = x, bottom = y).size(d), on = false, onTap = {
+            onHold = { SystemControls.toggleTorch(context) }) { tint -> drawTorchGlyph(tint, NcLayout.glyph.value * density) }
+        LockButton(Modifier.align(Alignment.BottomEnd).padding(end = x, bottom = y).size(d), on = false, onHold = {
             runCatching {
                 context.startActivity(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 model.hide(unlock = false)
             }
-        }) { tint -> drawCamera(tint) }
+        }) { tint -> drawCameraGlyph(tint, NcLayout.glyph.value * 0.82f * density) }
     }
 }
 
 @Composable
-private fun LockButton(modifier: Modifier, on: Boolean, onTap: () -> Unit, glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Color) -> Unit) {
-    Box(modifier.clip(CircleShape).background(if (on) Color.White else Color.Black.copy(alpha = BUTTON_FILL))
-        .pointerInput(Unit) { detectTapGestures { onTap() } }) {
-        Canvas(Modifier.fillMaxSize()) { glyph(if (on) Color.Black else Color.White) }
+private fun LockButton(modifier: Modifier, on: Boolean, onHold: () -> Unit, glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Color) -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val press = remember { Animatable(0f) }
+    Box(modifier
+        .graphicsLayer {
+            val k = 1f + (NcLayout.buttonPress.value - 1f) * press.value
+            scaleX = k; scaleY = k
+        }
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onPress = {
+                    scope.launch { press.animateTo(1f, Motion.ncButton.spec()) }
+                    tryAwaitRelease()
+                    scope.launch { press.animateTo(0f, Motion.ncButton.spec()) }
+                },
+                onLongPress = { io.github.janhurn9400.liquidy.data.Haptics.tick(view); onHold() },
+            )
+        }
+        .drawBehind {
+            val r = size.minDimension / 2
+            // clear glass: faint fill, light rim brighter at the top, white when on
+            drawCircle(if (on) Color.White else Color.White.copy(alpha = BUTTON_FILL + BUTTON_PRESS_FILL * press.value), r)
+            if (!on) drawCircle(Brush.verticalGradient(0f to Color.White.copy(alpha = BUTTON_RIM), 0.5f to Color.White.copy(alpha = BUTTON_RIM * 0.25f),
+                1f to Color.White.copy(alpha = BUTTON_RIM * 0.6f)), r - 0.6f * density, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * density))
+        }) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+            glyph(if (on) Color.Black else Color.White)
+        }
     }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTorch(c: Color) {
-    val s = size.minDimension; val cx = center.x; val cy = center.y
-    val st = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.045f, cap = StrokeCap.Round)
-    // head (trapezoid) + body
-    val head = androidx.compose.ui.graphics.Path().apply {
-        moveTo(cx - s * 0.13f, cy - s * 0.22f); lineTo(cx + s * 0.13f, cy - s * 0.22f)
-        lineTo(cx + s * 0.09f, cy - s * 0.08f); lineTo(cx - s * 0.09f, cy - s * 0.08f); close()
-    }
-    drawPath(head, c, style = st)
-    drawRoundRect(c, Offset(cx - s * 0.08f, cy - s * 0.08f), Size(s * 0.16f, s * 0.3f), CornerRadius(s * 0.03f), style = st)
-    drawCircle(c, s * 0.025f, Offset(cx, cy + s * 0.02f))
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCamera(c: Color) {
-    val s = size.minDimension; val cx = center.x; val cy = center.y
-    val st = androidx.compose.ui.graphics.drawscope.Stroke(s * 0.045f, cap = StrokeCap.Round)
-    drawRoundRect(c, Offset(cx - s * 0.2f, cy - s * 0.12f), Size(s * 0.4f, s * 0.28f), CornerRadius(s * 0.05f), style = st)
-    drawRoundRect(c, Offset(cx - s * 0.07f, cy - s * 0.17f), Size(s * 0.14f, s * 0.06f), CornerRadius(s * 0.02f))
-    drawCircle(c, s * 0.075f, Offset(cx, cy + s * 0.02f), style = st)
 }
 
 private fun timeLabel(t: Long): String {
@@ -595,8 +597,6 @@ private fun timeLabel(t: Long): String {
 }
 
 // drawing constants (look, not layout) [ESTIMATED]
-private const val SHEET_DIM = 0.06f          // clear glass: barely darker than what lies behind
-private const val RIM_GLOW = 0.12f
 private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone
 private const val CLOCK_MEASURE_SP = 200f
 private const val CLOCK_MAX_W = 600f         // pt: keep the clock from getting absurdly wide on unfolded screens
@@ -606,7 +606,9 @@ private const val BODY_ALPHA = 0.92f
 private const val TIME_ALPHA = 0.6f
 private const val PILL_FILL = 0.18f
 private const val PEEK_DARKER = 0.08f
-private const val BUTTON_FILL = 0.35f
+private const val BUTTON_FILL = 0.12f
+private const val BUTTON_PRESS_FILL = 0.18f
+private const val BUTTON_RIM = 0.55f
 private const val BADGE_SHARE = 0.42f
 private const val ICON_CORNER = 0.225f
 private val SEND_BLUE = Color(0xFF0A84FF)

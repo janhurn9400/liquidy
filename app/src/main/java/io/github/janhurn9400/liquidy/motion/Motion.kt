@@ -378,5 +378,7 @@ object Motion {
     // closing: below the rising sheet only the wallpaper; the icons zoom in once it has left (11.77 → 11.9 s)
     val ncUnlockAt = tunable("M-NC.unlockAt", "Home icons zoom in below progress", "Notification Center", 0.12f, 0f, 0.6f) // [MEASURED]
     // stacks expanding / collapsing — not in the recording (no notifications were shown) [ESTIMATED]
+    // flashlight/camera grow while held (58 → 97 pt at 21.0 s) [ESTIMATED timing]
+    val ncButton = iosSpring("M-NC-BUTTON", "Lock button grows while held", response = 0.3f, dampingFraction = 0.7f)
     val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
 }

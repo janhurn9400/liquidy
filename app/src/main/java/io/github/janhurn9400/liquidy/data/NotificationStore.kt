@@ -64,6 +64,12 @@ object NotificationStore {
     @Volatile private var service: NotificationListenerService? = null
     private val cache = HashMap<String, Item>()
 
+    /** Asks Android to (re)bind the listener when access is granted but it isn't connected (e.g. right after an update). */
+    fun ensureBound(c: Context) {
+        if (service != null || !NotificationBadges.hasAccess(c)) return
+        runCatching { NotificationListenerService.requestRebind(android.content.ComponentName(c, NotificationBadges::class.java)) }
+    }
+
     internal fun attach(s: NotificationListenerService?) { service = s; if (s == null) { items = emptyList(); cache.clear() } }
 
     /** Called by the listener on every change with all active notifications. */
@@ -79,7 +85,8 @@ object NotificationStore {
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && sbn.groupKey in childGroups) continue
             seen += sbn.key
             val old = cache[sbn.key]
-            val item = if (old != null && old.postTime == sbn.postTime) old else runCatching { read(c, sbn) }.getOrNull() ?: continue
+            val item = if (old != null && old.postTime == sbn.postTime) old else runCatching { read(c, sbn) }
+                .onFailure { android.util.Log.w("NcStore", "can't read ${sbn.key}", it) }.getOrNull() ?: continue
             cache[sbn.key] = item
             next += item
         }
