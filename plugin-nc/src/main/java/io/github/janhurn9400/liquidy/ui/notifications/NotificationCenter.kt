@@ -421,17 +421,16 @@ fun NotificationCenter(
         if (a > 0f) {
             val r = cornerPx
             drawRect(Color.Black.copy(alpha = a), Offset(0f, edge), Size(size.width, size.height - edge))
-            // beside the rounded corners: dimmed like below, and black once the lock screen covers (on a phone the
-            // display's own round corners hide this; the square emulator showed the app there)
+            // beside the rounded corners: dimmed like below (the sheet uses the display's own corner radius, so once
+            // open these wedges are the display's corners — turning them black only drew black lines mid-way)
             val band = androidx.compose.ui.graphics.Path().apply { addRect(Rect(0f, edge - r, size.width, edge)) }
             val sheet = androidx.compose.ui.graphics.Path().apply {
                 addRoundRect(RoundRect(0f, edge - 2 * r, size.width, edge,
                     topLeftCornerRadius = CornerRadius.Zero, topRightCornerRadius = CornerRadius.Zero,
                     bottomLeftCornerRadius = CornerRadius(r), bottomRightCornerRadius = CornerRadius(r)))
             }
-            val cover = sheetCover()
             drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, band, sheet),
-                Color.Black.copy(alpha = a + (1f - a) * cover))
+                Color.Black.copy(alpha = a))
         }
     })
     Box(

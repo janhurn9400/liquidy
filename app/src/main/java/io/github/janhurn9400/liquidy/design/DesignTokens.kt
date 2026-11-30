@@ -588,11 +588,14 @@ object NcLayout {
     // 2026-11-30 over an app (ScreenRecording 12-54-46, RESEARCH "Notification Center pulled over an app"): bottom band
     // ≈ 27 pt with a compressed mirror in the last ≈ 5 pt (stronger refraction), rainbow fringes inside the band; the
     // side edges pull content outward over the whole height (≈ 5 pt shift 11 pt from the side) — offset = amount × depth²
-    // in the band: sides 22 pt / 20 pt fit that, bottom 27 pt / 18 pt gives the mirror in the last ≈ 6 pt [MEASURED / fitted]
+    // in the band: sides 26 pt / 16 pt fit both side points (5 pt at 11 pt, ≈ 15 pt at the edge), bottom 27 pt / 18 pt
+    // gives the mirror in the last ≈ 6 pt [MEASURED / fitted]
     val lensBand = tunable("T-NC.lensBand", "Sheet edge: refracting band", "Notification Center", 27f, 0f, 120f, "pt")
     val lensAmount = tunable("T-NC.lensAmount", "Sheet edge: refraction", "Notification Center", 18f, 0f, 80f, "pt")
-    val lensSideBand = tunable("T-NC.lensSideBand", "Sheet sides: refracting band", "Notification Center", 22f, 0f, 120f, "pt")
-    val lensSideAmount = tunable("T-NC.lensSideAmount", "Sheet sides: refraction", "Notification Center", 20f, 0f, 80f, "pt")
+    val lensSideBand = tunable("T-NC.lensSideBand", "Sheet sides: refracting band", "Notification Center", 26f, 0f, 120f, "pt")
+    val lensSideAmount = tunable("T-NC.lensSideAmount", "Sheet sides: refraction", "Notification Center", 16f, 0f, 80f, "pt")
+    // corner zone: a point 16 pt from the side ≈ 40 pt above the edge moved 9–14 pt (sides alone would give ≈ 4)
+    val lensCornerBoost = tunable("T-NC.lensCornerBoost", "Sheet corners: extra refraction", "Notification Center", 25f, 0f, 80f, "pt")
     val lensFringe = tunable("T-NC.lensFringe", "Sheet edge: colour fringe", "Notification Center", 0.15f, 0f, 0.5f)
     val lensRim = tunable("T-NC.lensRim", "Sheet edge: rim light", "Notification Center", 0.35f, 0f, 1f)
     val haze = tunable("T-NC.haze", "Sheet: lighter than behind", "Notification Center", 0.04f, 0f, 0.3f) // [MEASURED] ≈ +8 levels

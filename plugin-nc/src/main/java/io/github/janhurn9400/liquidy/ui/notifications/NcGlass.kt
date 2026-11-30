@@ -147,6 +147,7 @@ fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: 
         shader.setFloatUniform("amount", NcLayout.lensAmount.value * density)
         shader.setFloatUniform("sideBand", NcLayout.lensSideBand.value * density)
         shader.setFloatUniform("sideAmount", NcLayout.lensSideAmount.value * density)
+        shader.setFloatUniform("cornerBoost", NcLayout.lensCornerBoost.value * density)
         shader.setFloatUniform("fringe", NcLayout.lensFringe.value)
         shader.setFloatUniform("rim", NcLayout.lensRim.value)
         shader.setFloatUniform("rimW", RIM_PX_PT * density)
@@ -165,6 +166,7 @@ uniform float band;        // bottom edge
 uniform float amount;
 uniform float sideBand;    // side edges (whole height)
 uniform float sideAmount;
+uniform float cornerBoost;  // extra pull where side and bottom meet (peaks halfway round the corner)
 uniform float fringe;
 uniform float rim;
 uniform float rimW;
@@ -192,7 +194,8 @@ half4 main(float2 c) {
     // offset grows with the square of the depth into the band — measured: a feature 16 pt from the side shows 11 pt from
     // it (5 pt shift), the side itself shows content ≈ 16–18 pt in; where the curve gets steeper than 1 (the last
     // ≈ 5 pt at the bottom) it samples further in than the pixel moves: the compressed mirror at the rim
-    float k = x * x * mix(sideAmount, amount, by);
+    // the corner zone pulls much harder than either edge alone (measured: 9–14 pt vs ≈ 4 from the edges' values)
+    float k = x * x * (mix(sideAmount, amount, by) + cornerBoost * 4.0 * by * (1.0 - by));
     float2 o = -g * k;   // inwards, like our Liquid Glass (WallpaperGlass: Kyant passes the amount negated)
     half4 s0 = content.eval(c + o * (1.0 + fringe));
     half4 s1 = content.eval(c + o);
