@@ -616,6 +616,9 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
                         val img = bmp ?: homeWall
                         val sc = maxOf(size.width / img.width, size.height / img.height)
                         withTransform({ scale(sc, sc, Offset.Zero) }) { drawImage(img) }
+                        // the face's glass is a little lighter than its wallpaper (T-NC.haze) — without it the card turned
+                        // brighter the moment it became the current one (user 11-30)
+                        drawRect(Color.White.copy(alpha = NcLayout.haze.value))
                         val top = (if (face.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density
                         // the same time, date and clock width as the face itself: a placeholder "9:41" across the whole
                         // card swapped visibly for the real clock when a page turned (user 11-30)
