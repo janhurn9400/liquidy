@@ -241,7 +241,7 @@ fun GetButton(id: String, onActivated: (() -> Unit)?) {
 @Composable
 fun PluginShowcase(id: String, cardColor: Color, compact: Boolean = false, onActivated: (() -> Unit)? = null) {
     val cc = id == CcPlugin.ID
-    val shots = if (cc) listOf(R.drawable.plugin_cc_shot1, R.drawable.plugin_cc_shot2) else listOf(R.drawable.plugin_nc_shot1, R.drawable.plugin_nc_shot2)
+    val shots = if (cc) listOf(R.drawable.plugin_cc_shot1, R.drawable.plugin_cc_shot2) else listOf(R.drawable.plugin_nc_shot1, R.drawable.plugin_nc_shot2, R.drawable.plugin_nc_shot3)
     var zoomed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(SHOWCASE_CORNER.dp)).background(cardColor)
         .padding(SHOWCASE_PAD.dp)) {
