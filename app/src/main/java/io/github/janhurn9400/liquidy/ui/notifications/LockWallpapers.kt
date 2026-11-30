@@ -1,40 +1,69 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 
 /**
- * The Notification Center's own lock-screen wallpaper (like the original's lock / home pair): "home" = the same as the
- * home screen (Android's wallpaper), otherwise one of these drawn presets. Picked under "Featured" in Add New.
+ * The Notification Center's own lock-screen wallpapers (like the original's lock / home pair). Ids:
+ * "home" = the home screen's (Android's), "stripes", "gradient", "colour", "photo:<file in filesDir>". Each has
+ * variants that the new-face editor swipes through (label + dots at the bottom, user's recording 2026-11-30 20–26 s).
  */
 object LockWallpapers {
-    class Preset(val id: String, val label: String)
+    class Featured(val id: String, val variant: Int, val label: String)
 
-    val all = listOf(
-        Preset("home", "Home Screen"),
-        Preset("stripes", "Stripes"),
-        Preset("dusk", "Dusk"), Preset("coral", "Coral"), Preset("mint", "Mint"),
-        Preset("graphite", "Graphite"), Preset("sunshine", "Sunshine"), Preset("violet", "Violet"),
+    private val gradients = listOf(
+        "Dusk" to listOf(Color(0xFF2B5876), Color(0xFF4E4376)),
+        "Coral" to listOf(Color(0xFFFF9A8B), Color(0xFFFF6A88)),
+        "Mint" to listOf(Color(0xFF1D976C), Color(0xFF93F9B9)),
+        "Graphite" to listOf(Color(0xFF232526), Color(0xFF414345)),
+        "Sunshine" to listOf(Color(0xFFF7971E), Color(0xFFFFD200)),
+        "Violet" to listOf(Color(0xFF6A82FB), Color(0xFFFC5C7D)),
     )
-
-    private val gradients = mapOf(
-        "dusk" to listOf(Color(0xFF2B5876), Color(0xFF4E4376)),
-        "coral" to listOf(Color(0xFFFF9A8B), Color(0xFFFF6A88)),
-        "mint" to listOf(Color(0xFF1D976C), Color(0xFF93F9B9)),
-        "graphite" to listOf(Color(0xFF232526), Color(0xFF414345)),
-        "sunshine" to listOf(Color(0xFFF7971E), Color(0xFFFFD200)),
-        "violet" to listOf(Color(0xFF6A82FB), Color(0xFFFC5C7D)),
+    private val colours = listOf(
+        "Ocean" to Color(0xFF1F4E79), "Rose" to Color(0xFFB4546A), "Forest" to Color(0xFF2F5D46),
+        "Slate" to Color(0xFF3A3F47), "Amber" to Color(0xFFB8781F), "Plum" to Color(0xFF5B3A73),
     )
+    private val filters = listOf("Natural", "Mono", "Dim")
 
-    /** Draws preset [id] over the whole draw area (nothing for "home"). */
-    fun DrawScope.drawPreset(id: String) {
+    /** "Featured" in Add New: Home Screen, Stripes, then the gradients. */
+    val featured: List<Featured> = listOf(Featured("home", 0, "Home Screen"), Featured("stripes", 0, "Stripes")) +
+        gradients.mapIndexed { i, g -> Featured("gradient", i, g.first) }
+
+    fun variants(id: String): List<String> = when {
+        id == "gradient" -> gradients.map { it.first }
+        id == "colour" -> colours.map { it.first }
+        id == "stripes" || id.startsWith("photo:") -> filters
+        else -> emptyList()
+    }
+
+    /** Gallery title above the card (the original shows the collection: PRIDE, PHOTO, COLLECTIONS …). */
+    fun title(id: String): String = when {
+        id == "home" -> "HOME SCREEN"
+        id == "stripes" -> "STRIPES"
+        id == "gradient" -> "GRADIENTS"
+        id == "colour" -> "COLOUR"
+        id.startsWith("photo:") -> "PHOTO"
+        else -> "LOCK SCREEN"
+    }
+
+    /** First version's single ids ("dusk" …) → gradient + variant. */
+    fun migrate(id: String): Pair<String, Int>? {
+        val i = gradients.indexOfFirst { it.first.lowercase() == id }
+        return if (i >= 0) "gradient" to i else null
+    }
+
+    /** Draws [id] / [variant] over the whole draw area (not photos and not "home"). */
+    fun DrawScope.drawPreset(id: String, variant: Int) {
         when (id) {
             "stripes" -> {
                 // vertical grey bands like the reference recording's lock screen (21.0 s), a little darker at the bottom
@@ -43,17 +72,64 @@ object LockWallpapers {
                 greys.forEachIndexed { i, g -> drawRect(Color(g, g, g), Offset(i * band, 0f), Size(band + 1f, size.height)) }
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)))
             }
-            else -> gradients[id]?.let { drawRect(Brush.verticalGradient(it)) }
+            "gradient" -> drawRect(Brush.verticalGradient(gradients[variant.coerceIn(0, gradients.lastIndex)].second))
+            "colour" -> drawRect(colours[variant.coerceIn(0, colours.lastIndex)].second)
         }
     }
 
-    /** Screen-sized bitmap of [id], null for "home" / unknown. */
-    fun bitmap(id: String, w: Int, h: Int): ImageBitmap? {
-        if (id == "home" || all.none { it.id == id } || w <= 0 || h <= 0) return null
-        val img = ImageBitmap(w, h)
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w.toFloat(), h.toFloat())) {
-            drawPreset(id)
+    /** Screen-sized bitmap of [id] / [variant]; null = use the home's wallpaper. */
+    fun bitmap(context: Context, id: String, variant: Int, w: Int, h: Int): ImageBitmap? {
+        if (id == "home" || w <= 0 || h <= 0) return null
+        val base: android.graphics.Bitmap = if (id.startsWith("photo:")) {
+            loadPhoto(context, id.removePrefix("photo:"), w, h) ?: return null
+        } else {
+            val img = ImageBitmap(w, h)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w.toFloat(), h.toFloat())) {
+                drawPreset(id, variant)
+            }
+            if (variants(id) != filters) return img
+            img.asAndroidBitmap()
         }
-        return img
+        return applyFilter(base, if (variants(id) == filters) variant else 0).asImageBitmap()
     }
+
+    private fun applyFilter(b: android.graphics.Bitmap, variant: Int): android.graphics.Bitmap {
+        if (variant == 0) return b
+        val out = android.graphics.Bitmap.createBitmap(b.width, b.height, android.graphics.Bitmap.Config.ARGB_8888)
+        val cm = android.graphics.ColorMatrix()
+        if (variant == 1) cm.setSaturation(0f) else cm.setScale(DIM, DIM, DIM, 1f)
+        android.graphics.Canvas(out).drawBitmap(b, 0f, 0f, android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(cm) })
+        return out
+    }
+
+    /** Photo copied into filesDir, centre-cropped to the screen. */
+    private fun loadPhoto(context: Context, file: String, w: Int, h: Int): android.graphics.Bitmap? = runCatching {
+        val f = java.io.File(context.filesDir, file)
+        val src = android.graphics.BitmapFactory.decodeFile(f.path) ?: return null
+        val sc = maxOf(w.toFloat() / src.width, h.toFloat() / src.height)
+        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val m = android.graphics.Matrix().apply { setScale(sc, sc); postTranslate((w - src.width * sc) / 2, (h - src.height * sc) / 2) }
+        android.graphics.Canvas(out).drawBitmap(src, m, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        out
+    }.getOrNull()
+
+    /** Copies a picked photo (content uri) into filesDir; returns its wallpaper id. */
+    fun importPhoto(context: Context, uri: String): String? = runCatching {
+        val name = "lock_${System.currentTimeMillis()}.jpg"
+        context.contentResolver.openInputStream(android.net.Uri.parse(uri))!!.use { input ->
+            java.io.File(context.filesDir, name).outputStream().use { input.copyTo(it) }
+        }
+        "photo:$name"
+    }.getOrNull()
+
+    /** Average colour of the bottom of [img] (the gallery's Customise rim picks it up, user 2026-11-30). */
+    fun bottomTint(img: ImageBitmap?): Color? {
+        val b = img?.let { it.asAndroidBitmap() } ?: return null
+        val s = android.graphics.Bitmap.createScaledBitmap(b, 8, 16, true)
+        var r = 0; var g = 0; var bl = 0; var n = 0
+        for (y in 12 until 16) for (x in 0 until 8) { val p = s.getPixel(x, y); r += p shr 16 and 255; g += p shr 8 and 255; bl += p and 255; n++ }
+        return Color(r / n / 255f, g / n / 255f, bl / n / 255f)
+    }
+
+    private const val DIM = 0.6f
 }

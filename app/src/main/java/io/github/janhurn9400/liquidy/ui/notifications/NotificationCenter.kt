@@ -60,6 +60,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -136,6 +137,68 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
         scope.launch { gallery.animateTo(1f, Motion.ncGallery.spec()) }
     }
     fun exitGallery() { scope.launch { gallery.animateTo(0f, Motion.ncGalleryOut.spec()) } }
+    // ── several lock screens (user's recording 2026-11-30 lock-wallpaper-editor) ──
+    /** Gallery paging offset in pages from the current face while dragging / settling (M-NC-GALLERY-PAGE). */
+    val galleryPage = Animatable(0f)
+    /** Editing a new face from Add New: Cancel / Add, variants swipe, then the pair dialog. */
+    var adding by mutableStateOf(false)
+        private set
+    /** "Add" pressed: the Set as Wallpaper Pair / Customise Home Screen panel (M-NC-PAIR). */
+    val pair = Animatable(0f)
+    var pairOpen by mutableStateOf(false)
+        private set
+    /** The tapped Featured card zooms into the new-face editor (M-NC-NEWZOOM); its window rect. */
+    val newZoom = Animatable(1f)
+    var zoomFrom by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+
+    /** Release of a horizontal drag in the gallery: [v] in pages/s (positive = towards the next face). */
+    fun galleryRelease(v: Float, c: android.content.Context) {
+        val count = io.github.janhurn9400.liquidy.data.LockStyle.faces.size
+        val cur = io.github.janhurn9400.liquidy.data.LockStyle.current
+        // a flick turns one page in its direction even when short; otherwise the nearest page
+        val page = galleryPage.value
+        val flickTo = if (v > GALLERY_FLICK) kotlin.math.floor(page) + 1f else if (v < -GALLERY_FLICK) kotlin.math.ceil(page) - 1f else null
+        val target = (flickTo ?: kotlin.math.round(page)).coerceIn(-cur.toFloat(), (count - cur).toFloat()) // count = the ADD NEW card
+        scope.launch {
+            galleryPage.animateTo(target, Motion.ncGalleryPage.spec(), v)
+            val idx = cur + target.toInt()
+            if (idx in 0 until count && idx != cur) { io.github.janhurn9400.liquidy.data.LockStyle.switchTo(idx, c); galleryPage.snapTo(0f) }
+        }
+    }
+    val onAddNewCard: Boolean get() = io.github.janhurn9400.liquidy.data.LockStyle.current + kotlin.math.round(galleryPage.value).toInt() >= io.github.janhurn9400.liquidy.data.LockStyle.faces.size
+
+    /** Featured / category picked in Add New: edit a fresh face on that wallpaper (the card zooms out to full size). */
+    fun startNewFace(id: String, variant: Int, from: androidx.compose.ui.geometry.Rect?) {
+        before = io.github.janhurn9400.liquidy.data.LockStyle.snapshot()
+        io.github.janhurn9400.liquidy.data.LockStyle.restore(io.github.janhurn9400.liquidy.data.LockStyle.Snapshot.fresh(id, variant))
+        adding = true; editing = true
+        zoomFrom = from
+        scope.launch { editFade.snapTo(0f); gallery.snapTo(0f); galleryPage.snapTo(0f) }
+        scope.launch { newZoom.snapTo(0f); newZoom.animateTo(1f, Motion.ncNewZoom.spec()) }
+        scope.launch { delay(Motion.ncNewChromeDelay.value.toLong()); editFade.animateTo(1f, Motion.ncChrome.spec()) }
+        scope.launch { addNew.snapTo(0f); addNewBg.animateTo(0f, Motion.ncAddNewBg.spec()) }
+    }
+    fun cancelNewFace() {
+        before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }
+        adding = false; editing = false; sheet = null
+        enterGallery()
+    }
+    fun confirmAdd() { pairOpen = true; scope.launch { pair.animateTo(1f, Motion.ncPair.spec()) } }
+    fun dismissPair() { pairOpen = false; scope.launch { pair.animateTo(0f, Motion.ncSheetOut.spec()) } }
+    /** Pair: the new face is added and its wallpaper also becomes the home's (Android's) wallpaper. */
+    fun finishAdd(c: android.content.Context, pairHome: Boolean, setHome: (android.graphics.Bitmap) -> Unit) {
+        val fresh = io.github.janhurn9400.liquidy.data.LockStyle.snapshot()
+        before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }
+        io.github.janhurn9400.liquidy.data.LockStyle.addFace(fresh, c)
+        if (pairHome) {
+            val dm = c.resources.displayMetrics
+            LockWallpapers.bitmap(c, fresh.wallpaper, fresh.variant, dm.widthPixels, dm.heightPixels)?.let { setHome(it.asAndroidBitmap()) }
+        }
+        adding = false; editing = false; sheet = null
+        dismissPair()
+        enterGallery()
+    }
+
     /** Gallery "+": the Add New sheet grows out of the button (0…1, M-NC-ADDNEW). */
     val addNew = Animatable(0f)
     /** The gallery blurring and darkening behind it (starts at once; the zoom follows, M-NC-ADDNEW.delay). */
@@ -172,7 +235,9 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
     /** Back: sheet → edit view → gallery → closed. */
     fun back(c: android.content.Context) = when {
         sheet != null -> sheet = null
+        pairOpen -> dismissPair()
         addNew.targetValue > 0f -> closeAddNew()
+        adding -> cancelNewFace()
         editing -> finishEdit(false, c)
         gallery.targetValue > 0f -> exitGallery()
         else -> hide()
@@ -239,7 +304,8 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
             if (fromOpen && !fired) { homeHidden = false; onUnlock() }
             homeHidden = false
             covered = false; expanded = null
-            if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false }
+            if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false; adding = false }
+            pairOpen = false; pair.snapTo(0f); galleryPage.snapTo(0f)
             sheet = null; gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f)
         }
     }
@@ -266,10 +332,12 @@ fun NotificationCenter(
 ) {
     if (!model.visible) return
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // its own lock-screen wallpaper (LockStyle.wallpaper; "home" = the home's). Debug `--ez testbg true` forces the
     // stripes like the reference video's for 1:1 glass comparisons
     val lockId = if (NcDebug.stripes) "stripes" else io.github.janhurn9400.liquidy.data.LockStyle.wallpaper
-    val lockWall = remember(lockId, screenW, screenH) { LockWallpapers.bitmap(lockId, screenW.toInt(), screenH.toInt()) }
+    val lockVariant = io.github.janhurn9400.liquidy.data.LockStyle.variant
+    val lockWall = remember(lockId, lockVariant, screenW, screenH) { LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt()) }
     val homeWall = wallpaper
     @Suppress("NAME_SHADOWING") val wallpaper = lockWall ?: wallpaper
     LaunchedEffect(Unit) { io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context) }
@@ -277,11 +345,17 @@ fun NotificationCenter(
     val style = io.github.janhurn9400.liquidy.data.LockStyle
     // where the clock ends and the widgets / list start (pt)
     val clockBottomPt = if (style.font == 1) NcLayout.wideTop.value + NcLayout.wideH.value else NcLayout.clockTop.value + NcLayout.clockHeight.value
-    val widgetsTopPt = clockBottomPt + NcLayout.widgetTop.value
+    // widgets: right below the short wide clock, but near the bottom under the tall ones (lock-wallpaper-editor 20.2 s:
+    // box 644–730 pt of 874, i.e. 230 pt from the bottom)
+    val tallFace = style.font != 1
+    val widgetsTopPt = if (tallFace) screenPt - NcLayout.widgetFromBottom.value else clockBottomPt + NcLayout.widgetTop.value
     val hasWidgetRow = style.widgets.isNotEmpty() || model.editing
-    val listTopPt = (if (hasWidgetRow) widgetsTopPt + NcLayout.widgetSmall.value else clockBottomPt) + NcLayout.listGap.value
+    val listTopPt = (if (hasWidgetRow && !tallFace) widgetsTopPt + NcLayout.widgetSmall.value else clockBottomPt) + NcLayout.listGap.value
+    val listBottomPt = if (hasWidgetRow && tallFace) NcLayout.widgetFromBottom.value + NcLayout.listGap.value else null
     val g = { model.gallery.value }
     val galleryCorner = NcLayout.galleryCorner.value * density
+    // card pitch in the gallery: card (0.71 of the screen) + gap [MEASURED] 282 + 24 = 306 pt on 402
+    val galleryPitch = screenW * NcLayout.galleryScale.value + NcLayout.galleryGap.value * density
     val listState = rememberLazyListState()
     val p = { model.progress.value }
     // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
@@ -293,6 +367,8 @@ fun NotificationCenter(
                 bottomLeftCornerRadius = CornerRadius(r), bottomRightCornerRadius = CornerRadius(r)))
         }
     }
+    // the glass inside the Notification Center (panels, dialog) refracts its own wallpaper, not the home's
+    androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.ui.home.LocalWallpaper provides wallpaper) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // gallery: black behind the shrunk card
     // closing from open: only the wallpaper below the rising sheet until the home zooms in
@@ -345,12 +421,23 @@ fun NotificationCenter(
                         renderEffect = androidx.compose.ui.graphics.BlurEffect(b, b, androidx.compose.ui.graphics.TileMode.Decal)
                         alpha = 1f - a * ADD_NEW_DIM
                     } else { renderEffect = null; alpha = 1f }
+                    val z = model.newZoom.value
+                    val from = model.zoomFrom
                     if (k > 0f) {
-                        // gallery card: the face shrinks about the screen centre, all corners round (M-NC-GALLERY)
+                        // gallery card: the face shrinks about the screen centre, all corners round (M-NC-GALLERY);
+                        // paging moves it sideways by the card pitch (M-NC-GALLERY-PAGE)
                         val sc = 1f + (NcLayout.galleryScale.value - 1f) * k
                         scaleX = sc; scaleY = sc
+                        translationX = -model.galleryPage.value * galleryPitch * k
                         shape = RoundedCornerShape(galleryCorner * k)
-                    } else shape = sheetShape
+                    } else if (z < 1f && from != null) {
+                        // new face: the tapped Featured card zooms out to full size (lock-wallpaper-editor 18.0–18.4 s)
+                        val sc = from.width / size.width + (1f - from.width / size.width) * z
+                        scaleX = sc; scaleY = sc
+                        translationX = (from.center.x - size.width / 2) * (1f - z)
+                        translationY = (from.center.y - size.height / 2) * (1f - z)
+                        shape = RoundedCornerShape(galleryCorner)
+                    } else { shape = sheetShape; translationX = 0f }
                     clip = true
                 }
                 .drawBehind {
@@ -380,19 +467,49 @@ fun NotificationCenter(
             }
             LockWidgetRow(model, widgetsTopPt)
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {
-                NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt)
+                NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt)
             }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * g()).coerceIn(0f, 1f) }) { BottomButtons(model, density) }
             if (model.editing) EditChrome(model, clockBottomPt, widgetsTopPt)
-            // gallery: a tap on the card goes back to the face
+            // gallery: a tap on the card goes back to the face (or, on the ADD NEW card, opens Add New); a sideways drag pages
             if (g() > 0f && !model.editing) Box(Modifier.fillMaxSize().pointerInput(Unit) {
-                detectTapGestures { if (model.gallery.targetValue > 0f) model.exitGallery() }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val tracker = VelocityTracker(); tracker.addPosition(down.uptimeMillis, down.position)
+                    val start = model.galleryPage.value
+                    var dragging = false
+                    scope.launch { model.galleryPage.stop() }
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        tracker.addPosition(c.uptimeMillis, c.position)
+                        // inside the scaled card the finger moves 1 / scale as far: page by window distance
+                        val dx = (c.position.x - down.position.x) * NcLayout.galleryScale.value
+                        if (!dragging && abs(dx) > viewConfiguration.touchSlop) dragging = true
+                        if (dragging) {
+                            c.consume()
+                            val raw = start - dx / galleryPitch
+                            val max = (style.faces.size - style.current).toFloat(); val min = -style.current.toFloat()
+                            val shown = when { raw < min -> min - Motion.rubberBand((min - raw) * galleryPitch, galleryPitch) / galleryPitch
+                                raw > max -> max + Motion.rubberBand((raw - max) * galleryPitch, galleryPitch) / galleryPitch; else -> raw }
+                            scope.launch { model.galleryPage.snapTo(shown) }
+                        }
+                        if (!c.pressed) break
+                    }
+                    if (dragging) model.galleryRelease(-tracker.calculateVelocity().x * NcLayout.galleryScale.value / galleryPitch, context)
+                    else if (model.gallery.targetValue > 0f) { if (model.onAddNewCard) model.openAddNew() else model.exitGallery() }
+                }
             })
         }
     }
-    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, onAdd = { model.openAddNew() })
+    if (g() > 0f) GalleryNeighbours(model, density, screenW, screenH, galleryPitch, homeWall)
+    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = remember(lockWall) { LockWallpapers.bottomTint(lockWall ?: homeWall) },
+        onAdd = { model.openAddNew() })
     AddNewSheet(model, onPick = { model.hide(unlock = false); onAddWallpaper() })
+    if (model.adding) NewFaceChrome(model)
+    PairDialog(model, lockWall ?: homeWall, homeWall, onCustomiseHome = { model.hide(unlock = false); onAddWallpaper() })
     LockSheets(model)
+    }
     }
 }
 
@@ -444,6 +561,7 @@ private fun NotificationList(
     screenW: Float,
     iconFor: (String, UserHandle) -> ImageBitmap?,
     listTopPt: Float,
+    listBottomPt: Float? = null,
 ) {
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -474,7 +592,7 @@ private fun NotificationList(
             state = listState,
             modifier = Modifier.widthIn(max = maxW).fillMaxSize().imePadding(),
             contentPadding = PaddingValues(top = listTopPt.dp,
-                bottom = (NcLayout.buttonY.value + NcLayout.button.value).dp),
+                bottom = maxOf(NcLayout.buttonY.value + NcLayout.button.value, listBottomPt ?: 0f).dp),
             verticalArrangement = Arrangement.spacedBy(NcLayout.gap.value.dp),
         ) {
             stacks.forEach { (key, list) ->
@@ -769,6 +887,7 @@ private fun timeLabel(t: Long): String {
 
 // drawing constants (look, not layout) [ESTIMATED]
 private const val SETTLED = 0.995f
+private const val GALLERY_FLICK = 0.35f     // pages/s: faster than this turns a page [ESTIMATED]
 private const val ADD_NEW_DIM = 0.85f       // the gallery fades towards black behind the growing sheet [MEASURED visually 37.81–37.96 s]
 private const val GLASS_BLUR_PT = 14f      // height-field blur ≈ half the digit stroke = the refraction zone
 private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone

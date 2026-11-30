@@ -404,3 +404,20 @@ Solid; live); Add Widgets (Batteries, Weather, Up Next, Conditions — up to 4 u
 gallery of 13 (flashlight, camera, Do Not Disturb, Silent, Rotation Lock, Wi-Fi, Bluetooth, Airplane, Dark Mode, Location,
 Alarm, Timer, Calculator) or none. Kept in data/LockStyle. Not built yet: several lock screens to swipe between, the
 multi-colour grid, numerals, the "Focus" link, the Add New wallpaper categories (the wallpaper stays Android's).
+
+## Several lock screens and the new-face editor — user's recording `lock-wallpaper-editor-2026-11-30.mp4` (78 s)
+
+| ID | Value | Status |
+|---|---|---|
+| Flow | gallery "+" → Add New (5.25 s) → tap a Featured card: it zooms to full screen (18.0–18.4 s) and turns into the new-face editor (Cancel / Add, date box, clock box, layers button, ADD WIDGETS, controls with −, variant name + dots at the bottom: Dynamic / Colour / iOS 27, swiped sideways 20–26 s) → Add (27.1 s) → panel "Set as Wallpaper Pair" / "Customise Home Screen" → the gallery on the new card; cards swipe sideways, the last one is ADD NEW (54.9 s) | [MEASURED] |
+| M-NC-ADDNEW | gallery blurs to almost black 5.25 → 5.41 s, then a 0.45× copy of the sheet appears at 0.62 W / 0.72 H (5.44 s, between + and centre) and is full at 5.57 s → delay 160 ms, response 0.28 s, critically damped | [MEASURED] |
+| M-NC-NEWZOOM | Featured card → full screen ≈ 0.35 s (first frames missing), editor chrome fades in after ≈ 0.4 s (18.58–18.7 s) | [ESTIMATED] |
+| M-NC-PAIR | panel slides up to 448 pt: response 0.41 s, dampingFraction 0.96 (27.19–27.6 s, rms 1 pt); clear Liquid Glass, two phone previews ≈ 100 × 206 pt, "Set as Wallpaper Pair" glass capsule, "Customise Home Screen" plain text | [MEASURED] |
+| M-NC-GALLERY-PAGE / T-NC.galleryGap | cards 282 pt + 24 pt gap (pitch 306 pt); after release critically damped, response 0.47 s (34.29–34.76 s, rms 0.8 pt); title above = the collection (PRIDE, COLLECTIONS, PHOTO, ADD NEW) | [MEASURED] |
+| T-NC.widgetFromBottom / dateBox | under a tall clock the widget box sits at 644–730 pt (230 pt from the bottom), the date has its own box 66–96 pt, variant name 794 pt, dots 824 pt | [MEASURED] 20.2 s |
+| Customise rim | the top rim of Customise / + takes the colour of the wallpaper card above it (user, 2026-11-30) | [MEASURED visually] |
+
+Built: several faces (data/LockStyle faces + current), gallery paging with neighbour previews and the ADD NEW card,
+new-face editor with variants (stripes / photos: Natural, Mono, Dim; gradients; colours), Photos via our photo picker,
+the pair panel ("Set as Wallpaper Pair" also sets Android's home wallpaper; "Customise Home Screen" opens the home
+wallpaper editor). The Notification Center's glass refracts its own wallpaper (LocalWallpaper).

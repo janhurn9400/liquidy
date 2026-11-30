@@ -395,8 +395,18 @@ object Motion {
     // almost black 37.80 → 37.89 s; then a scaled copy of the Add New sheet zooms out of the + to full screen — 0.42× at
     // 37.957 s, 0.9× at 38.085 s, 1× at 38.183 s → critically damped, response ≈ 0.33 s, starting ≈ 80 ms after the tap
     val ncAddNewBg = iosSpring("M-NC-ADDNEW.bg", "Add New: gallery blurs behind", response = 0.15f, dampingFraction = 1f)
-    val ncAddNewDelay = tunable("M-NC-ADDNEW.delay", "Add New: zoom starts after", "Notification Center", 80f, 0f, 300f, "ms")
-    val ncAddNew = iosSpring("M-NC-ADDNEW", "Add New sheet zooms from +", response = 0.33f, dampingFraction = 1f)
+    // lock-wallpaper-editor recording 5.25–5.57 s (better frames): blur 5.25 → 5.41 s, card 0.45× at 5.44 s, full at 5.57 s
+    val ncAddNewDelay = tunable("M-NC-ADDNEW.delay", "Add New: zoom starts after", "Notification Center", 160f, 0f, 400f, "ms")
+    val ncAddNew = iosSpring("M-NC-ADDNEW", "Add New sheet zooms from +", response = 0.28f, dampingFraction = 1f)
     val ncAddNewOut = iosSpring("M-NC-ADDNEW.out", "Add New sheet back into +", response = 0.3f, dampingFraction = 1f)
+    // several lock screens (user's recording lock-wallpaper-editor 2026-11-30):
+    // gallery paging — cards 282 pt + 24 pt gap; after release critically damped [MEASURED] 34.29–34.76 s, rms 0.8 pt
+    val ncGalleryPage = iosSpring("M-NC-GALLERY-PAGE", "Lock gallery: page", response = 0.47f, dampingFraction = 1f)
+    // "Add" → Set as Wallpaper Pair panel slides up to 448 pt [MEASURED] 27.19–27.6 s, rms 1 pt
+    val ncPair = iosSpring("M-NC-PAIR", "Wallpaper pair panel in", response = 0.41f, dampingFraction = 0.96f)
+    // Featured card → new-face editor: the card zooms to full screen (18.0–18.4 s; the first frames are missing) [ESTIMATED]
+    val ncNewZoom = iosSpring("M-NC-NEWZOOM", "Featured card zooms into the editor", response = 0.35f, dampingFraction = 1f)
+    // the editor's clock, boxes and buttons fade in after the zoom (18.58–18.7 s) [MEASURED visually]
+    val ncNewChromeDelay = tunable("M-NC-NEWZOOM.chrome", "Editor chrome after the zoom", "Notification Center", 380f, 0f, 800f, "ms")
     val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
 }

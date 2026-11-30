@@ -43,13 +43,53 @@ object LockStyle {
 
     val clockColour: Color get() = if (colour <= 1) Color.White else lerp(Color.White, PALETTE[colour], COLOUR_STRENGTH)
 
-    class Snapshot(val font: Int, val weight: Float, val colour: Int, val tone: Float, val solid: Boolean,
-                   val widgets: List<String>, val left: String, val right: String)
+    /** Variant of the wallpaper (the label + dots at the bottom of the new-face editor: Natural, Mono, …). */
+    var variant by mutableIntStateOf(0)
 
-    fun snapshot() = Snapshot(font, weight, colour, tone, solid, widgets, left, right)
+    /** All lock screens (the gallery pages); the current one is mirrored in the fields above. */
+    var faces by mutableStateOf<List<Snapshot>>(emptyList())
+        private set
+    var current by mutableIntStateOf(0)
+        private set
+
+    class Snapshot(val font: Int, val weight: Float, val colour: Int, val tone: Float, val solid: Boolean,
+                   val widgets: List<String>, val left: String, val right: String, val wallpaper: String, val variant: Int) {
+        fun toJson() = org.json.JSONObject().put("font", font).put("weight", weight.toDouble()).put("colour", colour)
+            .put("tone", tone.toDouble()).put("solid", solid).put("widgets", widgets.joinToString(",")).put("left", left)
+            .put("right", right).put("wallpaper", wallpaper).put("variant", variant)
+        companion object {
+            fun fromJson(o: org.json.JSONObject) = Snapshot(o.optInt("font").coerceIn(0, FONTS - 1), o.optDouble("weight", 0.5).toFloat(),
+                o.optInt("colour").coerceIn(0, PALETTE.lastIndex), o.optDouble("tone", 0.6).toFloat(), o.optBoolean("solid"),
+                o.optString("widgets").split(',').filter { it.isNotBlank() }, o.optString("left", "torch"), o.optString("right", "camera"),
+                o.optString("wallpaper", "home"), o.optInt("variant"))
+            /** A fresh face with the default look on [wallpaper]. */
+            fun fresh(wallpaper: String, variant: Int = 0) = Snapshot(0, 0.5f, 0, 0.6f, false, emptyList(), "torch", "camera", wallpaper, variant)
+        }
+    }
+
+    fun snapshot() = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper, variant)
     fun restore(s: Snapshot) {
         font = s.font; weight = s.weight; colour = s.colour; tone = s.tone; solid = s.solid
-        widgets = s.widgets; left = s.left; right = s.right
+        widgets = s.widgets; left = s.left; right = s.right; wallpaper = s.wallpaper; variant = s.variant
+    }
+
+    private fun commitCurrent() {
+        val l = faces.toMutableList()
+        if (current in l.indices) l[current] = snapshot() else { l.add(snapshot()); current = l.lastIndex }
+        faces = l
+    }
+
+    /** Gallery: make face [i] the current one. */
+    fun switchTo(i: Int, c: Context) {
+        commitCurrent()
+        if (i !in faces.indices || i == current) return
+        current = i; restore(faces[i]); save(c)
+    }
+
+    /** A new lock screen from Add New becomes the current one (the gallery then shows it). */
+    fun addFace(s: Snapshot, c: Context) {
+        commitCurrent()
+        faces = faces + s; current = faces.lastIndex; restore(s); save(c)
     }
 
     private var loaded = false
@@ -57,6 +97,14 @@ object LockStyle {
 
     fun load(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val arr = p.getString("faces", null)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() }
+        if (arr != null && arr.length() > 0) {
+            faces = (0 until arr.length()).map { Snapshot.fromJson(arr.getJSONObject(it)) }
+            current = p.getInt("current", 0).coerceIn(0, faces.lastIndex)
+            restore(faces[current])
+            return
+        }
+        // one face from the first version's single keys
         font = p.getInt("font", 0).coerceIn(0, FONTS - 1)
         weight = p.getFloat("weight", 0.5f)
         colour = p.getInt("colour", 0).coerceIn(0, PALETTE.lastIndex)
@@ -64,15 +112,15 @@ object LockStyle {
         solid = p.getBoolean("solid", false)
         widgets = p.getString("widgets", "")!!.split(',').filter { it.isNotBlank() }
         left = p.getString("left", "torch")!!
-        wallpaper = p.getString("wallpaper", "home")!!
         right = p.getString("right", "camera")!!
+        wallpaper = p.getString("wallpaper", "home")!!
+        faces = listOf(snapshot()); current = 0
     }
 
     fun save(c: Context) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt("font", font).putFloat("weight", weight).putInt("colour", colour).putFloat("tone", tone)
-            .putBoolean("solid", solid).putString("widgets", widgets.joinToString(","))
-            .putString("left", left).putString("right", right).putString("wallpaper", wallpaper).apply()
+        commitCurrent()
+        val arr = org.json.JSONArray(); faces.forEach { arr.put(it.toJson()) }
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("faces", arr.toString()).putInt("current", current).apply()
     }
 
     private const val PREFS = "lockstyle"

@@ -649,6 +649,12 @@ object NcLayout {
     val clockFrost = tunable("T-NC.clockFrost", "Glass clock: frost (blur radius)", "Notification Center", 3f, 0f, 12f, "pt") // [MEASURED visually] 21.0 s
     val clockGlassRim = tunable("T-NC.clockGlassRim", "Glass clock: rim light", "Notification Center", 0.6f, 0f, 2f)
     val addNewBlur = tunable("T-NC.addNewBlur", "Add New: gallery blur behind", "Notification Center", 40f, 0f, 60f, "pt") // [MEASURED visually] 37.96 s
+    val galleryGap = tunable("T-NC.galleryGap", "Gallery: gap between cards", "Notification Center", 24f, 0f, 60f, "pt") // [MEASURED] 342 → 366
+    val widgetFromBottom = tunable("T-NC.widgetFromBottom", "Widgets under a tall clock: top from the bottom", "Notification Center", 230f, 120f, 400f, "pt") // [MEASURED] 644 / 874
+    val variantLabelY = tunable("T-NC.variantY", "Editor: variant name from the bottom", "Notification Center", 80f, 30f, 160f, "pt") // [MEASURED] 794 / 874
+    val variantDotsY = tunable("T-NC.variantDotsY", "Editor: variant dots from the bottom", "Notification Center", 50f, 20f, 140f, "pt") // [MEASURED] 824 / 874
+    val dateBoxTop = tunable("T-NC.dateBoxTop", "Edit: date box top", "Notification Center", 66f, 30f, 120f, "pt") // [MEASURED] 20.2 s
+    val dateBoxH = tunable("T-NC.dateBoxH", "Edit: date box height", "Notification Center", 30f, 16f, 50f, "pt") // [MEASURED] 66–96
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
     val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 20f, 14f, 30f, "sp")
     val maxLines = 4

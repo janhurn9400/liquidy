@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,6 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.geometry.Offset
@@ -61,10 +66,12 @@ private fun text(sp: Float, w: FontWeight = FontWeight.SemiBold, c: Color = Colo
 private fun Modifier.tap(onTap: () -> Unit) = pointerInput(onTap) { detectTapGestures { onTap() } }
 
 /** Dark Liquid Glass chip on black (gallery Customise / +): faint fill, light rim brightest at the top [MEASURED 28.3 s crop]. */
-private fun Modifier.glassChip(shape: androidx.compose.ui.graphics.Shape) = this.clip(shape).drawBehind {
+private fun Modifier.glassChip(shape: androidx.compose.ui.graphics.Shape, rimTint: Color? = null) = this.clip(shape).drawBehind {
     val o = shape.createOutline(size, layoutDirection, this)
     drawOutline(o, Color.White.copy(alpha = CHIP_FILL))
-    drawOutline(o, androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.White.copy(alpha = 0.5f), 0.45f to Color.White.copy(alpha = 0.08f),
+    // the top rim catches the light of the wallpaper card above it (user 2026-11-30: green wallpaper → green rim)
+    val top = rimTint?.let { androidx.compose.ui.graphics.lerp(Color.White, it, RIM_TINT) } ?: Color.White
+    drawOutline(o, androidx.compose.ui.graphics.Brush.verticalGradient(0f to top.copy(alpha = 0.6f), 0.45f to Color.White.copy(alpha = 0.08f),
         1f to Color.White.copy(alpha = 0.28f)), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * density))
 }
 
@@ -107,24 +114,28 @@ private fun GlassCapsule(label: String, modifier: Modifier, onTap: () -> Unit) {
 
 /** Gallery (long press): title above the card, "Customise" and "+" below it (T-NC.customise… / galleryPlus…). */
 @Composable
-fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt: Float, onAdd: () -> Unit) {
+fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt: Float, rimTint: Color?, onAdd: () -> Unit) {
     // fades in where it is while the card shrinks, done after ≈ 0.18 s (M-NC-CHROME; gallery spring is slower)
     val g = { ((model.gallery.value - GALLERY_FADE_FROM) / GALLERY_FADE_SPAN).coerceIn(0f, 1f) }
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = g() * (1f - model.addNew.value) }) {
         // title above the card: 31 pt above its top on the measured phone (96 vs 127 pt), kept that way on other heights
         val cardTop = maxHeightPt * (1f - NcLayout.galleryScale.value) / 2f
         val titleY = cardTop - (GALLERY_CARD_TOP - NcLayout.galleryTitleY.value)
-        BasicText("LOCK SCREEN", Modifier.fillMaxWidth().offset(y = (titleY - 9f).dp),
+        val idx = LockStyle.current + kotlin.math.round(model.galleryPage.value).toInt()
+        val title = LockStyle.faces.getOrNull(idx)?.let { LockWallpapers.title(it.wallpaper) } ?: "ADD NEW"
+        BasicText(title, Modifier.fillMaxWidth().offset(y = (titleY - 9f).dp),
             style = text(13f, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f)))
         val bottom = (NcLayout.customiseY.value - NcLayout.customiseH.value / 2).dp
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom)
-            .size(NcLayout.customiseW.value.dp, NcLayout.customiseH.value.dp).pullTap(CircleShape) { if (model.gallery.value > 0.5f) model.customise() }.glassChip(CircleShape),
+            .size(NcLayout.customiseW.value.dp, NcLayout.customiseH.value.dp)
+            .graphicsLayer { alpha = if (model.onAddNewCard) 0f else 1f }
+            .pullTap(CircleShape) { if (model.gallery.value > 0.5f && !model.onAddNewCard) model.customise() }.glassChip(CircleShape, rimTint),
             contentAlignment = Alignment.Center) { BasicText("Customise", style = text(17f)) }
         // "+" right of it (x measured on a 402 pt screen → kept relative to the centre)
         val plusD = NcLayout.galleryPlus.value
         Box(Modifier.align(Alignment.BottomCenter)
             .offset(x = (NcLayout.galleryPlusX.value - 201f).dp, y = -(NcLayout.customiseY.value - plusD / 2).dp)
-            .size(plusD.dp).pullTap(CircleShape) { if (model.gallery.value > 0.5f) onAdd() }.glassChip(CircleShape)) {
+            .size(plusD.dp).pullTap(CircleShape) { if (model.gallery.value > 0.5f) onAdd() }.glassChip(CircleShape, rimTint)) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension * 0.2f; val w = 2.4f * density
                 drawLine(Color.White, Offset(center.x - r, center.y), Offset(center.x + r, center.y), w, StrokeCap.Round)
@@ -138,15 +149,30 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
 @Composable
 fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopPt: Float) {
     val context = LocalContext.current
-    // Cancel / Done / boxes fade in where they are (M-NC-CHROME)
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.editFade.value }) {
+    // Cancel / Done / boxes fade in where they are (M-NC-CHROME); a new face: a sideways swipe changes the variant
+    val variants = LockWallpapers.variants(LockStyle.wallpaper)
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.editFade.value }.pointerInput(model.adding, variants) {
+        if (!model.adding || variants.isEmpty()) return@pointerInput
+        var acc = 0f
+        detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = {
+            val step = if (acc < -VARIANT_SWIPE * density) 1 else if (acc > VARIANT_SWIPE * density) -1 else 0
+            if (step != 0) LockStyle.variant = (LockStyle.variant + step).coerceIn(0, variants.lastIndex)
+        }) { c, dx -> c.consume(); acc += dx }
+    }) {
         val y = (NcLayout.editTopBtnY.value - 17f).dp
-        GlassCapsule("Cancel", Modifier.padding(start = 20.dp).offset(y = y)) { model.finishEdit(false, context) }
-        GlassCapsule("Done", Modifier.align(Alignment.TopEnd).padding(end = 20.dp).offset(y = y)) { model.finishEdit(true, context) }
+        // a new face from Add New: Cancel / Add (lock-wallpaper-editor 19.0 s); otherwise Cancel / Done
+        GlassCapsule("Cancel", Modifier.padding(start = 20.dp).offset(y = y)) { if (model.adding) model.cancelNewFace() else model.finishEdit(false, context) }
+        GlassCapsule(if (model.adding) "Add" else "Done", Modifier.align(Alignment.TopEnd).padding(end = 20.dp).offset(y = y)) {
+            if (model.adding) model.confirmAdd() else model.finishEdit(true, context)
+        }
+        // the date gets its own box (20.2 s)
+        Box(Modifier.padding(horizontal = NcLayout.editBoxSide.value.dp + 4.dp).offset(y = NcLayout.dateBoxTop.value.dp).fillMaxWidth()
+            .height(NcLayout.dateBoxH.value.dp).border(1.5.dp, Color.White.copy(alpha = BOX_LINE), CircleShape))
         // clock box
         val side = NcLayout.editBoxSide.value.dp
-        Box(Modifier.padding(horizontal = side).offset(y = NcLayout.editBoxTop.value.dp).fillMaxWidth()
-            .height((clockBottomPt + EDIT_BOX_PAD - NcLayout.editBoxTop.value).dp)
+        val clockBoxTop = NcLayout.dateBoxTop.value + NcLayout.dateBoxH.value + 8f
+        Box(Modifier.padding(horizontal = side).offset(y = clockBoxTop.dp).fillMaxWidth()
+            .height((clockBottomPt + EDIT_BOX_PAD - clockBoxTop).dp)
             .border(1.5.dp, Color.White.copy(alpha = BOX_LINE), RoundedCornerShape(EDIT_BOX_CORNER.dp))
             .tap { model.sheet = "font" })
         // widget box (when empty: "+ ADD WIDGETS"; with widgets the row itself shows − badges and taps open the sheet too)
@@ -197,6 +223,12 @@ fun MinusBadge(modifier: Modifier, onTap: () -> Unit) {
 @Composable
 fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: () -> Unit) {
     val a = { model.addNew.value }
+    var photoPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val ctx = LocalContext.current
+    if (photoPick) io.github.janhurn9400.liquidy.ui.wallpaper.PhotoPicker(onClose = { photoPick = false }) { uri ->
+        photoPick = false
+        LockWallpapers.importPhoto(ctx, uri)?.let { model.startNewFace(it, 0, null) }
+    }
     if (a() <= 0f && model.addNew.targetValue == 0f) return
     val wPt = maxWidth.value; val hPt = maxHeight.value
     val plusD = NcLayout.galleryPlus.value
@@ -208,8 +240,9 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
             val t = a().coerceAtLeast(0f)
             val sc = ADD_NEW_FROM + (1f - ADD_NEW_FROM) * t
             scaleX = sc; scaleY = sc
-            translationX = (px - wPt / 2) * density * (1f - t)
-            translationY = (py - hPt / 2) * density * (1f - t)
+            // starts between the + and the screen centre (5.44 s: 0.45× at 0.62 W / 0.72 H)
+            translationX = (px - wPt / 2) * ADD_NEW_ANCHOR * density * (1f - t)
+            translationY = (py - hPt / 2) * ADD_NEW_ANCHOR * density * (1f - t)
             alpha = (t / ADD_NEW_FADE).coerceIn(0f, 1f)
             shape = RoundedCornerShape(NcLayout.panelCorner.value.dp); clip = true
         }.background(ADD_NEW_BG).pointerInput(Unit) { detectTapGestures { } }) {
@@ -220,8 +253,15 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
             Spacer(Modifier.height(ADD_NEW_ROW_GAP.dp))
             // categories: a compact left-aligned row of colourful round icons (38.2 s)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                listOf("Photos", "Colour", "Gradient", "Pair").forEach { label ->
-                    Column(Modifier.width(56.dp).tap { onPick() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                listOf("Photos", "Colour", "Gradient", "Stripes").forEach { label ->
+                    Column(Modifier.width(56.dp).tap {
+                        when (label) {
+                            "Photos" -> photoPick = true
+                            "Colour" -> model.startNewFace("colour", 0, null)
+                            "Gradient" -> model.startNewFace("gradient", 0, null)
+                            else -> model.startNewFace("stripes", 0, null)
+                        }
+                    }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(ADD_NEW_ICON.dp).clip(CircleShape).background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.size((ADD_NEW_ICON * 0.62f).dp)) { drawCategory(label) }
                         }
@@ -235,20 +275,20 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
             val context = LocalContext.current
             val homeWall = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LockWallpapers.all.chunked(3).forEach { row ->
+                LockWallpapers.featured.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { preset ->
-                            val sel = LockStyle.wallpaper == preset.id
+                            var rect by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.width(ADD_NEW_CARD_W.dp).height((ADD_NEW_CARD_W * 2.1f).dp).clip(RoundedCornerShape(14.dp))
-                                    .then(if (sel) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(14.dp)) else Modifier)
-                                    .tap { LockStyle.wallpaper = preset.id; LockStyle.save(context); model.closeAddNew() }) {
+                                    .then(androidx.compose.ui.Modifier.onGloballyPositioned { rect = it.boundsInWindow() })
+                                    .tap { model.startNewFace(preset.id, preset.variant, rect) }) {
                                     Canvas(Modifier.fillMaxSize()) {
                                         if (preset.id == "home") homeWall?.let { img ->
                                             // the home wallpaper, scaled to fill the card
                                             val sc = maxOf(size.width / img.width, size.height / img.height)
                                             withTransform({ scale(sc, sc, Offset.Zero) }) { drawImage(img) }
-                                        } else with(LockWallpapers) { drawPreset(preset.id) }
+                                        } else with(LockWallpapers) { drawPreset(preset.id, preset.variant) }
                                         val h = size.height * 0.27f   // tall clock in the top third like the previews at 38.2 s
                                         val w = glassClockWidth("9:41", h, density)
                                         drawGlassClock("9:41", Offset((size.width - w) / 2, size.height * 0.1f), h, density, body = 1f)
@@ -446,8 +486,10 @@ private fun ChooseControl(model: NotificationCenterModel) {
 }
 
 private const val CHIP_FILL = 0.12f
+private const val RIM_TINT = 0.65f
 private val ADD_NEW_BG = Color(0xFF1C1C1E)      // [MEASURED visually] 38.2 s: dark grey sheet
-private const val ADD_NEW_FROM = 0.15f          // scale the zoom starts from (≈ the + size)
+private const val ADD_NEW_FROM = 0.3f           // scale the zoom starts from [MEASURED] 0.45× one frame in
+private const val ADD_NEW_ANCHOR = 0.45f        // start centre: this share of the way from the screen centre to the +
 private const val ADD_NEW_FADE = 0.15f          // fades in over the first part of the zoom
 private const val ADD_NEW_ROW_GAP = 40f
 private const val ADD_NEW_ICON = 46f          // [MEASURED] ≈ 44–48 pt category circles
@@ -464,3 +506,117 @@ private const val PANEL_MIN_H = 400f
 private const val PANEL_MAX_SHARE = 0.68f
 private const val PANEL_MAX_W = 600f
 private const val CONTROL_SHEET_H = 0.88f  // [MEASURED] nearly full height at 161 s
+
+// ── several lock screens ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** The other lock screens left / right of the live card, and the ADD NEW card at the end (lock-wallpaper-editor 33–55 s). */
+@Composable
+fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: Float, screenH: Float, pitch: Float, homeWall: androidx.compose.ui.graphics.ImageBitmap) {
+    val faces = LockStyle.faces
+    val cur = LockStyle.current
+    val measurer = rememberTextMeasurer()
+    val context = LocalContext.current
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.gallery.value.coerceIn(0f, 1f) }) {
+        for (j in 0..faces.size) {
+            if (j == cur) continue
+            val face = faces.getOrNull(j)
+            val bmp = androidx.compose.runtime.remember(face?.wallpaper, face?.variant) {
+                face?.let { LockWallpapers.bitmap(context, it.wallpaper, it.variant, (screenW / PREVIEW_DIV).toInt(), (screenH / PREVIEW_DIV).toInt()) }
+            }
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val off = (j - cur) - model.galleryPage.value
+                alpha = if (kotlin.math.abs(off) > 2.2f) 0f else 1f
+                val sc = NcLayout.galleryScale.value
+                scaleX = sc; scaleY = sc
+                translationX = off * pitch
+                shape = RoundedCornerShape(NcLayout.galleryCorner.value.dp); clip = true
+            }) {
+                Canvas(Modifier.fillMaxSize()) {
+                    if (face == null) {
+                        // ADD NEW: a dark card with a + in the middle (54.9 s)
+                        drawRect(Color(0xFF1C1C1E))
+                        drawCircle(Color.White.copy(alpha = 0.16f), 34.dp.toPx())
+                        val r = 12.dp.toPx(); val w = 3.dp.toPx()
+                        drawLine(Color.White, Offset(center.x - r, center.y), Offset(center.x + r, center.y), w, StrokeCap.Round)
+                        drawLine(Color.White, Offset(center.x, center.y - r), Offset(center.x, center.y + r), w, StrokeCap.Round)
+                    } else {
+                        val img = bmp ?: homeWall
+                        val sc = maxOf(size.width / img.width, size.height / img.height)
+                        withTransform({ scale(sc, sc, Offset.Zero) }) { drawImage(img) }
+                        val top = (if (face.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density
+                        drawLockClock("9:41", measurer, density, size.width / 2, top, NcLayout.clockHeight.value * density,
+                            size.width - 2 * NcLayout.clockSide.value * density, font = face.font, weight = face.weight,
+                            colour = if (face.colour <= 1) Color.White else LockStyle.PALETTE[face.colour], solid = face.solid)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** New face from Add New: variant name + dots at the bottom; a sideways swipe changes the variant (20–26 s). */
+@Composable
+fun NewFaceChrome(model: NotificationCenterModel) {
+    val names = LockWallpapers.variants(LockStyle.wallpaper)
+    if (names.isEmpty()) return
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.editFade.value }) {
+        BasicText(names[LockStyle.variant.coerceIn(0, names.lastIndex)], Modifier.align(Alignment.BottomCenter)
+            .padding(bottom = (NcLayout.variantLabelY.value - 9f).dp), style = text(15f))
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = (NcLayout.variantDotsY.value - 3f).dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            names.indices.forEach { i ->
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == LockStyle.variant) 0.95f else 0.35f)))
+            }
+        }
+    }
+}
+
+/**
+ * "Add" → floating Liquid Glass panel (27.2–27.6 s, M-NC-PAIR): the new lock screen next to the home screen, "Set as
+ * Wallpaper Pair" (the home gets the same picture) or "Customise Home Screen" (the home's wallpaper editor).
+ */
+@Composable
+fun BoxWithConstraintsScope.PairDialog(model: NotificationCenterModel, lockWall: androidx.compose.ui.graphics.ImageBitmap,
+                                       homeWall: androidx.compose.ui.graphics.ImageBitmap, onCustomiseHome: () -> Unit) {
+    val p = { model.pair.value }
+    if (p() <= 0f && !model.pairOpen) return
+    val context = LocalContext.current
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = p().coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.25f)).tap { model.dismissPair() })
+    val inset = NcLayout.panelInset.value.dp
+    val h = minOf(maxOf(maxHeight * PAIR_SHARE, PANEL_MIN_H.dp), maxHeight * PANEL_MAX_SHARE)
+    // phone previews shrink on short (unfolded) screens so both buttons stay visible
+    val phoneW = minOf(PAIR_PHONE_W, (h.value - PAIR_BUTTONS_H) / 2.06f)
+    io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.panelCorner.value.dp),
+        Modifier.align(Alignment.BottomCenter).padding(start = inset, end = inset, bottom = inset).fillMaxWidth().widthIn(max = PANEL_MAX_W.dp).height(h)
+            .graphicsLayer { translationY = (1f - p()) * (size.height + inset.toPx()) }
+            .pointerInput(Unit) { detectTapGestures { } },
+        thickness = 2f, whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
+        Column(Modifier.fillMaxSize().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(lockWall, homeWall).forEach { img ->
+                    Box(Modifier.width(phoneW.dp).height((phoneW * 2.06f).dp).clip(RoundedCornerShape(16.dp))) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val sc = maxOf(size.width / img.width, size.height / img.height)
+                            withTransform({ scale(sc, sc, Offset.Zero) }) { drawImage(img) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 48.dp).height(52.dp).glassChip(CircleShape).pullTap(CircleShape) {
+                model.finishAdd(context, pairHome = true) { b ->
+                    Thread { runCatching { android.app.WallpaperManager.getInstance(context).setBitmap(b, null, true, android.app.WallpaperManager.FLAG_SYSTEM) } }.start()
+                }
+            }, contentAlignment = Alignment.Center) { BasicText("Set as Wallpaper Pair", style = text(18f, FontWeight.Medium)) }
+            Spacer(Modifier.height(18.dp))
+            BasicText("Customise Home Screen", Modifier.tap { model.finishAdd(context, pairHome = false) { }; onCustomiseHome() },
+                style = text(18f, FontWeight.Medium))
+        }
+    }
+}
+
+private const val PREVIEW_DIV = 3f         // neighbour cards draw a third-size wallpaper
+private const val VARIANT_SWIPE = 50f      // dp sideways that change the variant [ESTIMATED]
+private const val PAIR_SHARE = 0.49f       // [MEASURED] panel top 448 / 874 pt
+private const val PAIR_PHONE_W = 100f      // [MEASURED] two previews ≈ 100 × 206 pt (27.7 s)
+private const val PAIR_BUTTONS_H = 180f    // pt the two buttons + gaps need below the previews
