@@ -76,7 +76,7 @@ object PluginInstaller {
             val id = meta.getString("id").also { if (!SAFE_ID.matches(it)) fail("bad id") }
             val version = meta.getString("version").also { if (!SAFE_VERSION.matches(it)) fail("bad version") } +
                 "-r" + meta.optInt("revision", 0)
-            val appCode = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
+            val appCode = io.github.janhurn9400.liquidy.BuildConfig.VERSION_CODE.toLong() // the running code (see PluginRepo.appCode)
             if (meta.getLong("appVersionCode") != appCode) fail("built for app ${meta.getLong("appVersionCode")}, this is $appCode")
             if (!sha256(dex).equals(meta.getString("sha256"), ignoreCase = true)) fail("classes.dex sha256 mismatch")
 
@@ -188,7 +188,7 @@ object PluginInstaller {
             // switched off in Settings › Plugins (bundled builds: debug, Play) → stays unloaded
             if (p.id !in Plugins.loaded && PluginRepo.enabled(app, p.id)) { p.onLoad(SpikeHost(app)); Plugins.loaded[p.id] = p; Log.i(TAG, "bundled ${p.id}") }
         }
-        val appCode = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
+        val appCode = io.github.janhurn9400.liquidy.BuildConfig.VERSION_CODE.toLong()
         File(app.filesDir, "plugins").listFiles()?.forEach { idDir ->
             if (idDir.name in Plugins.loaded) return@forEach
             if (PluginRepo.pending(app, idDir.name)) return@forEach // downloaded, waiting for "Activate"
@@ -212,7 +212,6 @@ object PluginInstaller {
 
 /** Host for the spike overlay; the CC/NC hooks get their own host in phases 2/3. */
 class SpikeHost(override val context: Context) : PluginHost {
-    override val appVersionCode: Int =
-        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
+    override val appVersionCode: Int = io.github.janhurn9400.liquidy.BuildConfig.VERSION_CODE
     override fun close() { PluginSpike.showing = null }
 }

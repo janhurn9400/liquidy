@@ -220,7 +220,13 @@ object PluginRepo {
     fun nameRes(id: String) = if (id == CcPlugin.ID) R.string.plugin_cc_name else R.string.plugin_nc_name
     fun aboutRes(id: String) = if (id == CcPlugin.ID) R.string.plugin_cc_about else R.string.plugin_nc_about
 
-    private fun appCode(c: Context) = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
+    /**
+     * The RUNNING code's version — the one the plugins must be compiled against and the one [indexUrl] names. The installed
+     * package's version differs for a moment after an in-app update (the old process still runs): comparing with that
+     * failed with "index is for app 17" (user, 0.12.1).
+     */
+    @Suppress("UNUSED_PARAMETER")
+    private fun appCode(c: Context) = io.github.janhurn9400.liquidy.BuildConfig.VERSION_CODE.toLong()
 
     const val EXTRA_OPEN_PLUGINS = "openPlugins"
     private const val KEY_WANTED = "wanted"
