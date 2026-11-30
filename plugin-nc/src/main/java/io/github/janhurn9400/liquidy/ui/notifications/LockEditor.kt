@@ -71,13 +71,15 @@ private fun text(sp: Float, w: FontWeight = FontWeight.SemiBold, c: Color = Colo
 private fun Modifier.tap(onTap: () -> Unit) = pointerInput(onTap) { detectTapGestures { onTap() } }
 
 /** Dark Liquid Glass chip on black (gallery Customise / +): faint fill, light rim brightest at the top [MEASURED 28.3 s crop]. */
-private fun Modifier.glassChip(shape: androidx.compose.ui.graphics.Shape, rimTint: Color? = null) = this.clip(shape).drawBehind {
+private fun Modifier.glassChip(shape: androidx.compose.ui.graphics.Shape, rimTint: () -> Color? = { null }) = this.clip(shape).drawBehind {
     val o = shape.createOutline(size, layoutDirection, this)
     drawOutline(o, Color.White.copy(alpha = CHIP_FILL))
-    // the top rim catches the light of the wallpaper card above it (user 2026-11-30: green wallpaper → green rim)
-    val top = rimTint?.let { androidx.compose.ui.graphics.lerp(Color.White, it, RIM_TINT) } ?: Color.White
-    drawOutline(o, androidx.compose.ui.graphics.Brush.verticalGradient(0f to top.copy(alpha = 0.6f), 0.45f to Color.White.copy(alpha = 0.08f),
-        1f to Color.White.copy(alpha = 0.28f)), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * density))
+    // the top rim catches the light of the wallpaper card above it (user 2026-11-30: green wallpaper → green rim) — read
+    // per frame, so it follows the cards while the gallery is swiped (user 11-30: it only changed on landing)
+    val top = rimTint()?.let { androidx.compose.ui.graphics.lerp(Color.White, it, RIM_TINT) } ?: Color.White
+    // stronger than first built (user 11-30: "could be more intense")
+    drawOutline(o, androidx.compose.ui.graphics.Brush.verticalGradient(0f to top.copy(alpha = RIM_TOP_ALPHA), RIM_REACH to Color.White.copy(alpha = 0.08f),
+        1f to Color.White.copy(alpha = 0.28f)), style = androidx.compose.ui.graphics.drawscope.Stroke(RIM_WIDTH * density))
 }
 
 /**
@@ -119,7 +121,7 @@ private fun GlassCapsule(label: String, modifier: Modifier, onTap: () -> Unit) {
 
 /** Gallery (long press): title above the card, "Customise" and "+" below it (T-NC.customise… / galleryPlus…). */
 @Composable
-fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt: Float, rimTint: Color?, onAdd: () -> Unit) {
+fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt: Float, rimTint: () -> Color?, onAdd: () -> Unit) {
     // fades in where it is while the card shrinks, done after ≈ 0.18 s (M-NC-CHROME; gallery spring is slower)
     val g = { ((model.gallery.value - GALLERY_FADE_FROM) / GALLERY_FADE_SPAN).coerceIn(0f, 1f) }
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = g() * (1f - model.addNew.value) }) {
@@ -553,7 +555,10 @@ private fun ChooseControl(model: NotificationCenterModel) {
 private const val GALLERY_DOT_DIM = 0.35f   // inactive gallery dots [ESTIMATED]
 private const val FOCUS_GLYPH = 15f        // link glyph in the Focus capsule (pt)
 private const val CHIP_FILL = 0.12f
-private const val RIM_TINT = 0.65f
+private const val RIM_TINT = 0.9f          // how much of the card colour the chip rims take (was 0.65)
+private const val RIM_TOP_ALPHA = 0.9f     // top of the rim (was 0.6)
+private const val RIM_REACH = 0.6f         // share of the chip height the coloured top runs down (was 0.45)
+private const val RIM_WIDTH = 2f           // dp (was 1.6)
 private val ADD_NEW_BG = Color(0xFF1C1C1E)      // [MEASURED visually] 38.2 s: dark grey sheet
 private const val ADD_NEW_FROM = 0.3f           // scale the zoom starts from [MEASURED] 0.45× one frame in
 private const val ADD_NEW_ANCHOR = 0.45f        // start centre: this share of the way from the screen centre to the +

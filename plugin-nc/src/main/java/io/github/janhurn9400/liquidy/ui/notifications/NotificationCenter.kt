@@ -609,7 +609,20 @@ fun NotificationCenter(
             }
         })
     if (g() > 0f) GalleryNeighbours(model, density, screenW, screenH, galleryPitch, homeWall)
-    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = remember(lockWall) { LockWallpapers.bottomTint(lockWall ?: homeWall) },
+    // Customise / + rims take the colour of the card above them — blended between the cards while swiping
+    val faceTints = remember(style.faces, style.current, lockWall) {
+        style.faces.mapIndexed { i, f ->
+            if (i == style.current) LockWallpapers.bottomTint(lockWall ?: homeWall)
+            else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H) ?: homeWall)
+        } + listOf<Color?>(null) // the ADD NEW card
+    }
+    val rimTint = {
+        val pos = (style.current + model.galleryPage.value).coerceIn(0f, (faceTints.size - 1).toFloat())
+        val i = pos.toInt(); val t = pos - i
+        val a = faceTints.getOrNull(i) ?: Color.White; val b = faceTints.getOrNull(i + 1) ?: Color.White
+        androidx.compose.ui.graphics.lerp(a, b, t)
+    }
+    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = rimTint,
         onAdd = { model.openAddNew() })
     AddNewSheet(model, onPick = { model.hide(unlock = false); onAddWallpaper() })
     if (model.editing && model.sheet == null) NewFaceChrome(model)
@@ -1005,6 +1018,8 @@ private fun timeLabel(t: Long): String {
 // drawing constants (look, not layout) [ESTIMATED]
 private const val SETTLED = 0.995f
 private const val GALLERY_FLICK = 0.35f     // pages/s: faster than this turns a page [ESTIMATED]
+private const val TINT_W = 16                // px: small wallpaper copies are enough for the rim colour
+private const val TINT_H = 32
 private const val GALLERY_TURN = 0.25f      // pages dragged that turn a page without a flick [ESTIMATED]
 private const val ADD_NEW_DIM = 0.85f       // the gallery fades towards black behind the growing sheet [MEASURED visually 37.81–37.96 s]
 internal const val GLASS_BLUR_PT = 14f      // height-field blur ≈ half the digit stroke = the refraction zone
