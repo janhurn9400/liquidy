@@ -136,11 +136,13 @@ private fun digitPath(p: Path, ch: Char, x0: Float, y0: Float, w: Float, h: Floa
 @Composable
 fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: Float,
               /** the sheet's own tint (veil / haze), so the band matches the glass next to it */
-              tint: Color = Color.Transparent, drawBackdrop: DrawScope.() -> Unit) {
+              tint: Color = Color.Transparent,
+              /** bottom corner radius (px) — the display's own, see sheetCornerPx */
+              radiusPx: Float = NcLayout.corner.value * density, drawBackdrop: DrawScope.() -> Unit) {
     val shader = remember { RuntimeShader(LENS_SHADER) }
     Canvas(modifier.graphicsLayer {
         shader.setFloatUniform("size", size.width, size.height - below)
-        shader.setFloatUniform("radius", NcLayout.corner.value * density)
+        shader.setFloatUniform("radius", radiusPx)
         shader.setFloatUniform("band", NcLayout.lensBand.value * density)
         shader.setFloatUniform("amount", NcLayout.lensAmount.value * density)
         shader.setFloatUniform("sideBand", NcLayout.lensSideBand.value * density)
@@ -304,14 +306,30 @@ class GlassClockShader {
                                        glass: Float, tint: Color, density: Float) {
         val wall = android.graphics.BitmapShader(wallpaper.asAndroidBitmap(), android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
         wall.setLocalMatrix(android.graphics.Matrix().apply { setTranslate(0f, wallOffsetY) })
+        wall.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
+        shader.setInputShader("wall", wall)
+        setup(m, glass, tint, density)
+        paint.shader = shader
+        drawContext.canvas.nativeCanvas.drawRect(m.bounds.left, m.bounds.top, m.bounds.right, m.bounds.bottom + m.blurPx, paint)
+    }
+
+    /**
+     * The same glass as a RenderEffect over a layer: the clock refracts whatever that layer draws — what really lies
+     * behind the sheet (the app / home while it is pulled, the lock wallpaper once it covers), like the original.
+     */
+    fun effect(m: GlassClockMask, glass: Float, tint: Color, density: Float): android.graphics.RenderEffect {
+        setup(m, glass, tint, density)
+        return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "wall")
+    }
+
+    private fun setup(m: GlassClockMask, glass: Float, tint: Color, density: Float) {
         val mask = android.graphics.BitmapShader(m.mask, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
         mask.setLocalMatrix(android.graphics.Matrix().apply { setScale(MASK_DIV.toFloat(), MASK_DIV.toFloat()) })
         mask.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
         val soft = android.graphics.BitmapShader(m.soft, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
         soft.setLocalMatrix(android.graphics.Matrix().apply { setScale(SOFT_DIV.toFloat(), SOFT_DIV.toFloat()) })
         soft.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
-        wall.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
-        shader.setInputShader("wall", wall); shader.setInputShader("mask", mask); shader.setInputShader("soft", soft)
+        shader.setInputShader("mask", mask); shader.setInputShader("soft", soft)
         val zone = m.blurPx
         val amount = zone * io.github.janhurn9400.liquidy.design.DesignTokens.glassRefractionAmount.value *
             (NcLayout.clockRefractMin.value + (NcLayout.clockRefractMax.value - NcLayout.clockRefractMin.value) * glass)
@@ -325,8 +343,6 @@ class GlassClockShader {
         shader.setFloatUniform("rimAlpha", NcLayout.clockGlassRim.value)
         shader.setFloatUniform("lightAngle", Math.toRadians(io.github.janhurn9400.liquidy.design.DesignTokens.glassLightAngle.value.toDouble()).toFloat())
         shader.setFloatUniform("lightFalloff", io.github.janhurn9400.liquidy.design.DesignTokens.glassLightFalloff.value)
-        paint.shader = shader
-        drawContext.canvas.nativeCanvas.drawRect(m.bounds.left, m.bounds.top, m.bounds.right, m.bounds.bottom + m.blurPx, paint)
     }
 }
 

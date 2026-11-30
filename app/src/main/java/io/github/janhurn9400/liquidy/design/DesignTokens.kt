@@ -597,7 +597,9 @@ object NcLayout {
     val lensRim = tunable("T-NC.lensRim", "Sheet edge: rim light", "Notification Center", 0.35f, 0f, 1f)
     val haze = tunable("T-NC.haze", "Sheet: lighter than behind", "Notification Center", 0.04f, 0f, 0.3f) // [MEASURED] ≈ +8 levels
     val buttonY = tunable("T-NC.buttonY", "Flashlight/camera: centre from the bottom", "Notification Center", 79f, 30f, 140f, "pt") // [MEASURED] 795 / 874
-    // 58 pt: fitted to the curved edge over an app (2026-11-30, 175 px circle) — earlier 45 pt was judged by eye
+    // 58 pt: fitted to the curved edge over an app (2026-11-30, 175 px circle) — earlier 45 pt was judged by eye. Only
+    // the fallback: the sheet uses the display's own corner radius when the device reports one (the original's sheet
+    // snaps into the phone's corners)
     val corner = tunable("T-NC.corner", "Sheet: bottom corner radius", "Notification Center", 58f, 0f, 80f, "pt")  // [MEASURED]
     // pulled over an app: the app below the sheet dims with the edge position, 0 → 34 % black, full at 220 pt [MEASURED]
     val dimMax = tunable("T-NC.dimMax", "Over an app: dimming below the sheet", "Notification Center", 0.34f, 0f, 0.8f)

@@ -492,6 +492,10 @@ morph timing, ring stroke width, spinner speed and whether the store button show
   - closing / partial pulls (29–36 s): the sheet rises with the NC's own wallpaper below (as implemented); flashlight /
     camera ride with it; the clock moves with the sheet and fades — full while the edge is below ≈ ¾, gone above
     ≈ 40 % (M-NC.clockFrom / clockTo, also used for opening: in from ≈ ⅓).
+  - the sheet's bottom corners snap into the phone's own display corners (user): we use the radius the device reports
+    (Display/WindowInsets.getRoundedCorner, Android 12+; emulator 85 px), T-NC.corner 58 pt only as fallback.
+  - while pulled, the glass clock and the edge lens bend what really lies behind (app / home), crossfading to the lock
+    wallpaper with M-NC.cover — like the original (user 11-30).
   Applied 2026-11-30: dimming below the sheet over an app (T-NC.dimMax / dimFull), grey veil + faint wash (the
   measured "wash" was mostly the side lens — corrected), lens on all edges (T-NC.lensSide…), bottom band 27 pt with a
   stronger rim mirror (lensAmount 14 pt), fringes 0.15, corners 58 pt, clock fade with the pull. Lens amounts are

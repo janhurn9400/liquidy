@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -385,9 +387,13 @@ fun NotificationCenter(
     // how far the NC's own wallpaper covers the sheet (M-NC.cover): 0 while it is clear glass, 1 once arrived
     val sheetCover = { if (model.covered) 1f else ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f) }
     // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
-    val sheetShape = remember(screenW, screenH) {
+    // the sheet's bottom corners snap into the display's own rounded corners like on the original: the radius the
+    // device reports (Android 12+), else T-NC.corner (measured on the user's phone)
+    val view = androidx.compose.ui.platform.LocalView.current
+    val cornerPx = remember(view, density) { sheetCornerPx(view, density) }
+    val sheetShape = remember(screenW, screenH, cornerPx) {
         GenericShape { size, _ ->
-            val r = NcLayout.corner.value * density
+            val r = cornerPx
             addRoundRect(RoundRect(0f, -size.height, size.width, size.height,
                 topLeftCornerRadius = CornerRadius.Zero, topRightCornerRadius = CornerRadius.Zero,
                 bottomLeftCornerRadius = CornerRadius(r), bottomRightCornerRadius = CornerRadius(r)))
@@ -413,7 +419,7 @@ fun NotificationCenter(
         val edge = p().coerceAtLeast(0f) * size.height
         val a = NcLayout.dimMax.value * (edge / (NcLayout.dimFull.value * density)).coerceIn(0f, 1f)
         if (a > 0f) {
-            val r = NcLayout.corner.value * density
+            val r = cornerPx
             drawRect(Color.Black.copy(alpha = a), Offset(0f, edge), Size(size.width, size.height - edge))
             // beside the rounded corners: dimmed like below, and black once the lock screen covers (on a phone the
             // display's own round corners hide this; the square emulator showed the app there)
@@ -518,15 +524,27 @@ fun NotificationCenter(
             val belowPx = (NcLayout.lensAmount.value + 8f) * density
             // only while the sheet moves: settled, it covers the home and there is nothing to bend
             if (!model.editing) SheetLens(
-                // fades out as the lock wallpaper covers the sheet: it bends what is behind, which is hidden by then
-                // (the sides kept showing the light app as a white rim around the opened lock screen)
-                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f - sheetCover() }.fillMaxWidth()
+                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(((sheetH + belowPx) / density).dp),
-                density, bandTopY = { (p() - 1f) * sheetH }, below = belowPx,
+                density, bandTopY = { (p() - 1f) * sheetH }, below = belowPx, radiusPx = cornerPx,
                 tint = if (overApp) Color.Black.copy(alpha = NcLayout.appVeil.value) else Color.White.copy(alpha = NcLayout.haze.value),
                 // home hidden (closing from open): the edge bends only the wallpaper, not the home's dots / dock
-                drawBackdrop = { if (model.homeHidden) drawImage(belowWall) else drawBackdrop() })
-            ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * sheetH }) {
+                drawBackdrop = {
+                    if (model.homeHidden) drawImage(belowWall) else drawBackdrop()
+                    // what the sheet itself shows there: the lock wallpaper fading in on top (M-NC.cover) — without it the
+                    // band showed only the light app while the sheet beside it already showed the wallpaper (a light rim)
+                    val cv = sheetCover()
+                    if (cv > 0f) drawImage(wallpaper, alpha = cv)
+                })
+            ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * sheetH },
+                // while pulled the digits bend the app / home behind, then the lock wallpaper as it covers (user 11-30)
+                behind = if (model.editing) null else ({
+                    translate(0f, -(p() - 1f) * sheetH) {
+                        if (model.homeHidden) drawImage(belowWall) else drawBackdrop()
+                        val cv = sheetCover()
+                        if (cv > 0f) drawImage(wallpaper, alpha = cv)
+                    }
+                })) {
                 // fades with the sheet: in from ≈ ⅓ of the pull, full at ≈ ¾ (M-NC.clockFrom / clockTo)
                 val pull = ((p() - Motion.ncClockFrom.value) / (Motion.ncClockTo.value - Motion.ncClockFrom.value)).coerceIn(0f, 1f)
                 if (model.editing) 1f
@@ -582,7 +600,9 @@ fun NotificationCenter(
 }
 
 @Composable
-private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpaper: ImageBitmap, wallTop: () -> Float, alpha: () -> Float) {
+private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpaper: ImageBitmap, wallTop: () -> Float,
+                         /** draws what really lies behind the clock (sheet coordinates); null = the wallpaper only */
+                         behind: (DrawScope.() -> Unit)? = null, alpha: () -> Float) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000L - now % 1000L) } }
     val context = LocalContext.current
@@ -615,9 +635,15 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
             topLeft = Offset((size.width - dl.size.width) / 2, NcLayout.dateTop.value * density - dateCapTop))
         // clock in the chosen face: Liquid Glass refracting the wallpaper, or solid colour (LockStyle)
         val m = glassMask
-        if (m != null) with(glassShader) { drawGlassClockShader(m, wallpaper, wallTop(), style.tone, style.clockColour, density) }
+        if (m != null) { if (behind == null) with(glassShader) { drawGlassClockShader(m, wallpaper, wallTop(), style.tone, style.clockColour, density) } }
         else drawLockClock(time, measurer, density, size.width / 2, clockTop, NcLayout.clockHeight.value * density, avail)
     }
+    // glass clock over what really lies behind: a layer drawing it, refracted through the digits (RenderEffect)
+    val m = glassMask
+    if (m != null && behind != null) Canvas(Modifier.fillMaxSize().graphicsLayer {
+        this.alpha = alpha()
+        renderEffect = with(glassShader) { effect(m, style.tone, style.clockColour, density) }.asComposeRenderEffect()
+    }) { behind() }
 }
 
 @Composable
@@ -976,3 +1002,12 @@ private val SEND_BLUE = Color(0xFF0A84FF)
 
 /** Debug-only switches for comparing against the reference video. */
 object NcDebug { var stripes by mutableStateOf(false) }
+
+/** The display's bottom-left corner radius in px as the device reports it (Android 12+), else T-NC.corner. */
+internal fun sheetCornerPx(view: android.view.View, density: Float): Float {
+    val reported = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+        (view.rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)
+            ?: view.display?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT))?.radius ?: 0
+    else 0
+    return if (reported > 0) reported.toFloat() else NcLayout.corner.value * density
+}
