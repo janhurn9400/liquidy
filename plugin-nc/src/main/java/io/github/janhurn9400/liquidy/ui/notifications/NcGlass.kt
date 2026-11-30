@@ -126,9 +126,10 @@ private fun digitPath(p: Path, ch: Char, x0: Float, y0: Float, w: Float, h: Floa
 // ── Sheet edge lens ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The thick glass at the sheet's bottom edge (T-NC.lens…): draws what lies behind the sheet ([drawBackdrop], screen
- * coordinates) through one AGSL shader that refracts what lies under the edge (sampled inwards like our other Liquid
- * Glass — no squeezing), splits the colours a little at the rim
+ * The thick glass along the sheet's edges (T-NC.lens…): the bottom band, the corners and both sides over the whole
+ * height. Draws what lies behind the sheet ([drawBackdrop], screen coordinates) through one AGSL shader that refracts
+ * what lies under the edge (sampled inwards like our other Liquid Glass, so content is pulled outward and mirrored
+ * compressed at the rim), splits the colours inside the band
  * and adds the rim light. [bandTopY] = screen y of this layer's top; the edge (layer's bottom minus [below]) is where
  * the sheet ends. Outside the sheet the shader is transparent.
  */
@@ -140,6 +141,8 @@ fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: 
         shader.setFloatUniform("radius", NcLayout.corner.value * density)
         shader.setFloatUniform("band", NcLayout.lensBand.value * density)
         shader.setFloatUniform("amount", NcLayout.lensAmount.value * density)
+        shader.setFloatUniform("sideBand", NcLayout.lensSideBand.value * density)
+        shader.setFloatUniform("sideAmount", NcLayout.lensSideAmount.value * density)
         shader.setFloatUniform("fringe", NcLayout.lensFringe.value)
         shader.setFloatUniform("rim", NcLayout.lensRim.value)
         shader.setFloatUniform("rimW", RIM_PX_PT * density)
@@ -153,8 +156,10 @@ private const val LENS_SHADER = """
 uniform shader content;
 uniform float2 size;     // width, edge y (layer coordinates)
 uniform float radius;
-uniform float band;
+uniform float band;        // bottom edge
 uniform float amount;
+uniform float sideBand;    // side edges (whole height)
+uniform float sideAmount;
 uniform float fringe;
 uniform float rim;
 uniform float rimW;
@@ -169,13 +174,17 @@ half4 main(float2 c) {
     float d = sd(c);
     if (d > 1.0) return half4(0.0);
     float aa = clamp(0.5 - d, 0.0, 1.0);
-    if (-d >= band) return half4(0.0);   // deeper inside: the plain sheet (drawn below this layer)
     float e = 1.0;
     float2 g = float2(sd(c + float2(e, 0.0)) - sd(c - float2(e, 0.0)), sd(c + float2(0.0, e)) - sd(c - float2(0.0, e)));
     float gl = length(g);
     g = gl > 0.0001 ? g / gl : float2(0.0, 1.0);
-    float x = 1.0 - (-min(d, 0.0)) / band;           // 0 deep … 1 at the edge
-    float k = (1.0 - sqrt(max(1.0 - x * x, 0.0))) * amount;
+    // bottom edge vs sides (the corners blend): each has its own band depth and strength
+    float by = abs(g.y);
+    float bnd = mix(sideBand, band, by);
+    if (-d >= bnd) return half4(0.0);   // deeper inside: the plain sheet (drawn below this layer)
+    float x = 1.0 - (-min(d, 0.0)) / bnd;            // 0 deep … 1 at the edge
+    // the steep end of this curve samples further in than the pixel moves: a compressed mirror at the rim
+    float k = (1.0 - sqrt(max(1.0 - x * x, 0.0))) * mix(sideAmount, amount, by);
     float2 o = -g * k;   // inwards, like our Liquid Glass (WallpaperGlass: Kyant passes the amount negated)
     half4 s0 = content.eval(c + o * (1.0 + fringe));
     half4 s1 = content.eval(c + o);

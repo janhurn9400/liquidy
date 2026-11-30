@@ -384,6 +384,10 @@ object Motion {
     val ncCommit = tunable("M-NC.commit", "Opens from progress", "Notification Center", 0.45f, 0.1f, 0.9f) // [ESTIMATED]
     // the home stays visible through the sheet while it moves and is gone in ≈ 2 frames as the sheet arrives (10.44–10.47 s)
     val ncCover = tunable("M-NC.cover", "Home hidden from progress", "Notification Center", 0.93f, 0.5f, 1f) // [MEASURED]
+    // the clock fades with the sheet: in from ≈ ⅓ of the pull, full at ≈ ¾; closing likewise gone below ≈ 40 %
+    // (over an app, 2026-11-30, opening 1.0–2.5 s / closing 29–36 s) [MEASURED visually]
+    val ncClockFrom = tunable("M-NC.clockFrom", "Clock appears from progress", "Notification Center", 0.35f, 0f, 1f)
+    val ncClockTo = tunable("M-NC.clockTo", "Clock full from progress", "Notification Center", 0.75f, 0f, 1f)
     // closing: below the rising sheet only the wallpaper; the icons zoom in once it has left (11.77 → 11.9 s)
     val ncUnlockAt = tunable("M-NC.unlockAt", "Home icons zoom in below progress", "Notification Center", 0.12f, 0f, 0.6f) // [MEASURED]
     // stacks expanding / collapsing — not in the recording (no notifications were shown) [ESTIMATED]

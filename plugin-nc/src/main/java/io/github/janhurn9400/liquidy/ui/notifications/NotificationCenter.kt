@@ -398,6 +398,12 @@ fun NotificationCenter(
     if (model.homeHidden) Box(Modifier.fillMaxSize().drawBehind { drawImage(belowWall) })
     // black at once (the original: 27.87 s) — a fade let the home's dock flash around the shrinking card
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (g() > 0f) 1f else 0f }.background(Color.Black))
+    // pulled over an app: what lies below the sheet dims with the edge position (T-NC.dimMax / dimFull)
+    if (overApp) Box(Modifier.fillMaxSize().drawBehind {
+        val edge = p().coerceAtLeast(0f) * size.height
+        val a = NcLayout.dimMax.value * (edge / (NcLayout.dimFull.value * density)).coerceIn(0f, 1f)
+        if (a > 0f) drawRect(Color.Black.copy(alpha = a), Offset(0f, edge), Size(size.width, size.height - edge))
+    })
     Box(
         Modifier
             .fillMaxSize()
@@ -470,23 +476,34 @@ fun NotificationCenter(
                     if (cover > 0f) {
                         translate(0f, -ty) { drawImage(wallpaper, alpha = cover) }
                     }
-                    // the glass is a little lighter than what lies behind it (T-NC.haze)
-                    drawRect(Color.White.copy(alpha = NcLayout.haze.value), Offset(0f, -size.height), Size(size.width, size.height * 2))
+                    if (overApp && cover < 1f) {
+                        // over an app: a faint grey veil, and a white wash towards the edge (T-NC.appVeil / wash…)
+                        drawRect(Color.Black.copy(alpha = NcLayout.appVeil.value * (1f - cover)), Offset(0f, -size.height), Size(size.width, size.height * 2))
+                        val wh = NcLayout.washH.value * density
+                        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = 0f), 1f to Color.White.copy(alpha = NcLayout.washMax.value * (1f - cover)),
+                            startY = size.height - wh, endY = size.height), Offset(0f, size.height - wh), Size(size.width, wh))
+                    } else {
+                        // the glass is a little lighter than what lies behind it (T-NC.haze)
+                        drawRect(Color.White.copy(alpha = NcLayout.haze.value), Offset(0f, -size.height), Size(size.width, size.height * 2))
+                    }
                 }
         ) {
             // thick glass along the bottom edge: bends the home behind, rim light, slight colour fringe (T-NC.lens…)
-            val bandPx = NcLayout.lensBand.value * density
+            // the whole sheet height: the sides refract too (T-NC.lensSide…), not only the bottom band
             val belowPx = (NcLayout.lensAmount.value + 8f) * density
             // only while the sheet moves: settled, it covers the home and there is nothing to bend
             if (!model.editing) SheetLens(
-                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth().height(((bandPx + belowPx) / density).dp).offset { androidx.compose.ui.unit.IntOffset(0, (screenH - bandPx).toInt()) },
-                density, bandTopY = { (screenH - bandPx) + (p() - 1f) * screenH }, below = belowPx,
+                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth().height(((screenH + belowPx) / density).dp),
+                density, bandTopY = { (p() - 1f) * screenH }, below = belowPx,
                 // home hidden (closing from open): the edge bends only the wallpaper, not the home's dots / dock
                 drawBackdrop = { if (model.homeHidden) drawImage(belowWall) else drawBackdrop() })
             ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * screenH }) {
+                // fades with the sheet: in from ≈ ⅓ of the pull, full at ≈ ¾ (M-NC.clockFrom / clockTo)
+                val pull = ((p() - Motion.ncClockFrom.value) / (Motion.ncClockTo.value - Motion.ncClockFrom.value)).coerceIn(0f, 1f)
                 if (model.editing) 1f
                 else if (listState.firstVisibleItemIndex > 0) 0f
-                else (1f - listState.firstVisibleItemScrollOffset / (CLOCK_FADE * density)).coerceIn(0f, 1f)
+                else (1f - listState.firstVisibleItemScrollOffset / (CLOCK_FADE * density)).coerceIn(0f, 1f) * pull
             }
             LockWidgetRow(model, widgetsTopPt)
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {

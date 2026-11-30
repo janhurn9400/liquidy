@@ -585,13 +585,28 @@ object NcLayout {
     val clockBody = tunable("T-NC.clockBody", "Clock: glass body opacity", "Notification Center", 0.55f, 0f, 1f) // [ESTIMATED]
     // the sheet's bottom edge is thick glass: a band that bends what lies behind, light rim, slight colour fringe
     // [MEASURED visually] 9.95 / 10.15 s crops: corners ≈ 45 pt, band ≈ 40 pt, warm/cool fringe on the curved edge
-    val lensBand = tunable("T-NC.lensBand", "Sheet edge: refracting band", "Notification Center", 30f, 0f, 120f, "pt")
-    val lensAmount = tunable("T-NC.lensAmount", "Sheet edge: refraction", "Notification Center", 10f, 0f, 80f, "pt")
-    val lensFringe = tunable("T-NC.lensFringe", "Sheet edge: colour fringe", "Notification Center", 0.05f, 0f, 0.5f)
+    // 2026-11-30 over an app (ScreenRecording 12-54-46, RESEARCH "Notification Center pulled over an app"): bottom band
+    // ≈ 27 pt with a compressed mirror in the last ≈ 5 pt (stronger refraction), rainbow fringes inside the band; the
+    // side edges pull content outward over the whole height (≈ 5 pt shift 11 pt from the side) [MEASURED / amounts fitted]
+    val lensBand = tunable("T-NC.lensBand", "Sheet edge: refracting band", "Notification Center", 27f, 0f, 120f, "pt")
+    val lensAmount = tunable("T-NC.lensAmount", "Sheet edge: refraction", "Notification Center", 14f, 0f, 80f, "pt")
+    val lensSideBand = tunable("T-NC.lensSideBand", "Sheet sides: refracting band", "Notification Center", 30f, 0f, 120f, "pt")
+    val lensSideAmount = tunable("T-NC.lensSideAmount", "Sheet sides: refraction", "Notification Center", 20f, 0f, 80f, "pt")
+    val lensFringe = tunable("T-NC.lensFringe", "Sheet edge: colour fringe", "Notification Center", 0.15f, 0f, 0.5f)
     val lensRim = tunable("T-NC.lensRim", "Sheet edge: rim light", "Notification Center", 0.35f, 0f, 1f)
     val haze = tunable("T-NC.haze", "Sheet: lighter than behind", "Notification Center", 0.04f, 0f, 0.3f) // [MEASURED] ≈ +8 levels
     val buttonY = tunable("T-NC.buttonY", "Flashlight/camera: centre from the bottom", "Notification Center", 79f, 30f, 140f, "pt") // [MEASURED] 795 / 874
-    val corner = tunable("T-NC.corner", "Sheet: bottom corner radius", "Notification Center", 45f, 0f, 80f, "pt")  // [MEASURED visually] 10.15 s
+    // 58 pt: fitted to the curved edge over an app (2026-11-30, 175 px circle) — earlier 45 pt was judged by eye
+    val corner = tunable("T-NC.corner", "Sheet: bottom corner radius", "Notification Center", 58f, 0f, 80f, "pt")  // [MEASURED]
+    // pulled over an app: the app below the sheet dims with the edge position, 0 → 34 % black, full at 220 pt [MEASURED]
+    val dimMax = tunable("T-NC.dimMax", "Over an app: dimming below the sheet", "Notification Center", 0.34f, 0f, 0.8f)
+    val dimFull = tunable("T-NC.dimFull", "Over an app: full dimming at edge", "Notification Center", 220f, 20f, 600f, "pt")
+    // inside the sheet over an app: a faint grey veil (240 → 234) instead of T-NC.haze, and only a faint white wash over
+    // the last ≈ 80 pt (the 240 → 247–252 measured in the grey side margin was mostly the side lens pulling the white
+    // card outward — text in the band stays dark and sharp, 2.90 s) [MEASURED 1.77 s / corrected 2026-11-30]
+    val appVeil = tunable("T-NC.appVeil", "Over an app: grey veil in the sheet", "Notification Center", 0.025f, 0f, 0.3f)
+    val washH = tunable("T-NC.washH", "Over an app: white wash height above the edge", "Notification Center", 80f, 0f, 200f, "pt")
+    val washMax = tunable("T-NC.washMax", "Over an app: white wash at the edge", "Notification Center", 0.12f, 0f, 1f)
     val rim = tunable("T-NC.rim", "Sheet: light band at the bottom edge", "Notification Center", 26f, 0f, 80f, "pt") // [ESTIMATED]
     val grab = tunable("T-NC.grab", "Sheet edge below the finger", "Notification Center", 56f, 0f, 160f, "pt")    // [ESTIMATED]
     val edgeZone = tunable("T-NC.closeZone", "Swipe up from the bottom closes", "Notification Center", 120f, 40f, 300f, "pt") // [ESTIMATED]

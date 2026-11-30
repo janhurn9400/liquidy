@@ -489,4 +489,10 @@ morph timing, ring stroke width, spinner speed and whether the store button show
     edge) it reverses — the card edge appears further IN (37–126 px), part of the compressed mirror at the rim. On a
     short sheet (edge ≈ 570 px) the corner zone covers the whole side: the "S" of the app's large title next to the
     left edge curls into a mirrored, rainbow-fringed hook. [MEASURED frames 1.0–3.7 s at 10 fps]
-  Still open: clock fade-in curve (white digits over a light app are hard to measure), closing / partial pulls up.
+  - closing / partial pulls (29–36 s): the sheet rises with the NC's own wallpaper below (as implemented); flashlight /
+    camera ride with it; the clock moves with the sheet and fades — full while the edge is below ≈ ¾, gone above
+    ≈ 40 % (M-NC.clockFrom / clockTo, also used for opening: in from ≈ ⅓).
+  Applied 2026-11-30: dimming below the sheet over an app (T-NC.dimMax / dimFull), grey veil + faint wash (the
+  measured "wash" was mostly the side lens — corrected), lens on all edges (T-NC.lensSide…), bottom band 27 pt with a
+  stronger rim mirror (lensAmount 14 pt), fringes 0.15, corners 58 pt, clock fade with the pull. Lens amounts are
+  fitted by eye, not yet checked frame by frame against the video with matching content.
