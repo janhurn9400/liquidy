@@ -17,7 +17,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "PLUGIN_TEST_KEY", "true")
+        }
         release {
+            // Plugins signed with the public TEST key (tools/plugin-keys) are refused unless built with -PpluginTestKey
+            buildConfigField("boolean", "PLUGIN_TEST_KEY", (findProperty("pluginTestKey") != null).toString())
             isMinifyEnabled = false
             // Published APKs are release builds (AOT-optimised, much smoother than debug: ~40 % → ~9 % janky frames when
             // pulling down search on a Snapdragon 780G). Signed with the same key as the earlier debug releases so they
@@ -32,10 +37,21 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+    // Liquidy plugins (docs/PLUGINS.md): debug builds compile the plugin sources straight into the app (edit → build →
+    // install as before); release builds leave them out and download them as signed ZIPs. -PbundlePlugins=false
+    // builds a debug app without them (to test the download path). -Pplay: Play Store build — Play forbids
+    // downloading code, so the plugins are compiled in (also in release) and Settings › Plugins only switches them.
+    val play = findProperty("play") != null
+    defaultConfig.buildConfigField("boolean", "PLAY", play.toString())
+    val pluginSources = listOf("../plugin-nc/src/main/java", "../plugin-cc/src/main/java")
+    if (play) pluginSources.forEach { sourceSets.getByName("main").kotlin.srcDir(it) }
+    else if ((findProperty("bundlePlugins") as String?)?.toBoolean() != false) pluginSources.forEach { sourceSets.getByName("debug").kotlin.srcDir(it) }
 }
 
 dependencies {
+    implementation(project(":core"))
     compileOnly(project(":hiddenapi")) // internal animation classes, only used with the Animation Module
     implementation(libs.core.ktx)
     implementation(libs.activity.compose)

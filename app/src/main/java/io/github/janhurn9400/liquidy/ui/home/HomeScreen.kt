@@ -664,7 +664,7 @@ fun HomeScreen(
             val stackEdit = (model.stackEdit.value * 4f).coerceIn(0f, 1f) * DesignTokens.folderBgBlur.value
             val config = model.widgetConfig.value * DesignTokens.folderBgBlur.value // widget settings: home screen blurred
             // Duo unfolded: the Control Center blurs only the right page itself (its backdrop), not the whole window
-            val control = if (geo.duo && geo.unfolded) 0f else model.control.progress.value.coerceIn(0f, 1f) * DesignTokens.ccBlur.value
+            val control = if (geo.duo && geo.unfolded) 0f else (model.control?.shown ?: 0f).coerceIn(0f, 1f) * DesignTokens.ccBlur.value
             if (io.github.janhurn9400.liquidy.tuning.DebugOptions.blurOff) return 0f
             return maxOf(pf * DesignTokens.folderBgBlur.value, if (withSearch) searchBlur else 0f, cat, today, stackEdit, config, control) * density
         }
@@ -987,7 +987,7 @@ fun HomeScreen(
             // Unlock (M-UNLOCK): pill/dots fly in like the items, around their own centre
             Box(Modifier.fillMaxSize().graphicsLayer {
                 // the pill lives outside the blurred home layer → blur it with the Control Center behind which it lies
-                val ccb = model.control.progress.value.coerceIn(0f, 1f) * DesignTokens.ccBlur.value * density
+                val ccb = (model.control?.shown ?: 0f).coerceIn(0f, 1f) * DesignTokens.ccBlur.value * density
                 renderEffect = if (ccb > 0.5f) BlurEffect(ccb, ccb, TileMode.Decal) else null
                 if (model.unlockT == Float.MAX_VALUE) return@graphicsLayer
                 val cy = geo.pillTop + DesignTokens.pillHeight.value * density / 2; val cx = w / 2
@@ -1354,7 +1354,7 @@ fun HomeScreen(
                                         hit is Hit.Badge && isWidget(hit.key) -> model.removeWidget(hit.key)
                                         hit is Hit.Badge -> model.pendingRemoval = hit.key
                                         hit is Hit.EditDone -> model.exitEdit()
-                                        hit is Hit.DuoStatus -> model.control.show()
+                                        hit is Hit.DuoStatus -> model.control?.show() ?: io.github.janhurn9400.liquidy.data.SystemControls.expandQuickSettings(view.context)
                                         hit is Hit.PageDots -> openOverview()
                                         hit is Hit.EditCustomize -> model.openEditMenu(duo = geo.duo)
                                         hit is Hit.Icon && model.editing && io.github.janhurn9400.liquidy.ui.widgets.hasWidgetConfig(model.widgets[hit.key]) ->
@@ -1393,8 +1393,8 @@ fun HomeScreen(
                                     }
                                     Mode.Drag -> iconDragEnd()
                                     Mode.Vertical -> model.searchRelease()
-                                    Mode.Control -> model.control.release(tracker.calculateVelocity().y / density)
-                                    Mode.Notifications -> model.notifications.release(tracker.calculateVelocity().y / density, h / density)
+                                    Mode.Control -> model.control?.release(tracker.calculateVelocity().y / density)
+                                    Mode.Notifications -> model.notifications?.release(tracker.calculateVelocity().y / density, h / density)
                                     Mode.LibPull -> model.libListRelease()
                                     Mode.Resize -> model.endResize(geo)
                                     Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
@@ -1459,14 +1459,19 @@ fun HomeScreen(
                                             // App Library: scroll vertically; otherwise pull down → search
                                             mode = when {
                                                 // Pull down from the top right edge → Control Center (iOS: right of the island)
-                                                hit is Hit.DuoStatus && acc.y > 0 -> Mode.Control
+                                                // (without the CC plugin: Android's quick settings)
+                                                hit is Hit.DuoStatus && acc.y > 0 ||
                                                 acc.y > 0 && !model.editing && down.position.x > w / 2 &&
-                                                    down.position.y < DesignTokens.ccEdgeZone.value * density -> Mode.Control
+                                                    down.position.y < DesignTokens.ccEdgeZone.value * density ->
+                                                    if (model.control != null) Mode.Control
+                                                    else { io.github.janhurn9400.liquidy.data.SystemControls.expandQuickSettings(view.context); Mode.Consumed }
                                                 // …top left → our Notification Center (iOS: left of the island)
                                                 // (with Android's status bar shown, its own strip belongs to Android → the zone starts below it)
                                                 acc.y > 0 && !model.editing && down.position.y < DesignTokens.ccEdgeZone.value * density +
                                                     (if (io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled) 0f else statusBarPx.toFloat()) -> {
-                                                    model.notifications.pull(change.position.y / density, h / density); Mode.Notifications
+                                                    // without the NC plugin: Android's own notification shade
+                                                    model.notifications?.let { it.pull(change.position.y / density, h / density); Mode.Notifications }
+                                                        ?: run { io.github.janhurn9400.liquidy.data.SystemControls.expandNotifications(view.context); Mode.Consumed }
                                                 }
                                                 // Pull down at the very top → A–Z list (recording2 10.1 s); otherwise scroll
                                                 hit is Hit.Library && acc.y > 0 && model.libraryScroll.value <= LIB_PULL_TOP && pager.position.value.let { abs(it - (libIndexNow() - geo.pagesVisible + 1)) < 0.01f } -> {
@@ -1534,8 +1539,8 @@ fun HomeScreen(
                                     val c = Motion.rubberBandC.value
                                     model.searchPull((pull * d * c) / (d + c * pull))
                                 }
-                                Mode.Notifications -> model.notifications.pull(change.position.y / density, h / density)
-                                Mode.Control -> model.control.pull((change.position.y - down.position.y - slop).coerceAtLeast(0f) / density, h / density)
+                                Mode.Notifications -> model.notifications?.pull(change.position.y / density, h / density)
+                                Mode.Control -> model.control?.pull((change.position.y - down.position.y - slop).coerceAtLeast(0f) / density, h / density)
                                 Mode.Drag -> iconDragMove(change.position)
                                 else -> Unit
                             }
@@ -1554,7 +1559,7 @@ fun HomeScreen(
                 val folder = ((model.openFolder?.progress?.value ?: 0f) / 0.3f).coerceIn(0f, 1f)
                 alpha = (1f - folder) * (if (geo.duo) 1f else 1f - model.searchOpenAmount.value.coerceIn(0f, 1f)) *
                     // the Control Center has its own status row; on the Duo it takes over the status column (drawn there)
-                    (if (geo.duo) (if (model.control.visible) 0f else 1f) else 1f - model.control.progress.value.coerceIn(0f, 1f)) *
+                    (if (geo.duo) (if (model.control?.visible == true) 0f else 1f) else 1f - (model.control?.shown ?: 0f).coerceIn(0f, 1f)) *
                     // app open/close: the floating symbols (data/StatusOverlay) carry them from/to the app pose meanwhile
                     (if (geo.duo && !io.github.janhurn9400.liquidy.data.StatusOverlay.homeOwnsSymbols) 0f else 1f)
             }) {
@@ -1780,18 +1785,24 @@ fun HomeScreen(
         }
 
         // ── Notification Center ─────────────────────────────────────────────────────
-        io.github.janhurn9400.liquidy.ui.notifications.NotificationCenter(model.notifications, density, w, h, wallpaper,
-            iconFor = { pkg, user -> model.apps.values.firstOrNull { it.component.packageName == pkg && it.user == user }?.icon },
-            drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer) },
-            onAddWallpaper = { model.wallpaperEditorOpen = true })
-        if (model.notifications.open) androidx.activity.compose.BackHandler { model.notifications.back(view.context) }
+        model.notifications?.let { nc ->
+            nc.Content(density, w, h, wallpaper,
+                iconFor = { pkg, user -> model.apps.values.firstOrNull { it.component.packageName == pkg && it.user == user }?.icon },
+                // the glass edge bends what is really behind: the settings page when it is open
+                drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer); if (model.settingsOpen) drawLayer(settingsLayer) },
+                onAddWallpaper = { model.wallpaperEditorOpen = true },
+                overApp = model.settingsOpen)
+            if (nc.open) androidx.activity.compose.BackHandler { nc.back(view.context) }
+        }
 
         // ── Control Center (above everything) ──────────────────────────────────────
-        io.github.janhurn9400.liquidy.ui.control.ControlCenter(model.control, density, w, h,
-            duo = geo.duo, unfolded = geo.unfolded, statusColumnX = w - DUO_STATUS_FROM_RIGHT * density,
-            statusBase = if (model.settingsOpen) Color.Black else Color.White,
-            drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer); if (model.settingsOpen) drawLayer(settingsLayer) })
-        if (model.control.open) androidx.activity.compose.BackHandler { model.control.back() }
+        model.control?.let { cc ->
+            cc.Content(density, w, h,
+                duo = geo.duo, unfolded = geo.unfolded, statusColumnX = w - DUO_STATUS_FROM_RIGHT * density,
+                statusBase = if (model.settingsOpen) Color.Black else Color.White,
+                drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer); if (model.settingsOpen) drawLayer(settingsLayer) })
+            if (cc.open) androidx.activity.compose.BackHandler { cc.back() }
+        }
     }
     } // end CompositionLocalProvider
 }
@@ -2190,8 +2201,10 @@ val LocalHomeSnapshot = androidx.compose.runtime.staticCompositionLocalOf<HomeSn
 
 /**
  * Opens the Control Center from on top of a full-screen sheet (settings …) with the same gestures as on the home screen:
- * pull down from the top-right edge zone (T-CC.edge), on Duo also from the status column (or tap it). Observes on the
- * Initial pass and only takes over once the finger clearly moves down — taps (e.g. a close button there) pass through.
+ * pull down from the top-right edge zone (T-CC.edge), on Duo also from the status column (or tap it); the top-left
+ * zone opens the Notification Center (so the gesture hint after activating a plugin can be tried right there).
+ * Observes on the Initial pass and only takes over once the finger clearly moves down — taps (e.g. a close button
+ * there) pass through.
  */
 private fun Modifier.controlCenterPull(model: HomeModel, geo: HomeGeometry, w: Float, h: Float, density: Float): Modifier =
     this.pointerInput(geo, w, h) {
@@ -2200,8 +2213,12 @@ private fun Modifier.controlCenterPull(model: HomeModel, geo: HomeGeometry, w: F
             val p = down.position
             val inStatus = geo.duo && abs(p.x - (w - DUO_STATUS_FROM_RIGHT * density)) < DUO_STATUS_HIT_HALF_W * density &&
                 p.y < DUO_STATUS_HIT_BOTTOM * density
-            val inEdge = p.x > w / 2 && p.y < DesignTokens.ccEdgeZone.value * density
-            if (!inStatus && !inEdge) return@awaitEachGesture
+            val inTop = p.y < DesignTokens.ccEdgeZone.value * density
+            val inEdge = p.x > w / 2 && inTop
+            val inNc = !inStatus && p.x <= w / 2 && inTop
+            if (!inStatus && !inEdge && !inNc) return@awaitEachGesture
+            val control = if (inNc) null else (model.control ?: return@awaitEachGesture) // no CC plugin
+            val nc = if (inNc) (model.notifications ?: return@awaitEachGesture) else null    // no NC plugin
             val slop = viewConfiguration.touchSlop
             val tracker = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
             var pulling = false
@@ -2211,14 +2228,16 @@ private fun Modifier.controlCenterPull(model: HomeModel, geo: HomeGeometry, w: F
                 tracker.addPointerInputChange(ch)
                 val d = ch.position - down.position
                 if (!ch.pressed) {
-                    if (pulling) model.control.release(tracker.calculateVelocity().y / density)
-                    else if (inStatus && d.getDistance() < slop) { ch.consume(); model.control.show() }
+                    val v = tracker.calculateVelocity().y / density
+                    if (pulling) { control?.release(v); nc?.release(v, h / density) }
+                    else if (inStatus && d.getDistance() < slop) { ch.consume(); control?.show() }
                     break
                 }
                 if (!pulling && d.y > slop && abs(d.y) > abs(d.x)) pulling = true
                 if (pulling) {
                     ch.consume()
-                    model.control.pull((d.y - slop).coerceAtLeast(0f) / density, h / density)
+                    control?.pull((d.y - slop).coerceAtLeast(0f) / density, h / density)
+                    nc?.pull(ch.position.y / density, h / density)
                 }
             }
         }

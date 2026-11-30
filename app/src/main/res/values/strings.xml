@@ -446,4 +446,50 @@
     <string name="change_icon_search">Search Icons</string>
     <string name="change_icon_original">Original</string>
     <string name="change_icon_photos">From Photos</string>
+    <!-- Liquidy plugins (docs/PLUGINS.md) -->
+    <string name="settings_cat_plugins">Plugins</string>
+    <string name="plugin_cc_name">Control Center</string>
+    <string name="plugin_cc_about">Switches, sliders and media. Pull down from the top right or tap the status symbols.</string>
+    <string name="plugin_nc_name">Notification Center</string>
+    <string name="plugin_nc_about">Your notifications on a lock-screen face with its own wallpapers. Pull down from the top left.</string>
+    <string name="plugins_get">Get</string>
+    <string name="plugins_update">Update</string>
+    <string name="plugins_installed">Installed</string>
+    <string name="plugins_checking">Checking…</string>
+    <string name="plugins_retry">Try Again</string>
+    <string name="plugins_remove">Remove</string>
+    <string name="plugins_version">Version</string>
+    <string name="plugins_auto">Automatic Updates</string>
+    <string name="plugins_footer">Plugins are downloaded from the Liquidy releases on GitHub and checked (signature and checksum) before they are loaded. They always match this version of the app; after an app update they are fetched again automatically.</string>
+    <string name="plugins_builtin_footer">The plugins are built into this version. Switch one off to use Android’s own panel instead.</string>
+    <string name="plugins_error">Couldn’t load the plugin list (%1$s). It will be tried again later.</string>
+    <string name="plugins_failed">Download failed: %1$s</string>
+    <string name="plugins_channel">Plugin updates</string>
+    <string name="plugins_update_title">%1$s: update available</string>
+    <string name="plugins_update_text">Open Settings › Plugins to update.</string>
+    <string name="welcome_plugins_title">Control Center &amp; Notification Center</string>
+    <string name="welcome_plugins_body">Two optional extras for Liquidy, each a small download. Pick the ones you want; they load while you finish setting up. You can add or remove them any time in Settings › Plugins. Without them, the pulls from the top open Android’s own panels.</string>
+    <string name="settings_plugins_intro">Liquidy keeps the launcher itself lean. Add the Control Center and the Notification Center when you want them. Each is a small download and can be removed at any time.</string>
+    <string name="plugin_cc_tagline">Everything you switch often, one pull away.</string>
+    <string name="plugin_cc_desc">A glass panel over your home screen with the switches, sliders and media controls you need most. Pull down from the top right, or tap the status symbols on foldables.</string>
+    <string-array name="plugin_cc_features">
+        <item>Wi‑Fi, Bluetooth, flight mode, focus and flashlight at a glance</item>
+        <item>Sliders for brightness and volume, media playback</item>
+        <item>Arrange, resize and add controls, including Android’s Quick Settings tiles</item>
+        <item>On foldables it unfolds from the status symbols, even over other apps</item>
+    </string-array>
+    <string name="plugin_nc_tagline">Your notifications on a lock screen of your own.</string>
+    <string name="plugin_nc_desc">Pull down from the top left for a lock-screen face with a big glass clock and your notifications below it.</string>
+    <string-array name="plugin_nc_features">
+        <item>Notifications stacked per app: expand, swipe away, reply right there</item>
+        <item>Several lock-screen faces with fonts, colours and widgets</item>
+        <item>Wallpapers of its own, independent of the home screen</item>
+        <item>Flashlight and camera always within reach</item>
+    </string-array>
+    <string name="plugins_activate">Activate</string>
+    <string name="hint_title">Activated – try it now</string>
+    <string name="hint_cc">Pull down from the top right to open the Control Center.</string>
+    <string name="hint_cc_duo">Pull the status symbols on the right down, or tap them, to open the Control Center.</string>
+    <string name="hint_nc">Pull down from the top left to open the Notification Center.</string>
+    <string name="hint_done">Got It</string>
 </resources>

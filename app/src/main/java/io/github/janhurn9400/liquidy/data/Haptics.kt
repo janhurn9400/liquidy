@@ -38,4 +38,9 @@ object Haptics {
     fun tick(view: View) {
         if (enabled) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
+
+    /** Success (a plugin download finished): Android's confirm pattern. */
+    fun confirm(view: View) {
+        if (enabled) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    }
 }

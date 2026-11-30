@@ -314,6 +314,12 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
   its spring once Android takes over. Possible later: read the raw touchscreen via root/Shizuku (`getevent`) only
   during such a gesture.
 
+### Control Center opening — user's iPhone recording 2026-11-29
+
+| ID | Value | Status |
+|---|---|---|
+| M-CC (reveal) | modules don't slide in from above: they appear blurred and faint where they are (riding the finger's rubber-banded over-pull, fast flick ≈ 27 pt below their place after 80 ms, then springing up), ≈ 3 % larger at first, sharp after ≈ 100 ms; background blur + dim follow the finger from the first frame; status row (carrier, battery) is there before the modules | [MEASURED] 0.95–1.4 s (slow), 2.05–2.4 s (fast) |
+
 ## Notification Center — user's iPhone recording `notification-center-lockscreen-2026-11-30.mp4` (1206 × 2622 = 402 × 874 pt, 60 fps, VFR)
 
 Method: frame differences over the whole video to find motion segments, a few small crops, then numbers only —
@@ -421,3 +427,45 @@ Built: several faces (data/LockStyle faces + current), gallery paging with neigh
 new-face editor with variants (stripes / photos: Natural, Mono, Dim; gradients; colours), Photos via our photo picker,
 the pair panel ("Set as Wallpaper Pair" also sets Android's home wallpaper; "Customise Home Screen" opens the home
 wallpaper editor). The Notification Center's glass refracts its own wallpaper (LocalWallpaper).
+
+## Plugins: Get button (M-GET, 2026-11-30)
+
+Store-style download button in Settings › Plugins and the setup step (`plugins/PluginUi.kt` `GetButton`). Built from
+the App Store's familiar look, **no recording yet → all [ESTIMATED]**:
+
+| ID | Value | Status |
+|---|---|---|
+| M-GET.morph | capsule (34 pt high) ↔ ring (30 pt) spring, response 0.35 s, ζ 0.86; label fades out by 40 % of the morph, ring fades in from 60 % | [ESTIMATED] |
+| M-GET.wait / .spin | grey 90° spinner for at least 600 ms, one turn 900 ms | [ESTIMATED] |
+| M-GET.fill | blue ring with stop square follows the real bytes, a full ring takes at least 1.1 s (our ZIPs arrive in a blink) | [ESTIMATED] — deliberately slower than reality |
+| M-GET.hold | full ring holds 200 ms, then morphs back into a blue "Activate" capsule; Activate → confirm haptic, live at once, then a grey "Installed" | [ESTIMATED] |
+| M-GET.press | pressed scale 0.92, back with M-PRESS-CANCEL | [ESTIMATED] |
+
+Downloading does not switch anything on (user, 2026-11-30): "Activate" makes it live and Settings stay open with a
+gesture hint (M-HINT: finger dot appears 220 ms, presses 160 ms, slides 190 pt in 750 ms, fades 260 ms, pause 650 ms;
+dim 28 % — all [ESTIMATED], modelled on the system's onboarding hints).
+
+Please check on the iPhone: record an App Store download of a small free app (Get → Open), 60 fps, and compare the
+morph timing, ring stroke width, spinner speed and whether the store button shows a spinner before the ring at all.
+
+## Notification Center in front of an app (Launcher Settings), user's iPhone, 2026-11-30
+
+- Pulling down: the sheet's glass edge bends what is really behind — the app (here the settings page), not the home.
+- Closing from open: the NC's own wallpaper stays below the rising sheet; only at the end it switches to the app.
+  (In front of the home the home's wallpaper shows there instead, then the icons zoom in — measured earlier.)
+  Implemented via `NcModel.Content(overApp = settingsOpen)`; the switch happens at M-NC unlockAt like the home's.
+  Please check on the iPhone: does the app zoom in at the switch (like the home icons), or does it just appear?
+
+## Notification Center pulled over an app — user's iPhone recording `ScreenRecording_11-30-2026 12-54-46_1.MP4` (1206 × 2622, 60 fps), analysis started 2026-11-30, NOT yet applied
+
+- Below the sheet the app dims with the pull: 0 → 34 % black (grey 240 → 159, white 255 → 170), linear with the
+  edge position, full once the edge is ≈ 220 pt down (≈ ¼ screen), then constant. [MEASURED 0.75–1.6 s] — ours: none.
+- Inside the sheet the app shows through sharp and undisplaced (no blur); upper part almost unchanged (240 → 234),
+  the last ≈ 80 pt above the edge get a white wash (240 → 247–252). [MEASURED 1.77 s] — ours: no wash.
+- Bottom edge: thick lens band with large rounded corners; content below is squeezed into a thin line, the side
+  edges bend content too (a cell turns bone-shaped near the left edge, 2.9 s); clear rainbow fringes (yellow / cyan /
+  pink) along the edge and at the corners; bright rim. [MEASURED visually] — ours: thin band, faint rim, no fringes.
+- Flashlight / camera glass buttons ride inside the sheet just above the edge, refracting what is behind.
+- The big clock fades in (white) from ≈ ⅓ of the pull; the opaque lock wallpaper replaces the clear glass only at
+  the very end (≈ 22.3 s). Closing / partial pulls up: 29–36 s, not analysed yet.
+- Still to measure: lens band height and corner radius in pt, fringe strength, clock fade-in curve, closing.

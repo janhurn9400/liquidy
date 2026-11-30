@@ -690,12 +690,28 @@ class HomeModel(
         private set
     var pendingRemoval by mutableStateOf<String?>(null)
     /** Control Center (pull down from the top right, M-CC). */
-    val control = io.github.janhurn9400.liquidy.ui.control.ControlCenterModel(scope)
-    /** Notification Center (pull down from the top left); closing from open lets the home icons zoom in like unlocking. */
-    val notifications = io.github.janhurn9400.liquidy.ui.notifications.NotificationCenterModel(scope).also {
-        it.onHideFromOpen = { prepareUnlock() }
-        it.onUnlock = { playUnlock() }
-    }
+    /** From the "cc" plugin; null = not installed (the pull / status column open Android's quick settings). */
+    val control: io.github.janhurn9400.liquidy.plugins.CcModel?
+        get() {
+            val p = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.CcPlugin.ID]
+                as? io.github.janhurn9400.liquidy.plugins.CcPlugin
+            if (p !== ccPlugin) { ccPlugin = p; ccModel = p?.createModel(scope) }
+            return ccModel
+        }
+    private var ccPlugin: io.github.janhurn9400.liquidy.plugins.CcPlugin? = null
+    private var ccModel: io.github.janhurn9400.liquidy.plugins.CcModel? = null
+    /** Notification Center (pull down from the top left) from the "nc" plugin; null = not installed (the pull opens
+     *  Android's shade). Closing from open lets the home icons zoom in like unlocking. Reads [Plugins.loaded], so
+     *  Compose picks it up as soon as the plugin is loaded. */
+    val notifications: io.github.janhurn9400.liquidy.plugins.NcModel?
+        get() {
+            val p = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.NcPlugin.ID]
+                as? io.github.janhurn9400.liquidy.plugins.NcPlugin
+            if (p !== ncPlugin) { ncPlugin = p; ncModel = p?.createModel(scope, { prepareUnlock() }, { playUnlock() }) }
+            return ncModel
+        }
+    private var ncPlugin: io.github.janhurn9400.liquidy.plugins.NcPlugin? = null
+    private var ncModel: io.github.janhurn9400.liquidy.plugins.NcModel? = null
 
     var openFolder by mutableStateOf<OpenFolder?>(null)
         private set
@@ -1230,6 +1246,10 @@ class HomeModel(
     var settingsOpen by mutableStateOf(false)
     var settingsClosing by mutableStateOf(false)
     fun openSettings() { exitEdit(); settingsClosing = false; settingsOpen = true }
+    /** Plugin id whose gesture hint Settings show right after "Activate" (user: stay in Settings, show how to open it). */
+    var gestureHint by mutableStateOf<String?>(null)
+    /** Settings should open on the Plugins category (notification "update available"). */
+    var settingsStartPlugins by mutableStateOf(false)
     fun closeSettings() { if (settingsOpen) settingsClosing = true }
     fun settingsClosed() { settingsOpen = false; settingsClosing = false }
     fun closeCustomise() { if (customiseOpen) customiseClosing = true }

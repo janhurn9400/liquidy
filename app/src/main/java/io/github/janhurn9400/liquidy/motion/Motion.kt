@@ -264,12 +264,17 @@ object Motion {
     // M-CC — Control Center (user's iPhone recording 10-19 16-26). The finger drives only the background (blur, dim,
     // status row, + / power) [MEASURED] slow pull 7.1–7.7 s: no module visible for most of the pull. Past a threshold the
     // modules appear on their own clock (M-CC-REVEAL): fade in, sharpen, grow slightly and slide down — ≈ 0.13 s.
+    // user's iPhone recording 2026-11-29: from the start of the flick the panel moves for ≈ 580 ms and settles with a
+    // long soft tail (frame differences 317–900 ms) — the old 0.36 s spring looked rushed
     val cc = iosSpring("M-CC", "Control Center open/close", response = 0.36f, dampingFraction = 0.86f)
     val ccPull = tunable("M-CC.pull", "Background fully shown after", "Control Center", 160f, 40f, 400f, "pt") // [ESTIMATED]
     val ccRevealAt = tunable("M-CC.revealAt", "Modules appear from progress", "Control Center", 0.45f, 0.05f, 0.95f) // [ESTIMATED]
-    val ccReveal = iosSpring("M-CC-REVEAL", "Control Center modules appear", response = 0.3f, dampingFraction = 0.9f) // [MEASURED] ≈ 0.13 s
-    val ccEnterY = tunable("M-CC.enterY", "Modules slide in from", "Control Center", 28f, 0f, 80f, "pt") // [MEASURED] 1.27 s frame 1
-    val ccEnterScale = tunable("M-CC.enterScale", "Modules grow from", "Control Center", 0.94f, 0.7f, 1f, "×") // [MEASURED] row pitch 55 → 58
+    val ccReveal = iosSpring("M-CC-REVEAL", "Control Center modules appear", response = 0.3f, dampingFraction = 0.9f) // [MEASURED] sharp after ≈ 100–130 ms, settled with the panel
+    // user's iPhone recording 2026-11-29 (fast open 2.05–2.4 s, slow pull 0.95–1.4 s): the modules do NOT slide in from
+    // above — they appear blurred where they are (riding the finger's over-pull, then springing up into place) and
+    // only shrink slightly into size; the earlier 28 pt slide from above / 0.94 growth looked "different"
+    val ccEnterY = tunable("M-CC.enterY", "Modules slide in from", "Control Center", 0f, 0f, 80f, "pt") // [MEASURED] 2026-11-29
+    val ccEnterScale = tunable("M-CC.enterScale", "Modules grow from", "Control Center", 1.03f, 0.7f, 1.2f, "×") // [MEASURED] 2026-11-29: ≈ 3 % larger at first
     val ccEnterBlur = tunable("M-CC.enterBlur", "Modules blur while appearing", "Control Center", 8f, 0f, 30f, "pt") // [MEASURED] visually
     // M-CC close — much faster than opening: modules gone in ≈ 80 ms on the phone (recording 10-19, 1.37 s), ≈ 2 frames on
     // the Duo simulator (24.37 s) [MEASURED]
@@ -289,13 +294,17 @@ object Motion {
     val ccFollowDuo = tunable("M-CC.followDuo", "Duo: ring follows the finger (rubber band)", "Control Center", 0.5f, 0f, 1f, "×")
     val ccFollowRangeDuo = tunable("M-CC.followRangeDuo", "Duo: rubber band range", "Control Center", 300f, 50f, 1000f, "pt")
     val ccFollowModulesDuo = tunable("M-CC.followModulesDuo", "Duo: modules follow (share of the ring)", "Control Center", 0.8f, 0f, 1.5f, "×")
-    val ccFollowBack = iosSpring("M-CC-FOLLOW", "Duo: ring/modules spring back on release", response = 0.35f, dampingFraction = 0.72f)
+    // user 2026-11-29: "far too fast and not smooth" — slower, softer spring with a visible overshoot [ESTIMATED]
+    val ccFollowBack = iosSpring("M-CC-FOLLOW", "Duo: ring/modules spring back on release", response = 0.3f, dampingFraction = 1.0f) // [MEASURED] 2026-11-29: modules start ≈ 60 pt off and glide in over ≈ 300 ms with no overshoot (frame-by-frame track, best fit 0.30 s / ζ 1)
     val ccUnfoldAtDuo = tunable("M-CC.unfoldAtDuo", "Duo: status column unfolds after", "Control Center", 40f, 0f, 150f, "pt")
     val ccUnfoldFromDuo = tunable("M-CC.unfoldFromDuo", "Duo: status column starts unfolded", "Control Center", 0.25f, 0f, 0.9f)
     val ccUnfold = iosSpring("M-CC-UNFOLD", "Duo: status column unfold", response = 0.5f, dampingFraction = 0.72f)
     val ccStretchDuo = tunable("M-CC.stretchDuo", "Duo: tiles stretch per pt of follow", "Control Center", 0.0008f, 0f, 0.005f, "1/pt")
     val ccStretchKick = tunable("M-CC.stretchKick", "Duo: extra stretch kick on release", "Control Center", 15f, 0f, 80f, "1/s")
     val ccStretchBack = iosSpring("M-CC-STRETCH", "Duo: tiles stretch back with a squash", response = 0.4f, dampingFraction = 0.58f) // user: 0.4 bounced and squashed too much
+    // opening by a tap: the ring/tiles start this far below their place and glide up (M-CC-FOLLOW) — measured on the
+    // user's iPhone recording 2026-11-29, modules ≈ 60 pt off when they appear after a flick
+    val ccTapStart = tunable("M-CC.tapStart", "Duo: tap-open starts below by", "Control Center", 60f, 0f, 150f, "pt")
     val ccHomeStatusFade = tunable("M-CC.homeStatusFade", "Duo: home time/ring gone at reveal", "Control Center", 0.3f, 0.05f, 1f)
     // M-CC-EDIT — "+" enters edit mode [MEASURED] Duo simulator 2026-11-26 (1.92–2.25 s): + / power and the status
     // column fade, the grid moves ≈ 17 pt up, empty slot circles, "Add a Control" and the page dots fade in, ≈ 0.25 s
@@ -409,4 +418,25 @@ object Motion {
     // the editor's clock, boxes and buttons fade in after the zoom (18.58–18.7 s) [MEASURED visually]
     val ncNewChromeDelay = tunable("M-NC-NEWZOOM.chrome", "Editor chrome after the zoom", "Notification Center", 380f, 0f, 800f, "ms")
     val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
+
+    // M-GET — store-style Get button of the plugins (Settings › Plugins, setup): the capsule shrinks into a ring, a short
+    // spinner, the ring fills with the download, then it grows back into an "Open" capsule. [ESTIMATED] from the App
+    // Store's look (no recording yet, RESEARCH "Plugins: Get button"). Our ZIPs load in a blink, so the ring never fills
+    // faster than M-GET.fill — the sequence stays readable.
+    val getMorph = iosSpring("M-GET.morph", "Get button ↔ ring", response = 0.35f, dampingFraction = 0.86f)
+    val getWaitMin = tunable("M-GET.wait", "Get: spinner at least", "Plugins", 600f, 0f, 2000f, "ms")
+    val getSpinMs = tunable("M-GET.spin", "Get: one spinner turn", "Plugins", 900f, 200f, 3000f, "ms")
+    val getFillMs = tunable("M-GET.fill", "Get: full ring at the earliest after", "Plugins", 1100f, 0f, 4000f, "ms")
+    val getHold = tunable("M-GET.hold", "Get: full ring holds", "Plugins", 200f, 0f, 1000f, "ms")
+    val getPress = tunable("M-GET.press", "Get: pressed scale", "Plugins", 0.92f, 0.7f, 1f, "×")
+
+    // M-HINT — gesture hint after activating a plugin (user, 2026-11-30): a finger dot appears where the pull starts,
+    // presses, slides down with a trail, fades, repeats. [ESTIMATED] like the system's onboarding hints
+    val hintIn = tunable("M-HINT.in", "Hint: finger appears", "Plugins", 220f, 0f, 1000f, "ms")
+    val hintPress = tunable("M-HINT.press", "Hint: finger presses", "Plugins", 160f, 0f, 1000f, "ms")
+    val hintTravel = tunable("M-HINT.travel", "Hint: finger slides down", "Plugins", 750f, 100f, 3000f, "ms")
+    val hintDistance = tunable("M-HINT.distance", "Hint: slide distance", "Plugins", 190f, 40f, 600f, "pt")
+    val hintOut = tunable("M-HINT.out", "Hint: finger fades", "Plugins", 260f, 0f, 1000f, "ms")
+    val hintPause = tunable("M-HINT.pause", "Hint: pause before the next round", "Plugins", 650f, 0f, 3000f, "ms")
+    val hintDim = iosSpring("M-HINT.dim", "Hint: dimming in/out", response = 0.3f, dampingFraction = 1f)
 }

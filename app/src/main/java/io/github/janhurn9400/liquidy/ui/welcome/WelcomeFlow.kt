@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -114,7 +115,7 @@ fun hasRoot(c: Context): Boolean =
     runCatching { c.packageManager.getPackageInfo("com.topjohnwu.magisk", 0); true }.getOrDefault(false) ||
         listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su").any { java.io.File(it).exists() }
 
-private enum class Step { Hello, DefaultHome, Permissions, GlassAlign, Appearance, Foldable, StatusBar, OverApps, Switches, Root, Done }
+private enum class Step { Hello, DefaultHome, Permissions, GlassAlign, Appearance, Foldable, Plugins, StatusBar, OverApps, Switches, Root, Done }
 
 /**
  * Welcome in the style of the iOS 26 setup (YouTube recording of an iPhone 17 analysed): "Hello", then light pages with
@@ -136,6 +137,8 @@ fun WelcomeFlow(isDefaultHome: () -> Boolean, hasRemoteAnimation: Boolean, sampl
             if (!io.github.janhurn9400.liquidy.glass.GlassAlign.cropModelKnown(context)) add(Step.GlassAlign)
             add(Step.Appearance)
             if (io.github.janhurn9400.liquidy.data.FoldableStyle.supportsDuo(context)) add(Step.Foldable) // Foldables + Tablets
+            // optional Control Center / Notification Center plugins (docs/PLUGINS.md); debug builds have them built in
+            if (!io.github.janhurn9400.liquidy.plugins.PluginInstaller.bundled.containsAll(io.github.janhurn9400.liquidy.plugins.PluginRepo.IDS)) add(Step.Plugins)
             // first: what the user has / wants (Magisk, Shizuku or neither) — the extras below depend on it
             add(Step.Switches)
             add(Step.StatusBar)
@@ -255,6 +258,14 @@ fun WelcomeFlow(isDefaultHome: () -> Boolean, hasRemoteAnimation: Boolean, sampl
                         body = stringResource(R.string.welcome_overapps_body),
                         primary = stringResource(R.string.welcome_continue), onPrimary = { next() },
                     ) { OverAppsChooser() }
+                    // offers each plugin on its own card with its own Get button — the user picks; downloads go on in
+                    // the background while setup continues
+                    Step.Plugins -> StepPage(
+                        glyph = Glyph.Sparkle, showBack = showBack, onBack = ::back,
+                        title = stringResource(R.string.welcome_plugins_title),
+                        body = stringResource(R.string.welcome_plugins_body),
+                        primary = stringResource(R.string.welcome_continue), onPrimary = { next() },
+                    ) { PluginsCard() }
                     Step.Switches -> SwitchesStep(showBack, ::back) { m -> method = m; next() }
                     Step.Root -> StepPage(
                         glyph = Glyph.Sparkle, showBack = showBack, onBack = ::back,
@@ -359,6 +370,17 @@ private fun StepPage(
 private fun TextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     BasicText(label, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 17.sp, color = ACCENT),
         modifier = modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(vertical = 4.dp, horizontal = 12.dp))
+}
+
+/** Setup: one row per plugin with the same Get / progress / Installed action as Settings › Plugins. */
+@Composable
+private fun PluginsCard() {
+    val repo = io.github.janhurn9400.liquidy.plugins.PluginRepo
+    val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { repo.check(context, notify = false) } // sizes + current revisions
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        repo.IDS.forEach { id -> io.github.janhurn9400.liquidy.plugins.PluginShowcase(id, CELL, compact = true) }
+    }
 }
 
 /** Grouped card (iOS 26: large rounding, white). */

@@ -110,14 +110,17 @@ enum class CcExpand { Connectivity, Media, Volume, Brightness }
  * a spring; [over] is the rubber-banded pull beyond full (pt). [expand] 0…1 grows the [expanded] module into its big
  * panel (M-CC-EXPAND). Everything interruptible, release velocity passed on.
  */
-class ControlCenterModel(private val scope: CoroutineScope) {
+class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9400.liquidy.plugins.CcModel {
     val progress = Animatable(0f)
     val over = Animatable(0f)
-    var open by mutableStateOf(false)
+    override var open by mutableStateOf(false)
         private set
     /** Duo: also while the status column still converges into the ring after closing (M-CC-UNFOLD is slower than the
      *  close spring) — stopping earlier cut that animation off and the symbols jumped to their end pose (flicker). */
-    val visible: Boolean get() = open || progress.value > 0.001f ||
+    override val shown: Float get() = progress.value
+    override val unfoldValue: Float get() = unfold.value
+    override val unfoldVelocity: Float get() = unfold.velocity
+    override val visible: Boolean get() = open || progress.value > 0.001f ||
         (duo && (unfold.isRunning || kotlin.math.abs(unfold.value) > 0.001f))
 
     var expanded by mutableStateOf<CcExpand?>(null)
@@ -157,7 +160,7 @@ class ControlCenterModel(private val scope: CoroutineScope) {
     }
 
     /** iPhone Duo style: the modules appear right away instead of past half the pull (M-CC Duo). */
-    var duo = false
+    override var duo = false
     private val revealAt get() = if (duo) Motion.ccRevealAtDuo.value else Motion.ccRevealAt.value
 
     private fun revealTo(on: Boolean, closing: Boolean = false) {
@@ -165,7 +168,7 @@ class ControlCenterModel(private val scope: CoroutineScope) {
         if (reveal.targetValue != t) scope.launch { reveal.animateTo(t, if (closing) Motion.ccClose.spec() else Motion.ccReveal.spec()) }
     }
 
-    fun pull(pt: Float, screenPt: Float) {
+    override fun pull(pt: Float, screenPt: Float) {
         val full = Motion.ccPull.value
         val p = (pt / full).coerceIn(0f, 1f)
         val extra = if (pt > full) Motion.rubberBand(pt - full, screenPt) else 0f
@@ -188,22 +191,30 @@ class ControlCenterModel(private val scope: CoroutineScope) {
     }
 
     /** [velocity] in pt/s, positive = down. */
-    fun release(velocity: Float) {
+    override fun release(velocity: Float) {
         val opens = velocity > Motion.ccFlick.value || (velocity > -Motion.ccFlick.value && progress.value >= Motion.ccCommit.value)
         if (opens) show(velocity) else hide(velocity)
     }
 
-    fun show(velocity: Float = 0f) {
+    override fun show(velocity: Float) {
         open = true
         revealTo(true)
         if (duo) unfoldTo(true)
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         scope.launch { progress.animateTo(1f, Motion.cc.spec(), initialVelocity = velocity / Motion.ccPull.value) }
         scope.launch { over.animateTo(0f, Motion.cc.spec()) }
+        // opened by a tap (no pull, nothing to spring back from): give the ring and tiles the same bouncy dip a pull
+        // would, as if flicked down (M-CC.tapKick)
+        if (duo && velocity == 0f && follow.value == 0f && !follow.isRunning) {
+            // like the original after a flick: the content starts below its place and only glides up into it
+            // (no dip down first), M-CC.tapStart + M-CC-FOLLOW
+            scope.launch { follow.snapTo(Motion.ccTapStart.value); follow.animateTo(0f, Motion.ccFollowBack.spec()) }
+            return
+        }
         releaseFollow(velocity)
     }
 
-    fun hide(velocity: Float = 0f) {
+    override fun hide(velocity: Float) {
         open = false
         revealTo(false, closing = true)
         unfoldTo(false)
@@ -218,12 +229,20 @@ class ControlCenterModel(private val scope: CoroutineScope) {
     }
 
     /** Back/home: the gallery closes first, then edit mode, a big module, then the Control Center. */
-    fun back() = when {
+    override fun back() { when {
         gallery -> closeGallery()
         editing -> exitEdit()
         expanded != null && expand.targetValue == 1f -> collapse()
         else -> hide()
-    }
+    } }
+
+    @Composable
+    override fun Content(
+        density: Float, screenW: Float, screenH: Float, duo: Boolean, unfolded: Boolean, statusColumnX: Float,
+        drawBackdrop: (DrawScope.() -> Unit)?, statusBase: Color,
+        statusStartScale: Float, statusStartShiftY: Float, statusStartShiftX: Float,
+    ) = ControlCenter(this, density, screenW, screenH, duo, unfolded, statusColumnX, drawBackdrop, statusBase,
+        statusStartScale, statusStartShiftY, statusStartShiftX)
 
     // ── edit mode ("+", M-CC-EDIT) and the "Add a Control" gallery (M-CC-GALLERY)
     private var layoutStore: io.github.janhurn9400.liquidy.data.CcLayoutStore? = null
@@ -305,6 +324,13 @@ class ControlCenterModel(private val scope: CoroutineScope) {
             revealTo(p >= revealAt)
         }
     }
+}
+
+/** Plugin entry (docs/PLUGINS.md): bundled into debug builds, downloaded as liquidy-cc.zip in release builds. */
+class ControlCenterPlugin : io.github.janhurn9400.liquidy.plugins.CcPlugin {
+    override val id = io.github.janhurn9400.liquidy.plugins.CcPlugin.ID
+    override fun createModel(scope: CoroutineScope) = ControlCenterModel(scope)
+    @Composable override fun Content(host: io.github.janhurn9400.liquidy.plugin.PluginHost) {}
 }
 
 /** Layers of the Duo progressive blur (more = smoother ramp, each one costs a full-screen blur). */

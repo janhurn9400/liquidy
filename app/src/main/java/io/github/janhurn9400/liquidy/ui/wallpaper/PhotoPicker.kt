@@ -107,7 +107,7 @@ private suspend fun queryPhotos(context: Context): List<Photo> = withContext(Dis
  * Android: own gallery via MediaStore (READ_MEDIA_IMAGES); without permission fall back to the system picker.
  */
 @Composable
-internal fun PhotoPicker(onClose: () -> Unit, onPick: (String) -> Unit) {
+fun PhotoPicker(onClose: () -> Unit, onPick: (String) -> Unit) {
     val context = LocalContext.current
     val permission = Manifest.permission.READ_MEDIA_IMAGES
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) }

@@ -101,9 +101,9 @@ import kotlin.math.abs
  * height: 0 = gone above the screen, 1 = down. Pulled from the home screen the edge follows the finger 1:1; released it
  * springs (M-NC / M-NC-CLOSE) with the finger's velocity.
  */
-class NotificationCenterModel(private val scope: CoroutineScope) {
+class NotificationCenterModel(private val scope: CoroutineScope) : io.github.janhurn9400.liquidy.plugins.NcModel {
     val progress = Animatable(0f)
-    var open by mutableStateOf(false)
+    override var open by mutableStateOf(false)
         private set
     var dragging by mutableStateOf(false)
         private set
@@ -233,7 +233,7 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
         enterGallery()
     }
     /** Back: sheet → edit view → gallery → closed. */
-    fun back(c: android.content.Context) = when {
+    override fun back(c: android.content.Context) { when {
         sheet != null -> sheet = null
         pairOpen -> dismissPair()
         addNew.targetValue > 0f -> closeAddNew()
@@ -241,10 +241,10 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
         editing -> finishEdit(false, c)
         gallery.targetValue > 0f -> exitGallery()
         else -> hide()
-    }
+    } }
 
     /** Pull from the home screen: [fingerPt] = finger y in pt. */
-    fun pull(fingerPt: Float, screenPt: Float) {
+    override fun pull(fingerPt: Float, screenPt: Float) {
         dragging = true
         val edge = fingerPt + NcLayout.grab.value
         val p = if (edge <= screenPt) edge / screenPt else 1f + Motion.rubberBand(edge - screenPt, screenPt) / screenPt
@@ -252,7 +252,7 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
     }
 
     /** [velocity] pt/s, positive = down. */
-    fun release(velocity: Float, screenPt: Float) {
+    override fun release(velocity: Float, screenPt: Float) {
         dragging = false
         val f = Motion.ncFlick.value
         val opens = velocity > f || (velocity > -f && progress.value >= Motion.ncCommit.value)
@@ -282,7 +282,7 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
     }
 
     /** [vp] in progress/s. */
-    fun show(vp: Float = 0f) {
+    override fun show(vp: Float) {
         open = true
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         scope.launch {
@@ -291,7 +291,7 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
     }
 
     /** [unlock] false: an app is being opened from here — no home zoom behind it. */
-    fun hide(vp: Float = 0f, unlock: Boolean = true) {
+    override fun hide(vp: Float, unlock: Boolean) {
         val fromOpen = covered && unlock
         if (open && fromOpen && !dragging) onHideFromOpen()
         open = false
@@ -309,6 +309,25 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
             sheet = null; gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f)
         }
     }
+
+    override fun debugStripes(on: Boolean) { NcDebug.stripes = on }
+
+    @Composable
+    override fun Content(
+        density: Float, screenW: Float, screenH: Float, wallpaper: ImageBitmap,
+        iconFor: (String, UserHandle) -> ImageBitmap?,
+        drawBackdrop: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit,
+        onAddWallpaper: () -> Unit,
+        overApp: Boolean,
+    ) = NotificationCenter(this, density, screenW, screenH, wallpaper, iconFor, drawBackdrop, onAddWallpaper, overApp)
+}
+
+/** Plugin entry (docs/PLUGINS.md): bundled into debug builds, downloaded as liquidy-nc.zip in release builds. */
+class NotificationCenterPlugin : io.github.janhurn9400.liquidy.plugins.NcPlugin {
+    override val id = io.github.janhurn9400.liquidy.plugins.NcPlugin.ID
+    override fun createModel(scope: CoroutineScope, onHideFromOpen: () -> Unit, onUnlock: () -> Unit) =
+        NotificationCenterModel(scope).also { it.onHideFromOpen = onHideFromOpen; it.onUnlock = onUnlock }
+    @Composable override fun Content(host: io.github.janhurn9400.liquidy.plugin.PluginHost) {}
 }
 
 /**
@@ -329,6 +348,8 @@ fun NotificationCenter(
     drawBackdrop: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = { drawImage(wallpaper) },
     /** Gallery "+": a new look for the wallpaper (opens the launcher's wallpaper editor). */
     onAddWallpaper: () -> Unit = {},
+    /** In front of an app (Launcher Settings): closing keeps the NC's own wallpaper below the sheet (user's iPhone). */
+    overApp: Boolean = false,
 ) {
     if (!model.visible) return
     val context = LocalContext.current
@@ -371,8 +392,10 @@ fun NotificationCenter(
     androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.ui.home.LocalWallpaper provides wallpaper) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // gallery: black behind the shrunk card
-    // closing from open: only the wallpaper below the rising sheet until the home zooms in
-    if (model.homeHidden) Box(Modifier.fillMaxSize().drawBehind { drawImage(homeWall) })
+    // closing from open: only a wallpaper below the rising sheet until the home zooms in — the home's (original
+    // 11.45–11.77 s); in front of an app the NC's own stays until the switch to the app (user's iPhone, 2026-11-30)
+    val belowWall = if (overApp) wallpaper else homeWall
+    if (model.homeHidden) Box(Modifier.fillMaxSize().drawBehind { drawImage(belowWall) })
     // black at once (the original: 27.87 s) — a fade let the home's dock flash around the shrinking card
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (g() > 0f) 1f else 0f }.background(Color.Black))
     Box(
@@ -459,7 +482,7 @@ fun NotificationCenter(
                 Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth().height(((bandPx + belowPx) / density).dp).offset { androidx.compose.ui.unit.IntOffset(0, (screenH - bandPx).toInt()) },
                 density, bandTopY = { (screenH - bandPx) + (p() - 1f) * screenH }, below = belowPx,
                 // home hidden (closing from open): the edge bends only the wallpaper, not the home's dots / dock
-                drawBackdrop = { if (model.homeHidden) drawImage(homeWall) else drawBackdrop() })
+                drawBackdrop = { if (model.homeHidden) drawImage(belowWall) else drawBackdrop() })
             ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * screenH }) {
                 if (model.editing) 1f
                 else if (listState.firstVisibleItemIndex > 0) 0f

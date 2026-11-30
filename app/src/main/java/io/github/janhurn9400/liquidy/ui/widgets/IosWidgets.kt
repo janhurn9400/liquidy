@@ -206,7 +206,7 @@ private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.
 }
 
 // ── Calendar (black, red weekday, large number, next events with colour bars — recording6 0.2 s) ─────────
-internal data class CalEvent(val title: String, val time: String, val color: Int)
+data class CalEvent(val title: String, val time: String, val color: Int)
 
 @Composable
 private fun CalendarWidget(cols: Int, modifier: Modifier, config: String? = null) {
@@ -266,7 +266,7 @@ internal fun deviceCalendars(context: Context): List<Triple<Long, String, Int>> 
 }
 
 /** [config] = selected calendar ids, comma-separated; null = all. */
-internal suspend fun loadEvents(context: Context, config: String? = null): List<CalEvent> = withContext(Dispatchers.IO) {
+suspend fun loadEvents(context: Context, config: String? = null): List<CalEvent> = withContext(Dispatchers.IO) {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return@withContext emptyList()
     val now = System.currentTimeMillis()
     val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()

@@ -32,8 +32,6 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.janhurn9400.liquidy.design.StatusOverlayLayout as L
 import io.github.janhurn9400.liquidy.ui.home.DuoStatusSymbols
 import kotlin.math.roundToInt
-import io.github.janhurn9400.liquidy.ui.control.ControlCenter
-import io.github.janhurn9400.liquidy.ui.control.ControlCenterModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -327,8 +325,10 @@ object StatusOverlay {
     private var ccView: ComposeView? = null
     private var ccOwner: OverlayOwner? = null
     private var blurWindows: List<android.app.Dialog> = emptyList()
-    private var ccModel: ControlCenterModel? = null
+    private var ccModel: io.github.janhurn9400.liquidy.plugins.CcModel? = null
     private var pullPt = 0f
+    private fun ccPlugin() = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.CcPlugin.ID]
+        as? io.github.janhurn9400.liquidy.plugins.CcPlugin
     private var pendingRelease: Float? = null
 
     private fun showTouch(s: AccessibilityService) {
@@ -433,6 +433,9 @@ object StatusOverlay {
 
     private fun openCc(s: AccessibilityService, tap: Boolean) {
         if (ccView != null) return
+        // the Control Center is a plugin (docs/PLUGINS.md); the service may run before the launcher activity loaded it
+        val plugin = ccPlugin() ?: run { io.github.janhurn9400.liquidy.plugins.PluginInstaller.loadAll(s); ccPlugin() }
+            ?: run { blockExpand(false); SystemControls.expandQuickSettings(s); return }
         val wm = s.getSystemService(WindowManager::class.java)
         val bounds = wm.currentWindowMetrics.bounds
         val d = s.resources.displayMetrics.density
@@ -454,14 +457,14 @@ object StatusOverlay {
             setContent {
                 // the model's springs need the composition's frame clock
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
-                val m = androidx.compose.runtime.remember { ControlCenterModel(scope).also { it.duo = true; ccModel = it } }
-                ControlCenter(m, d, w, h, duo = true, unfolded = unfolded, statusColumnX = w - L.COLUMN_FROM_RIGHT * d,
+                val m = androidx.compose.runtime.remember { plugin.createModel(scope).also { it.duo = true; ccModel = it } }
+                m.Content(d, w, h, duo = true, unfolded = unfolded, statusColumnX = w - L.COLUMN_FROM_RIGHT * d,
                     statusBase = color, statusStartScale = L.SCALE, statusStartShiftY = (L.SHIFT_Y + offsetY) * d,
                     statusStartShiftX = (L.SHIFT_X + offsetX) * d)
                 androidx.compose.runtime.LaunchedEffect(m) {
                     // native blur follows the panel like the home screen's (T-CC.blur × progress), stepped per strip
                     launch {
-                        androidx.compose.runtime.snapshotFlow { m.progress.value.coerceIn(0f, 1f) }.collect { p ->
+                        androidx.compose.runtime.snapshotFlow { m.shown.coerceIn(0f, 1f) }.collect { p ->
                             val r = io.github.janhurn9400.liquidy.design.DesignTokens.ccBlur.value * d * p
                             blurWindows.forEachIndexed { i, dlg ->
                                 val k = if (blurWindows.size == 1) 1f else (i + 1f) / blurWindows.size
@@ -484,8 +487,8 @@ object StatusOverlay {
                     // closing: bring the floating symbols back just before the panel stops drawing — at this progress
                     // both stand in the same pose and colour on top of each other
                     androidx.compose.runtime.snapshotFlow {
-                        !m.open && m.progress.value < L.HANDBACK_PROGRESS &&
-                            kotlin.math.abs(m.unfold.value) < L.HANDBACK_PROGRESS && kotlin.math.abs(m.unfold.velocity) < L.HANDBACK_VELOCITY
+                        !m.open && m.shown < L.HANDBACK_PROGRESS &&
+                            kotlin.math.abs(m.unfoldValue) < L.HANDBACK_PROGRESS && kotlin.math.abs(m.unfoldVelocity) < L.HANDBACK_VELOCITY
                     }.first { it }
                     floatingAlpha = 1f
                     androidx.compose.runtime.snapshotFlow { m.visible }.first { !it }

@@ -39,6 +39,7 @@ import io.github.janhurn9400.liquidy.design.DesignTokens
 import io.github.janhurn9400.liquidy.glass.Wallpaper
 import androidx.compose.ui.graphics.asAndroidBitmap
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import io.github.janhurn9400.liquidy.tuning.Tunables
 import io.github.janhurn9400.liquidy.ui.debug.DebugPanel
@@ -65,6 +66,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        io.github.janhurn9400.liquidy.plugins.PluginInstaller.loadAll(this) // NC/CC plugins (docs/PLUGINS.md)
+        io.github.janhurn9400.liquidy.plugins.PluginRepo.onAppStart(this) // app updated → fetch the matching plugins
         // CPU headroom hints before big animations (frame budget of the current refresh rate)
         io.github.janhurn9400.liquidy.data.PerfBoost.init(this, (1_000_000_000L / (display?.refreshRate ?: 60f)).toLong())
         registerReceiver(screenReceiver, android.content.IntentFilter().apply {
@@ -140,8 +143,8 @@ class MainActivity : ComponentActivity() {
                     when {
                         // Launcher settings behave like an app → the home gesture/button closes them (instead of an ×)
                         homeModel.settingsOpen -> homeModel.closeSettings()
-                        homeModel.control.open -> homeModel.control.hide()
-                        homeModel.notifications.open -> homeModel.notifications.hide()
+                        homeModel.control?.open == true -> homeModel.control?.hide()
+                        homeModel.notifications?.open == true -> homeModel.notifications?.hide()
                         homeModel.searchOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
                         homeModel.openFolder != null -> homeModel.closeFolder()
                         homeModel.openCategory != null -> homeModel.closeCategory()
@@ -173,10 +176,10 @@ class MainActivity : ComponentActivity() {
             // bars); the Control Center has its own status row there → hide it again right away
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             val statusVisible = WindowInsets.areStatusBarsVisible
-            LaunchedEffect(statusVisible, hideStatus, homeModel.control.visible) {
+            LaunchedEffect(statusVisible, hideStatus, homeModel.control?.visible) {
                 // Control Center open: Android's bar never shows (also on the Duo, whose own column replaces it);
                 // once it closes the normal state comes back
-                if (homeModel.control.visible) { if (statusVisible) applyStatusBar(true) }
+                if (homeModel.control?.visible == true) { if (statusVisible) applyStatusBar(true) }
                 else applyStatusBar(hideStatus)
             }
             // Search: dark background → light status bar icons [MEASURED] IMG_3131
@@ -367,6 +370,7 @@ class MainActivity : ComponentActivity() {
                     androidx.activity.compose.BackHandler { io.github.janhurn9400.liquidy.glass.GlassAlign.open = false }
                 }
                 if (DebugState.visible) DebugPanel()
+                io.github.janhurn9400.liquidy.plugins.PluginSpikeOverlay()
             }
             } // end LocalAndroidWidgetHost
         }
@@ -426,6 +430,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         homeOnTop = true
+        io.github.janhurn9400.liquidy.plugins.PluginRepo.onResume(this) // daily plugin update check
         // after an app update Android may leave our notification listener unbound until asked (badges + Notification Center)
         io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeVisible(true)
@@ -581,11 +586,31 @@ class MainActivity : ComponentActivity() {
             io.github.janhurn9400.liquidy.data.TestNotifications.postMore(this)
         }
         // Test (debug build only): --ez testnc true → open the Notification Center
-        if (intent?.getBooleanExtra("testnc", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
-            if (intent.hasExtra("testbg")) io.github.janhurn9400.liquidy.ui.notifications.NcDebug.stripes = intent.getBooleanExtra("testbg", false)
+        // (also in release builds made with -PpluginTestKey, to test the downloaded NC plugin)
+        if (intent?.getBooleanExtra("testnc", false) == true && ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 || io.github.janhurn9400.liquidy.plugins.PluginKeys.testKeyAccepted)) {
+            if (intent.hasExtra("testbg")) model?.notifications?.debugStripes(intent.getBooleanExtra("testbg", false))
             intent.removeExtra("testnc"); model?.notifications?.show()
         }
-        if (intent?.getBooleanExtra("testdemo", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+        // "Update available" notification → Settings › Plugins
+        if (intent?.getBooleanExtra(io.github.janhurn9400.liquidy.plugins.PluginRepo.EXTRA_OPEN_PLUGINS, false) == true) {
+            intent.removeExtra(io.github.janhurn9400.liquidy.plugins.PluginRepo.EXTRA_OPEN_PLUGINS)
+            model?.settingsStartPlugins = true; model?.openSettings()
+        }
+        // Test (debug / -PpluginTestKey builds): --es testpluginindex <url of a plugins.json> ("" = GitHub again)
+        intent?.getStringExtra("testpluginindex")?.takeIf { io.github.janhurn9400.liquidy.plugins.PluginKeys.testKeyAccepted }?.let { url ->
+            intent.removeExtra("testpluginindex"); io.github.janhurn9400.liquidy.plugins.PluginRepo.setIndexUrl(this, url)
+            io.github.janhurn9400.liquidy.plugins.PluginRepo.check(this, force = true) // fetch wanted plugins from there now
+        }
+        // Test (debug build only, plugin spike, docs/PLUGINS.md): --es testplugin <url> [--es testpluginsha <zip sha256>]
+        intent?.getStringExtra("testplugin")?.takeIf { io.github.janhurn9400.liquidy.plugins.PluginKeys.testKeyAccepted }?.let { url ->
+            val sha = intent.getStringExtra("testpluginsha")
+            intent.removeExtra("testplugin"); intent.removeExtra("testpluginsha")
+            lifecycleScope.launch {
+                io.github.janhurn9400.liquidy.plugins.PluginInstaller.install(this@MainActivity, url, sha)
+                    ?.let { io.github.janhurn9400.liquidy.plugins.PluginSpike.showing = it.id }
+            }
+        }
+        if (intent?.getBooleanExtra("testdemo", false) == true &&(applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             intent.removeExtra("testdemo"); model?.debugDemoLayout()
         }
         val testWp = intent?.getStringExtra("testwp")

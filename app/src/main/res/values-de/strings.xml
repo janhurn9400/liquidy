@@ -446,4 +446,50 @@
     <string name="change_icon_search">Icons suchen</string>
     <string name="change_icon_original">Original</string>
     <string name="change_icon_photos">Aus Fotos</string>
+    <!-- Liquidy plugins (docs/PLUGINS.md) -->
+    <string name="settings_cat_plugins">Plugins</string>
+    <string name="plugin_cc_name">Kontrollzentrum</string>
+    <string name="plugin_cc_about">Schalter, Regler und Medien. Von oben rechts herunterziehen oder auf die Statussymbole tippen.</string>
+    <string name="plugin_nc_name">Mitteilungszentrale</string>
+    <string name="plugin_nc_about">Deine Mitteilungen auf einem Sperrbildschirm mit eigenen Hintergründen. Von oben links herunterziehen.</string>
+    <string name="plugins_get">Laden</string>
+    <string name="plugins_update">Aktualisieren</string>
+    <string name="plugins_installed">Installiert</string>
+    <string name="plugins_checking">Wird geprüft …</string>
+    <string name="plugins_retry">Erneut versuchen</string>
+    <string name="plugins_remove">Entfernen</string>
+    <string name="plugins_version">Version</string>
+    <string name="plugins_auto">Automatische Updates</string>
+    <string name="plugins_footer">Plugins werden aus den Liquidy-Releases auf GitHub geladen und vor dem Laden geprüft (Signatur und Prüfsumme). Sie passen immer genau zu dieser App-Version; nach einem App-Update werden sie automatisch neu geholt.</string>
+    <string name="plugins_builtin_footer">Die Plugins sind in diese Version eingebaut. Schalte eines aus, um stattdessen die Leiste von Android zu verwenden.</string>
+    <string name="plugins_error">Die Plugin-Liste konnte nicht geladen werden (%1$s). Es wird später erneut versucht.</string>
+    <string name="plugins_failed">Download fehlgeschlagen: %1$s</string>
+    <string name="plugins_channel">Plugin-Updates</string>
+    <string name="plugins_update_title">%1$s: Update verfügbar</string>
+    <string name="plugins_update_text">Zum Aktualisieren Einstellungen › Plugins öffnen.</string>
+    <string name="welcome_plugins_title">Kontrollzentrum &amp; Mitteilungszentrale</string>
+    <string name="welcome_plugins_body">Zwei optionale Extras für Liquidy, jeweils ein kleiner Download. Wähle die aus, die du möchtest – sie laden, während du die Einrichtung abschließt. Du kannst sie jederzeit unter Einstellungen › Plugins hinzufügen oder entfernen. Ohne sie öffnen die Züge von oben die Leisten von Android.</string>
+    <string name="settings_plugins_intro">Liquidy hält den Launcher selbst schlank. Kontrollzentrum und Mitteilungszentrale holst du dir dazu, wenn du sie möchtest. Beide sind ein kleiner Download und lassen sich jederzeit wieder entfernen.</string>
+    <string name="plugin_cc_tagline">Alles, was du oft schaltest – nur einen Zug entfernt.</string>
+    <string name="plugin_cc_desc">Ein Glas-Panel über deinem Homescreen mit den Schaltern, Reglern und Mediensteuerungen, die du am häufigsten brauchst. Von oben rechts herunterziehen oder auf Foldables auf die Statussymbole tippen.</string>
+    <string-array name="plugin_cc_features">
+        <item>WLAN, Bluetooth, Flugmodus, Fokus und Taschenlampe auf einen Blick</item>
+        <item>Regler für Helligkeit und Lautstärke, Medienwiedergabe</item>
+        <item>Steuerelemente anordnen, in der Größe ändern und hinzufügen – auch Androids Schnelleinstellungen</item>
+        <item>Auf Foldables klappt es aus den Statussymbolen auf, sogar über anderen Apps</item>
+    </string-array>
+    <string name="plugin_nc_tagline">Deine Mitteilungen auf deinem eigenen Sperrbildschirm.</string>
+    <string name="plugin_nc_desc">Von oben links herunterziehen: ein Sperrbildschirm mit großer Glas-Uhr und darunter deine Mitteilungen.</string>
+    <string-array name="plugin_nc_features">
+        <item>Mitteilungen pro App gestapelt: aufklappen, wegwischen, direkt antworten</item>
+        <item>Mehrere Sperrbildschirme mit Schriften, Farben und Widgets</item>
+        <item>Eigene Hintergründe, unabhängig vom Homescreen</item>
+        <item>Taschenlampe und Kamera immer griffbereit</item>
+    </string-array>
+    <string name="plugins_activate">Aktivieren</string>
+    <string name="hint_title">Aktiviert – probier es gleich aus</string>
+    <string name="hint_cc">Zieh von oben rechts nach unten, um das Kontrollzentrum zu öffnen.</string>
+    <string name="hint_cc_duo">Zieh die Statussymbole rechts nach unten oder tippe sie an, um das Kontrollzentrum zu öffnen.</string>
+    <string name="hint_nc">Zieh von oben links nach unten, um die Mitteilungszentrale zu öffnen.</string>
+    <string name="hint_done">Verstanden</string>
 </resources>

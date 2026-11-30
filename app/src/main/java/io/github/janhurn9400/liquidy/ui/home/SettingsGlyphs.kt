@@ -12,6 +12,17 @@ import androidx.compose.ui.unit.dp
  * Only these nine taken over instead of the whole icon library. No Apple glyphs (SF Symbols) — CLAUDE.md rule 3.
  */
 internal object SettingsGlyphs {
+    /** Puzzle piece for the Plugins category — Material Icons "Extension" (filled), same licence as above. */
+    val Extension: ImageVector by lazy {
+        ImageVector.Builder("Extension", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(androidx.compose.ui.graphics.vector.addPathNodes(
+                "M20.5,11H19V7c0,-1.1 -0.9,-2 -2,-2h-4V3.5C13,2.12 11.88,1 10.5,1S8,2.12 8,3.5V5H4c-1.1,0 -1.99,0.9 " +
+                "-1.99,2v3.8H3.5c1.49,0 2.7,1.21 2.7,2.7s-1.21,2.7 -2.7,2.7H2V20c0,1.1 0.9,2 2,2h3.8v-1.5c0,-1.49 " +
+                "1.21,-2.7 2.7,-2.7 1.49,0 2.7,1.21 2.7,2.7V22H17c1.1,0 2,-0.9 2,-2v-4h1.5c1.38,0 2.5,-1.12 2.5,-2.5S21.88,11 20.5,11z"),
+                fill = SolidColor(Color.Black))
+        }.build()
+    }
+
     val Settings: ImageVector by lazy {
         ImageVector.Builder("Settings", 24.dp, 24.dp, 24f, 24f).apply {
         path(fill = SolidColor(Color.Black)) {

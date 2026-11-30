@@ -245,7 +245,7 @@ private fun tempColor(t: Int): Color {
 }
 
 @Composable
-internal fun conditionText(code: Int, day: Boolean): String = stringResource(when (code) {
+fun conditionText(code: Int, day: Boolean): String = stringResource(when (code) {
     0 -> if (day) R.string.wx_sunny else R.string.wx_clear
     1 -> R.string.wx_mostly_clear
     2 -> R.string.wx_partly_cloudy
@@ -260,7 +260,7 @@ internal fun conditionText(code: Int, day: Boolean): String = stringResource(whe
 
 /** Own weather glyphs (no Apple glyphs): sun yellow, cloud white, rain light blue. */
 @Composable
-internal fun WeatherIcon(code: Int, day: Boolean, event: WeatherRepository.Event?, size: Dp) {
+fun WeatherIcon(code: Int, day: Boolean, event: WeatherRepository.Event?, size: Dp) {
     Canvas(Modifier.size(size)) { drawWeather(code, day, event) }
 }
 

@@ -277,6 +277,15 @@ object SystemControls {
         if (!ok) Privileged.run("cmd statusbar expand-notifications")
     }
 
+    /** Android's quick settings — the top-right pull / Duo status column when the Control Center plugin is missing. */
+    fun expandQuickSettings(c: Context) {
+        val ok = runCatching {
+            val sbm = c.getSystemService("statusbar")!!
+            sbm.javaClass.getMethod("expandSettingsPanel").invoke(sbm)
+        }.isSuccess
+        if (!ok) Privileged.run("cmd statusbar expand-settings")
+    }
+
     private const val RECHECK_MS = 1500L
     // settings pages without a public constant (all exist in AOSP Settings)
     private const val ACTION_DARK_THEME = "android.settings.DARK_THEME_SETTINGS"

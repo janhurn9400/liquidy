@@ -89,7 +89,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /** Sections of the settings — every setting exactly where you'd look for it. */
-private enum class Category { General, Appearance, HomeScreen, Quirks, Permissions, Advanced, About }
+private enum class Category { General, Appearance, HomeScreen, Quirks, Plugins, Permissions, Advanced, About }
 
 /**
  * Launcher settings in the style of the iOS Settings app [recording 09:39, Duo]:
@@ -116,7 +116,9 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
         val wide = screenW >= WIDE_MIN
         // Duo: keep the right column (dock column) free
         val rightRoom = if (duo) DUO_RIGHT_ROOM else 0f
-        var selected by remember { mutableStateOf(if (wide) Category.General else null) }
+        var selected by remember { mutableStateOf(if (model.settingsStartPlugins) Category.Plugins else if (wide) Category.General else null) }
+        // opened from the "update available" notification (PluginRepo)
+        LaunchedEffect(model.settingsStartPlugins) { if (model.settingsStartPlugins) { selected = Category.Plugins; model.settingsStartPlugins = false } }
         androidx.activity.compose.BackHandler(enabled = !wide && selected != null) { selected = null }
         // Back on the top level closes the settings (like leaving an app)
         androidx.activity.compose.BackHandler(enabled = wide || selected == null) { model.closeSettings() }
@@ -154,7 +156,7 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
                 if (duo && OwnStatusBar.enabled) {
                     val info by io.github.janhurn9400.liquidy.data.rememberStatusInfo()
                     // the Control Center takes over this status column while it is visible (one set of symbols, black → white)
-                    if (!model.control.visible && !io.github.janhurn9400.liquidy.data.StatusOverlay.isPreviewing)
+                    if (model.control?.visible != true && !io.github.janhurn9400.liquidy.data.StatusOverlay.isPreviewing)
                         DuoStatusSymbols(info, (screenW - DUO_COLUMN_FROM_RIGHT) * density, density, Color.Black)
                 }
                 val back = !wide && selected != null
@@ -162,6 +164,12 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
                     else Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 16.dp)
                 // No ×: you leave the settings like an app with the home gesture (or Back) — user 10-15
                 if (back) Box(btnModifier) { GlassBackButton(onClick = { selected = null }) }
+            }
+            // right after "Activate": how to open it, shown where the gesture starts (plugins/GestureHint)
+            model.gestureHint?.let { id ->
+                val opened = if (id == io.github.janhurn9400.liquidy.plugins.CcPlugin.ID) model.control?.visible == true else model.notifications?.open == true
+                LaunchedEffect(opened) { if (opened) model.gestureHint = null } // tried it → done
+                io.github.janhurn9400.liquidy.plugins.GestureHint(id, screenW, duo, DUO_COLUMN_FROM_RIGHT) { model.gestureHint = null }
             }
         }
     }
@@ -441,6 +449,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     }
                 }
 }
+            Category.Plugins -> PluginsDetail(model)
             Category.Advanced -> {
                 val module = remember(tick) { context.checkSelfPermission("android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED }
                 // Animation Module: own subpage (explanation, status, instructions) — here only a row with status
@@ -489,6 +498,7 @@ private fun categoryTitle(c: Category) = stringResource(when (c) {
     Category.Appearance -> R.string.settings_cat_appearance
     Category.HomeScreen -> R.string.settings_cat_home
     Category.Quirks -> R.string.settings_cat_quirks
+    Category.Plugins -> R.string.settings_cat_plugins
     Category.Permissions -> R.string.settings_cat_permissions
     Category.Advanced -> R.string.settings_cat_advanced
     Category.About -> R.string.settings_section_about
@@ -518,6 +528,7 @@ private fun CategoryIcon(c: Category, sizePt: Float = ICON) {
         Category.Appearance -> Color(0xFF0A0A0A)
         Category.HomeScreen, Category.Permissions -> Color(0xFF028CFC)
         Category.Quirks -> Color(0xFFFF9500)
+        Category.Plugins -> Color(0xFF34C759)
         Category.Advanced -> Color(0xFF636366)
     }
     val bottom = Color(bg.red * TILE_SHADE, bg.green * TILE_SHADE, bg.blue * TILE_SHADE)
@@ -541,6 +552,7 @@ private fun CategoryIcon(c: Category, sizePt: Float = ICON) {
                 androidx.compose.ui.graphics.vector.rememberVectorPainter(when (c) {
                     Category.HomeScreen -> SettingsGlyphs.GridView
                     Category.Quirks -> SettingsGlyphs.Tune
+                    Category.Plugins -> SettingsGlyphs.Extension
                     Category.Permissions -> SettingsGlyphs.PanTool
                     Category.Advanced -> SettingsGlyphs.Build
                     else -> SettingsGlyphs.Info
@@ -624,6 +636,48 @@ private fun ValueRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.weight(1f), style = LABEL)
         BasicText(value, style = LABEL.copy(color = GREY))
+    }
+}
+
+/**
+ * Plugins (docs/PLUGINS.md): one row per plugin (tile, name, what it does, Get / progress ring / Installed / Update),
+ * then installed versions with Remove, then Automatic Updates. Opening the page checks for updates (no notification).
+ */
+@Composable
+private fun PluginsDetail(model: HomeModel) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { io.github.janhurn9400.liquidy.plugins.PluginRepo.check(context, notify = false) }
+    val repo = io.github.janhurn9400.liquidy.plugins.PluginRepo
+    val installer = io.github.janhurn9400.liquidy.plugins.PluginInstaller
+    val bundled = installer.bundled.containsAll(repo.IDS)
+    @Suppress("UNUSED_VARIABLE") val changes = repo.changes
+    BasicText(stringResource(R.string.settings_plugins_intro), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp),
+        style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 20.sp, color = GREY))
+    repo.IDS.forEach { id ->
+        io.github.janhurn9400.liquidy.plugins.PluginShowcase(id, Color.White) { model.gestureHint = id }
+        Spacer(Modifier.height(SECTION_GAP.dp))
+    }
+    if (bundled) BasicText(stringResource(R.string.plugins_builtin_footer), Modifier.padding(start = 20.dp, end = 20.dp),
+        style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+    if (bundled) return
+    val installed = repo.IDS.mapNotNull { id ->
+        installer.installed(context, id)?.takeIf { io.github.janhurn9400.liquidy.plugin.Plugins.loaded[id] != null || repo.pending(context, id) }?.let { id to it }
+    }
+    installed.forEach { (id, info) ->
+        Section(stringResource(repo.nameRes(id))) {
+            ValueRow(stringResource(R.string.plugins_version), if (info.revision > 0) "${info.version} (${info.revision})" else info.version)
+            Divider()
+            Row(Modifier.fillMaxWidth().height(ROW_H.dp)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { repo.remove(context, id) }
+                .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(stringResource(R.string.plugins_remove), style = LABEL.copy(color = Color(0xFFFF3B30)))
+            }
+        }
+    }
+    var auto by remember { mutableStateOf(repo.autoUpdate(context)) }
+    val error = repo.lastError
+    Section(null, footer = stringResource(R.string.plugins_footer) + (error?.let { "\n\n" + context.getString(R.string.plugins_error, it) } ?: "")) {
+        ToggleRow(stringResource(R.string.plugins_auto), auto) { auto = it; repo.setAutoUpdate(context, it) }
     }
 }
 

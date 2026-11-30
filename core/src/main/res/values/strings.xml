@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spike (docs/PLUGINS.md phase 1): read by the test plugin through core.R to prove R ids resolve across class loaders -->
+    <string name="plugin_spike_hello">Hello from a core resource</string>
+</resources>
