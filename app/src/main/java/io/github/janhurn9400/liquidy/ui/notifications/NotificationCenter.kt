@@ -83,6 +83,8 @@ import io.github.janhurn9400.liquidy.data.NotificationStore
 import io.github.janhurn9400.liquidy.data.SystemControls
 import io.github.janhurn9400.liquidy.design.NcLayout
 import io.github.janhurn9400.liquidy.glass.GlassSurface
+import io.github.janhurn9400.liquidy.glass.glassPull
+import io.github.janhurn9400.liquidy.glass.glassPullContent
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
 import io.github.janhurn9400.liquidy.ui.common.SwipeToDelete
@@ -134,6 +136,11 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
         scope.launch { gallery.animateTo(1f, Motion.ncGallery.spec()) }
     }
     fun exitGallery() { scope.launch { gallery.animateTo(0f, Motion.ncGalleryOut.spec()) } }
+    /** Gallery "+": the Add New sheet grows out of the button (0…1, M-NC-ADDNEW). */
+    val addNew = Animatable(0f)
+    fun openAddNew() { scope.launch { addNew.animateTo(1f, Motion.ncAddNew.spec()) } }
+    fun closeAddNew() { scope.launch { addNew.animateTo(0f, Motion.ncAddNewOut.spec()) } }
+
     /** Edit view chrome (Cancel / Done / boxes) 0…1 (M-NC-CHROME). */
     val editFade = Animatable(0f)
     fun customise() {
@@ -151,6 +158,7 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
     /** Back: sheet → edit view → gallery → closed. */
     fun back(c: android.content.Context) = when {
         sheet != null -> sheet = null
+        addNew.targetValue > 0f -> closeAddNew()
         editing -> finishEdit(false, c)
         gallery.targetValue > 0f -> exitGallery()
         else -> hide()
@@ -217,7 +225,7 @@ class NotificationCenterModel(private val scope: CoroutineScope) {
             if (fromOpen && !fired) onUnlock()
             covered = false; expanded = null
             if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false }
-            sheet = null; gallery.snapTo(0f)
+            sheet = null; gallery.snapTo(0f); addNew.snapTo(0f)
         }
     }
 }
@@ -243,6 +251,10 @@ fun NotificationCenter(
 ) {
     if (!model.visible) return
     val context = LocalContext.current
+    // debug builds: `--ez testbg true` swaps in grey stripes like the reference video's wallpaper, so the glass can be
+    // compared 1:1 (the real wallpaper stays untouched)
+    val testBg = remember(NcDebug.stripes, screenW, screenH) { if (NcDebug.stripes) stripeBitmap(screenW.toInt(), screenH.toInt()) else null }
+    @Suppress("NAME_SHADOWING") val wallpaper = testBg ?: wallpaper
     LaunchedEffect(Unit) { io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context) }
     val screenPt = screenH / density
     val style = io.github.janhurn9400.liquidy.data.LockStyle
@@ -266,7 +278,8 @@ fun NotificationCenter(
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // gallery: black behind the shrunk card
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = g().coerceIn(0f, 1f) }.background(Color.Black))
+    // black at once (the original: 27.87 s) — a fade let the home's dock flash around the shrinking card
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (g() > 0f) 1f else 0f }.background(Color.Black))
     Box(
         Modifier
             .fillMaxSize()
@@ -307,6 +320,12 @@ fun NotificationCenter(
                 .graphicsLayer {
                     translationY = (p() - 1f) * size.height
                     val k = g()
+                    val a = model.addNew.value
+                    if (a > 0f) {
+                        val b = a * NcLayout.addNewBlur.value * density
+                        renderEffect = androidx.compose.ui.graphics.BlurEffect(b, b, androidx.compose.ui.graphics.TileMode.Decal)
+                        alpha = 1f - a * ADD_NEW_DIM
+                    } else { renderEffect = null; alpha = 1f }
                     if (k > 0f) {
                         // gallery card: the face shrinks about the screen centre, all corners round (M-NC-GALLERY)
                         val sc = 1f + (NcLayout.galleryScale.value - 1f) * k
@@ -333,7 +352,7 @@ fun NotificationCenter(
             if (!model.editing) SheetLens(
                 Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth().height(((bandPx + belowPx) / density).dp).offset { androidx.compose.ui.unit.IntOffset(0, (screenH - bandPx).toInt()) },
                 density, bandTopY = { (screenH - bandPx) + (p() - 1f) * screenH }, below = belowPx, drawBackdrop = drawBackdrop)
-            ClockAndDate(density, screenW) {
+            ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * screenH }) {
                 if (model.editing) 1f
                 else if (listState.firstVisibleItemIndex > 0) 0f
                 else (1f - listState.firstVisibleItemScrollOffset / (CLOCK_FADE * density)).coerceIn(0f, 1f)
@@ -350,13 +369,14 @@ fun NotificationCenter(
             })
         }
     }
-    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, onAdd = { model.hide(unlock = false); onAddWallpaper() })
+    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, onAdd = { model.openAddNew() })
+    AddNewSheet(model, onPick = { model.hide(unlock = false); onAddWallpaper() })
     LockSheets(model)
     }
 }
 
 @Composable
-private fun ClockAndDate(density: Float, screenW: Float, alpha: () -> Float) {
+private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpaper: ImageBitmap, wallTop: () -> Float, alpha: () -> Float) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000L - now % 1000L) } }
     val context = LocalContext.current
@@ -370,17 +390,27 @@ private fun ClockAndDate(density: Float, screenW: Float, alpha: () -> Float) {
     }
     val measurer = rememberTextMeasurer()
     val dateStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NcLayout.dateSize.value.sp, color = Color.White)
+    val style = io.github.janhurn9400.liquidy.data.LockStyle
+    val clockTop = (if (style.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value) * density
+    val avail = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
+    // Glass: the digits become a mask + height field once per minute / style change, then one shader per frame
+    val glassMask = remember(time, style.font, style.weight, style.solid, screenW, screenH) {
+        if (style.solid) null else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
+            drawLockClock(time, measurer, density, screenW / 2, clockTop, NcLayout.clockHeight.value * density, avail,
+                colour = Color.White, solid = true)
+        }
+    }
+    val glassShader = remember { GlassClockShader() }
     Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
         // date: cap top at T-NC.dateTop
         val dl = measurer.measure(date, dateStyle)
         val dateCapTop = dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
         drawText(dl, color = Color.White.copy(alpha = DATE_ALPHA),
             topLeft = Offset((size.width - dl.size.width) / 2, NcLayout.dateTop.value * density - dateCapTop))
-        // clock in the chosen face (LockStyle; default = tall condensed glass digits, T-NC.digit…)
-        val avail = minOf(size.width - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
-        val top = if (io.github.janhurn9400.liquidy.data.LockStyle.font == 1) NcLayout.wideTop.value else NcLayout.clockTop.value
-        drawLockClock(time, measurer, density, size.width / 2, top * density,
-            NcLayout.clockHeight.value * density, avail)
+        // clock in the chosen face: Liquid Glass refracting the wallpaper, or solid colour (LockStyle)
+        val m = glassMask
+        if (m != null) with(glassShader) { drawGlassClockShader(m, wallpaper, wallTop(), style.tone, style.clockColour, density) }
+        else drawLockClock(time, measurer, density, size.width / 2, clockTop, NcLayout.clockHeight.value * density, avail)
     }
 }
 
@@ -658,21 +688,40 @@ private fun LockButton(modifier: Modifier, on: Boolean, editing: Boolean = false
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val view = androidx.compose.ui.platform.LocalView.current
     val press = remember { Animatable(0f) }
+    // Liquid Glass under the finger like the Control Center toggles: held it grows and shimmers, moved it stretches
+    // along the pull and springs back (GlassPull, M-GLASS-PULL); a long press switches / opens
+    val pull = remember { io.github.janhurn9400.liquidy.glass.GlassPull(scope) }
     Box(modifier
         .graphicsLayer {
             val k = 1f + (NcLayout.buttonPress.value - 1f) * press.value
             scaleX = k; scaleY = k
         }
+        .glassPull(CircleShape) { pull }
         .pointerInput(editing) {
             if (editing) { detectTapGestures { onEditTap() }; return@pointerInput }
-            detectTapGestures(
-                onPress = {
-                    scope.launch { press.animateTo(1f, Motion.ncButton.spec()) }
-                    tryAwaitRelease()
-                    scope.launch { press.animateTo(0f, Motion.ncButton.spec()) }
-                },
-                onLongPress = { io.github.janhurn9400.liquidy.data.Haptics.tick(view); onHold() },
-            )
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                pull.press(down.position)
+                scope.launch { press.animateTo(1f, Motion.ncButton.spec()) }
+                var fired = false
+                val long = scope.launch {
+                    delay(viewConfiguration.longPressTimeoutMillis)
+                    fired = true
+                    io.github.janhurn9400.liquidy.data.Haptics.tick(view); onHold()
+                }
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    val d = c.position - down.position
+                    if (d.getDistance() > viewConfiguration.touchSlop && !fired) long.cancel()
+                    pull.drag(d); c.consume()
+                    if (!c.pressed) break
+                }
+                long.cancel()
+                pull.release()
+                scope.launch { press.animateTo(0f, Motion.ncButton.spec()) }
+            }
         }
         .drawBehind {
             val r = size.minDimension / 2
@@ -681,7 +730,7 @@ private fun LockButton(modifier: Modifier, on: Boolean, editing: Boolean = false
             if (!on) drawCircle(Brush.verticalGradient(0f to Color.White.copy(alpha = BUTTON_RIM), 0.5f to Color.White.copy(alpha = BUTTON_RIM * 0.25f),
                 1f to Color.White.copy(alpha = BUTTON_RIM * 0.6f)), r - 0.6f * density, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * density))
         }) {
-        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+        Canvas(Modifier.fillMaxSize().glassPullContent { pull }.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
             glyph(if (on) Color.Black else Color.White)
         }
     }
@@ -699,6 +748,8 @@ private fun timeLabel(t: Long): String {
 
 // drawing constants (look, not layout) [ESTIMATED]
 private const val SETTLED = 0.995f
+private const val ADD_NEW_DIM = 0.7f        // the gallery fades towards black behind the growing sheet [MEASURED visually 37.81–37.96 s]
+private const val GLASS_BLUR_PT = 14f      // height-field blur ≈ half the digit stroke = the refraction zone
 private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone
 private const val CLOCK_MEASURE_SP = 200f
 private const val CLOCK_MAX_W = 600f         // pt: keep the clock from getting absurdly wide on unfolded screens
@@ -714,3 +765,20 @@ private const val BUTTON_RIM = 0.55f
 private const val BADGE_SHARE = 0.42f
 private const val ICON_CORNER = 0.225f
 private val SEND_BLUE = Color(0xFF0A84FF)
+
+/** Debug-only switches for comparing against the reference video. */
+object NcDebug { var stripes by mutableStateOf(false) }
+
+/** Vertical grey bands of varying brightness, like the reference video's wallpaper (21.0 s). */
+private fun stripeBitmap(w: Int, h: Int): ImageBitmap {
+    val img = ImageBitmap(w.coerceAtLeast(1), h.coerceAtLeast(1))
+    val c = androidx.compose.ui.graphics.Canvas(img)
+    val greys = floatArrayOf(0.22f, 0.32f, 0.12f, 0.45f, 0.28f, 0.05f, 0.38f, 0.18f)
+    val band = w / 8f
+    val paint = androidx.compose.ui.graphics.Paint()
+    for (i in 0 until 8) {
+        paint.color = Color(greys[i], greys[i], greys[i])
+        c.drawRect(i * band, 0f, (i + 1) * band, h.toFloat(), paint)
+    }
+    return img
+}

@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +51,7 @@ import io.github.janhurn9400.liquidy.design.NcLayout
 import io.github.janhurn9400.liquidy.glass.GlassSheet
 import io.github.janhurn9400.liquidy.glass.rememberGlassSheetState
 import io.github.janhurn9400.liquidy.ui.Inter
+import io.github.janhurn9400.liquidy.glass.glassPull
 import io.github.janhurn9400.liquidy.ui.notifications.LockControls.drawControlGlyph
 
 private fun text(sp: Float, w: FontWeight = FontWeight.SemiBold, c: Color = Color.White) =
@@ -64,10 +67,38 @@ private fun Modifier.glassChip(shape: androidx.compose.ui.graphics.Shape) = this
         1f to Color.White.copy(alpha = 0.28f)), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * density))
 }
 
+/**
+ * Liquid Glass under the finger like the Control Center toggles (M-GLASS-PULL): held it shimmers, moved it stretches and
+ * springs back; a release without much movement is a tap.
+ */
+@Composable
+private fun Modifier.pullTap(shape: androidx.compose.ui.graphics.Shape, onTap: () -> Unit): Modifier {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pull = androidx.compose.runtime.remember { io.github.janhurn9400.liquidy.glass.GlassPull(scope) }
+    val tapNow = androidx.compose.runtime.rememberUpdatedState(onTap)
+    return this.then(Modifier.glassPull(shape) { pull }.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(); down.consume()
+            pull.press(down.position)
+            var moved = false
+            while (true) {
+                val ev = awaitPointerEvent()
+                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                val d = c.position - down.position
+                if (d.getDistance() > viewConfiguration.touchSlop) moved = true
+                pull.drag(d); c.consume()
+                if (!c.pressed) break
+            }
+            pull.release()
+            if (!moved) tapNow.value()
+        }
+    })
+}
+
 /** Clear Liquid Glass capsule over the wallpaper (edit view Cancel / Done) [MEASURED 50.0 s crop]. */
 @Composable
 private fun GlassCapsule(label: String, modifier: Modifier, onTap: () -> Unit) {
-    io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassCapsule(), modifier.height(34.dp).tap(onTap),
+    io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassCapsule(), modifier.height(34.dp).pullTap(CircleShape, onTap),
         whiteTint = 0.14f, blackTint = 0.05f, onWallpaper = true) {
         Box(Modifier.align(Alignment.Center).padding(horizontal = 16.dp)) { BasicText(label, style = text(16f, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))) }
     }
@@ -78,7 +109,7 @@ private fun GlassCapsule(label: String, modifier: Modifier, onTap: () -> Unit) {
 fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt: Float, onAdd: () -> Unit) {
     // fades in where it is while the card shrinks, done after ≈ 0.18 s (M-NC-CHROME; gallery spring is slower)
     val g = { ((model.gallery.value - GALLERY_FADE_FROM) / GALLERY_FADE_SPAN).coerceIn(0f, 1f) }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = g() }) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = g() * (1f - model.addNew.value) }) {
         // title above the card: 31 pt above its top on the measured phone (96 vs 127 pt), kept that way on other heights
         val cardTop = maxHeightPt * (1f - NcLayout.galleryScale.value) / 2f
         val titleY = cardTop - (GALLERY_CARD_TOP - NcLayout.galleryTitleY.value)
@@ -86,14 +117,13 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
             style = text(13f, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f)))
         val bottom = (NcLayout.customiseY.value - NcLayout.customiseH.value / 2).dp
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom)
-            .size(NcLayout.customiseW.value.dp, NcLayout.customiseH.value.dp).glassChip(CircleShape).tap { if (model.gallery.value > 0.5f) model.customise() },
+            .size(NcLayout.customiseW.value.dp, NcLayout.customiseH.value.dp).pullTap(CircleShape) { if (model.gallery.value > 0.5f) model.customise() }.glassChip(CircleShape),
             contentAlignment = Alignment.Center) { BasicText("Customise", style = text(17f)) }
         // "+" right of it (x measured on a 402 pt screen → kept relative to the centre)
         val plusD = NcLayout.galleryPlus.value
         Box(Modifier.align(Alignment.BottomCenter)
             .offset(x = (NcLayout.galleryPlusX.value - 201f).dp, y = -(NcLayout.customiseY.value - plusD / 2).dp)
-            .size(plusD.dp).glassChip(CircleShape)
-            .tap { if (model.gallery.value > 0.5f) onAdd() }) {
+            .size(plusD.dp).pullTap(CircleShape) { if (model.gallery.value > 0.5f) onAdd() }.glassChip(CircleShape)) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension * 0.2f; val w = 2.4f * density
                 drawLine(Color.White, Offset(center.x - r, center.y), Offset(center.x + r, center.y), w, StrokeCap.Round)
@@ -155,6 +185,83 @@ fun MinusBadge(modifier: Modifier, onTap: () -> Unit) {
             val r = size.minDimension * 0.24f
             drawLine(Color.Black, Offset(center.x - r, center.y), Offset(center.x + r, center.y), 2.2f * density, StrokeCap.Round)
         }
+    }
+}
+
+/**
+ * Add New (gallery "+"): a dark sheet grows out of the + button to full screen while the gallery blurs and darkens
+ * behind it (37.78–38.19 s, M-NC-ADDNEW); its content fades in at the end. Categories open the wallpaper editor (the
+ * wallpaper stays Android's, so there is no second lock screen to add).
+ */
+@Composable
+fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: () -> Unit) {
+    val a = { model.addNew.value }
+    if (a() <= 0f && model.addNew.targetValue == 0f) return
+    val wPt = maxWidth.value; val hPt = maxHeight.value
+    val plusD = NcLayout.galleryPlus.value
+    // + button rect (pt): its centre relative to the screen centre as measured on 402 pt
+    val px = wPt / 2 + (NcLayout.galleryPlusX.value - 201f); val py = hPt - NcLayout.customiseY.value
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }
+        .drawBehind {
+            val t = a().coerceIn(0f, 1.05f)
+            val l = (px - plusD / 2) * (1 - t) * density; val tp = (py - plusD / 2) * (1 - t) * density
+            val r = (px + plusD / 2 + (wPt - px - plusD / 2) * t) * density; val b = (py + plusD / 2 + (hPt - py - plusD / 2) * t) * density
+            val rad = (plusD / 2 + (NcLayout.panelCorner.value - plusD / 2) * t) * density
+            drawRoundRect(ADD_NEW_BG, Offset(l, tp), androidx.compose.ui.geometry.Size(r - l, b - tp), androidx.compose.ui.geometry.CornerRadius(rad))
+        }) {
+        Column(Modifier.fillMaxSize().graphicsLayer { alpha = ((a() - ADD_NEW_CONTENT_FROM) / (1f - ADD_NEW_CONTENT_FROM)).coerceIn(0f, 1f) }
+            .padding(top = 20.dp)) {
+            Box(Modifier.padding(start = 20.dp).height(34.dp).glassChip(CircleShape).tap { model.closeAddNew() }.padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center) { BasicText("Cancel", style = text(16f)) }
+            Spacer(Modifier.height(ADD_NEW_ROW_GAP.dp))
+            // categories: a compact left-aligned row of colourful round icons (38.2 s)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                listOf("Photos", "Colour", "Gradient", "Pair").forEach { label ->
+                    Column(Modifier.width(56.dp).tap { onPick() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(ADD_NEW_ICON.dp).clip(CircleShape).background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.size((ADD_NEW_ICON * 0.62f).dp)) { drawCategory(label) }
+                        }
+                        BasicText(label, Modifier.padding(top = 6.dp), style = text(12f, FontWeight.Normal))
+                    }
+                }
+            }
+            BasicText("Featured", Modifier.padding(start = 20.dp, top = 28.dp), style = text(22f, FontWeight.Bold).copy(textAlign = TextAlign.Start))
+            // Featured: lock-screen previews (tall cards with a small clock) in rows of three (38.2 s)
+            val previews = listOf(
+                listOf(Color(0xFF2B5876), Color(0xFF4E4376)), listOf(Color(0xFFFF9A8B), Color(0xFFFF6A88)), listOf(Color(0xFF1D976C), Color(0xFF93F9B9)),
+                listOf(Color(0xFF232526), Color(0xFF414345)), listOf(Color(0xFFF7971E), Color(0xFFFFD200)), listOf(Color(0xFF6A82FB), Color(0xFFFC5C7D)),
+            )
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                previews.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { cols ->
+                            Box(Modifier.width(ADD_NEW_CARD_W.dp).height((ADD_NEW_CARD_W * 2.1f).dp).clip(RoundedCornerShape(14.dp))
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(cols)).tap { onPick() }) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val h = size.height * 0.27f   // tall clock in the top third like the previews at 38.2 s
+                                    val w = glassClockWidth("9:41", h, density)
+                                    drawGlassClock("9:41", Offset((size.width - w) / 2, size.height * 0.1f), h, density, body = 1f)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCategory(kind: String) {
+    val s = size.minDimension
+    when (kind) {
+        // a ring of colourful petals (own drawing)
+        "Photos" -> listOf(0xFFFF9F0A, 0xFFFFD60A, 0xFF30D158, 0xFF64D2FF, 0xFF0A84FF, 0xFFBF5AF2, 0xFFFF375F, 0xFFFF453A).forEachIndexed { i, c ->
+            val a = Math.toRadians(i * 45.0)
+            drawCircle(Color(c).copy(alpha = 0.85f), s * 0.2f, Offset(center.x + (s * 0.24f * kotlin.math.cos(a)).toFloat(), center.y + (s * 0.24f * kotlin.math.sin(a)).toFloat()))
+        }
+        "Colour" -> drawCircle(Color(0xFFFFB37A), s * 0.42f)
+        "Gradient" -> drawCircle(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF86E2FF), Color(0xFFE58FF6))), s * 0.42f)
+        else -> { drawCircle(Color(0xFFA9C6FF), s * 0.3f, Offset(s * 0.35f, s * 0.5f)); drawCircle(Color(0xFFFFE07A), s * 0.3f, Offset(s * 0.65f, s * 0.5f)) }
     }
 }
 
@@ -326,6 +433,11 @@ private fun ChooseControl(model: NotificationCenterModel) {
 }
 
 private const val CHIP_FILL = 0.12f
+private val ADD_NEW_BG = Color(0xFF1C1C1E)      // [MEASURED visually] 38.2 s: dark grey sheet
+private const val ADD_NEW_CONTENT_FROM = 0.6f  // content shows only near the end of the grow
+private const val ADD_NEW_ROW_GAP = 40f
+private const val ADD_NEW_ICON = 46f          // [MEASURED] ≈ 44–48 pt category circles
+private const val ADD_NEW_CARD_W = 110f       // [MEASURED] three previews per row on 402 pt        // [MEASURED] categories row ≈ 168 pt, Cancel ≈ 72 pt
 private const val GALLERY_FADE_FROM = 0.1f   // gallery progress where the chrome starts to show …
 private const val GALLERY_FADE_SPAN = 0.45f  // … and is fully there (≈ 0.18 s into the 0.33 s spring)
 private const val GALLERY_CARD_TOP = 127f   // [MEASURED] card top at 28.3 s (874 pt screen)

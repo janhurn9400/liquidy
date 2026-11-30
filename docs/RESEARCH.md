@@ -386,6 +386,13 @@ Materials and entrances (full-res crops 28.3 / 50.0 / 79.8 / 161 s, frame-by-fra
 | Glass / Solid | no track; the chosen one on a light capsule | — | [MEASURED] |
 | Controls gallery | dark frosted full-height sheet, search capsule | slides up | [MEASURED visually] |
 
+Second pass (2026-11-30, compared side by side with the video; debug `--ez testbg true` puts grey stripes like the
+video's wallpaper behind the Notification Center): the sheet edge refracts inwards like our other Liquid Glass (no
+squeeze, ≈ 10 pt); the clock is real Liquid Glass (lens profile along the digit edges, saturation, slight frost, light
+rim) and the Font & Colour second slider sets how much glass it is; flashlight/camera and the editor chips stretch under
+the finger (GlassPull); the gallery background is black at once; "+" grows a dark Add New sheet out of the button while
+the gallery blurs and darkens (37.78–38.19 s, M-NC-ADDNEW estimated from the frames around the missing ones).
+
 Built (2026-11-30): long press on an empty spot → gallery (Customise, "+" = the launcher's wallpaper editor); Customise →
 edit view with Cancel/Done; Font & Colour (4 faces: tall rounded, wide, outline, serif; weight; 8 colours + tone; Glass /
 Solid; live); Add Widgets (Batteries, Weather, Up Next, Conditions — up to 4 units, − badges); bottom controls from a

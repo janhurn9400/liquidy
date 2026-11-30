@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.scale
 import io.github.janhurn9400.liquidy.design.NcLayout
 
 // ── Clock ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -34,7 +37,7 @@ fun glassClockWidth(text: String, h: Float, density: Float): Float {
     val w = h * NcLayout.digitW.value
     var x = 0f
     text.forEachIndexed { i, ch ->
-        x += if (ch == ':') NcLayout.colonW.value * density else w + (if (i < text.lastIndex && text[i + 1] != ':') NcLayout.digitGap.value * density else 0f)
+        x += if (ch == ':') (h * NcLayout.colonW.value / NcLayout.clockHeight.value) else w + (if (i < text.lastIndex && text[i + 1] != ':') (h * NcLayout.digitGap.value / NcLayout.clockHeight.value) else 0f)
     }
     return x
 }
@@ -53,13 +56,13 @@ fun DrawScope.drawGlassClock(text: String, origin: Offset, h: Float, density: Fl
     var x = origin.x
     text.forEachIndexed { i, ch ->
         if (ch == ':') {
-            val cw = NcLayout.colonW.value * density
+            val cw = (h * NcLayout.colonW.value / NcLayout.clockHeight.value)
             dots += Offset(x + cw / 2, origin.y + h * COLON_TOP)
             dots += Offset(x + cw / 2, origin.y + h * COLON_BOTTOM)
             x += cw
         } else {
             digitPath(path, ch, x, origin.y, w, h, s)
-            x += w + (if (i < text.lastIndex && text[i + 1] != ':') NcLayout.digitGap.value * density else 0f)
+            x += w + (if (i < text.lastIndex && text[i + 1] != ':') (h * NcLayout.digitGap.value / NcLayout.clockHeight.value) else 0f)
         }
     }
     val rim = NcLayout.clockRim.value * density
@@ -90,11 +93,15 @@ private fun digitPath(p: Path, ch: Char, x0: Float, y0: Float, w: Float, h: Floa
     fun bot() = Rect(l, b - 2 * rw, r, b)
     when (ch) {
         '0' -> p.addRoundRect(RoundRect(l, t, r, b, CornerRadius(rw)))
-        '1' -> { val vx = cx + rw * 0.3f; p.moveTo(l + rw * 0.15f, t + rw * 0.85f); p.lineTo(vx, t); p.lineTo(vx, b) }
+        '1' -> { val vx = cx + rw * 0.25f; p.moveTo(l + rw * 0.35f, t + rw * 0.55f); p.lineTo(vx, t); p.lineTo(vx, b) }
         '2' -> { p.moveTo(l, t + rw); p.arcTo(top(), 180f, 180f, false); p.lineTo(r, t + rw + h * 0.1f); p.lineTo(l, b); p.lineTo(r, b) }
         '3' -> {
-            p.moveTo(l, t + rw); p.arcTo(top(), 180f, 180f, false); p.lineTo(r, b - rw); p.arcTo(bot(), 0f, 180f, false)
-            p.moveTo(cx - rw * 0.2f, m); p.lineTo(r, m)
+            // flat top bar with a rounded corner; the right side bends in to a waist at the middle and out again into
+            // the round lower bowl (21.0 s)
+            val c = rw * 0.7f; val k = rw * 0.75f
+            p.moveTo(l, t); p.lineTo(r - c, t); p.arcTo(Rect(r - 2 * c, t, r, t + 2 * c), 270f, 90f, false)
+            p.lineTo(r, m - k); p.quadraticTo(r, m, cx - rw * 0.1f, m)
+            p.quadraticTo(r, m, r, m + k); p.lineTo(r, b - rw); p.arcTo(bot(), 0f, 180f, false)
         }
         '4' -> { val vx = r - rw * 0.3f; val by = y0 + h * 0.68f; p.moveTo(vx, b); p.lineTo(vx, t); p.lineTo(l, by); p.lineTo(r, by) }
         '5' -> {
@@ -120,7 +127,8 @@ private fun digitPath(p: Path, ch: Char, x0: Float, y0: Float, w: Float, h: Floa
 
 /**
  * The thick glass at the sheet's bottom edge (T-NC.lens…): draws what lies behind the sheet ([drawBackdrop], screen
- * coordinates) through one AGSL shader that bends it along the rounded edge, splits the colours a little at the rim
+ * coordinates) through one AGSL shader that refracts what lies under the edge (sampled inwards like our other Liquid
+ * Glass — no squeezing), splits the colours a little at the rim
  * and adds the rim light. [bandTopY] = screen y of this layer's top; the edge (layer's bottom minus [below]) is where
  * the sheet ends. Outside the sheet the shader is transparent.
  */
@@ -168,13 +176,13 @@ half4 main(float2 c) {
     g = gl > 0.0001 ? g / gl : float2(0.0, 1.0);
     float x = 1.0 - (-min(d, 0.0)) / band;           // 0 deep … 1 at the edge
     float k = (1.0 - sqrt(max(1.0 - x * x, 0.0))) * amount;
-    float2 o = g * k;
+    float2 o = -g * k;   // inwards, like our Liquid Glass (WallpaperGlass: Kyant passes the amount negated)
     half4 s0 = content.eval(c + o * (1.0 + fringe));
     half4 s1 = content.eval(c + o);
     half4 s2 = content.eval(c + o * (1.0 - fringe));
     half4 col = half4(s0.r, s1.g, s2.b, s1.a);
     float rl = exp(-(d * d) / (2.0 * rimW * rimW));
-    col.rgb = min(col.rgb + half3(rim * rl) * col.a, col.aaa);
+    col.rgb = min(col.rgb + half3(rim * rl + 0.06 * x) * col.a, col.aaa);   // rim + the band is a little lighter (9.95 s)
     // fade into the plain sheet at the band's inner end
     float fade = smoothstep(0.0, 0.35, x);
     return col * half(aa * fade);
@@ -223,3 +231,143 @@ private const val COLON_BOTTOM = 0.66f
 private const val RIM_ALPHA = 0.85f
 private const val TOP_LIGHT = 0.18f
 private const val RIM_PX_PT = 1.2f        // rim light width (pt)
+
+// ── Liquid Glass clock ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The clock as real Liquid Glass: the digits are a mask, a blurred copy of it is their height field; one AGSL shader
+ * refracts the wallpaper through them (towards the thick middle, like a lens), lifts and tints it and lights the rim
+ * from the top. [glass] 0…1 (the second Font & Colour slider) = how clear / refracting vs. milky the glass is.
+ */
+class GlassClockMask(val mask: android.graphics.Bitmap, val soft: android.graphics.Bitmap, val bounds: Rect, val blurPx: Float)
+
+/** Renders the clock (any face) into a half-resolution mask + a 1/8-resolution blurred height field. */
+fun buildGlassClockMask(w: Int, h: Int, density: Float, blurPx: Float, draw: DrawScope.() -> Float): GlassClockMask? {
+    if (w <= 0 || h <= 0) return null
+    val mw = (w / MASK_DIV).coerceAtLeast(1); val mh = (h / MASK_DIV).coerceAtLeast(1)
+    val img = androidx.compose.ui.graphics.ImageBitmap(mw, mh)
+    var bottom = 0f
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(density), androidx.compose.ui.unit.LayoutDirection.Ltr,
+        androidx.compose.ui.graphics.Canvas(img), Size(mw.toFloat(), mh.toFloat())) {
+        scale(1f / MASK_DIV, 1f / MASK_DIV, Offset.Zero) { bottom = draw() }
+    }
+    val mask = img.asAndroidBitmap()
+    // height field: average down to 1/8 resolution, then three box-blur passes (≈ Gaussian)
+    val k = SOFT_DIV / MASK_DIV
+    val sw = (mw / k).coerceAtLeast(1); val sh = (mh / k).coerceAtLeast(1)
+    val px = IntArray(mw * mh); mask.getPixels(px, 0, mw, 0, 0, mw, mh)
+    var a = FloatArray(sw * sh)
+    for (y in 0 until sh) for (x in 0 until sw) {
+        var sum = 0
+        for (yy in 0 until k) for (xx in 0 until k) sum += px[(y * k + yy).coerceAtMost(mh - 1) * mw + (x * k + xx).coerceAtMost(mw - 1)] ushr 24
+        a[y * sw + x] = sum / (k * k * 255f)
+    }
+    val r = (blurPx / SOFT_DIV / 2f).toInt().coerceAtLeast(1)
+    repeat(3) { a = boxBlur(a, sw, sh, r) }
+    val out = IntArray(sw * sh) { (((a[it] * 255f).toInt().coerceIn(0, 255)) shl 24) or 0xFFFFFF }
+    val soft = android.graphics.Bitmap.createBitmap(out, sw, sh, android.graphics.Bitmap.Config.ARGB_8888)
+    return GlassClockMask(mask, soft, Rect(0f, 0f, w.toFloat(), bottom), blurPx)
+}
+
+private fun boxBlur(a: FloatArray, w: Int, h: Int, r: Int): FloatArray {
+    val t = FloatArray(a.size); val o = FloatArray(a.size); val n = 2 * r + 1
+    for (y in 0 until h) { var s = 0f; for (i in -r..r) s += a[y * w + i.coerceIn(0, w - 1)]
+        for (x in 0 until w) { t[y * w + x] = s / n; s += a[y * w + (x + r + 1).coerceAtMost(w - 1)] - a[y * w + (x - r).coerceAtLeast(0)] } }
+    for (x in 0 until w) { var s = 0f; for (i in -r..r) s += t[i.coerceIn(0, h - 1) * w + x]
+        for (y in 0 until h) { o[y * w + x] = s / n; s += t[(y + r + 1).coerceAtMost(h - 1) * w + x] - t[(y - r).coerceAtLeast(0) * w + x] } }
+    return o
+}
+
+/** Shader state for one glass clock; [draw] fills the clock area through it. */
+class GlassClockShader {
+    private val shader = RuntimeShader(CLOCK_SHADER)
+    private val paint = android.graphics.Paint()
+
+    /** [wallOffsetY] = where the wallpaper's top lies in this canvas (the sheet moves, the wallpaper stays). */
+    fun DrawScope.drawGlassClockShader(m: GlassClockMask, wallpaper: androidx.compose.ui.graphics.ImageBitmap, wallOffsetY: Float,
+                                       glass: Float, tint: Color, density: Float) {
+        val wall = android.graphics.BitmapShader(wallpaper.asAndroidBitmap(), android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+        wall.setLocalMatrix(android.graphics.Matrix().apply { setTranslate(0f, wallOffsetY) })
+        val mask = android.graphics.BitmapShader(m.mask, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+        mask.setLocalMatrix(android.graphics.Matrix().apply { setScale(MASK_DIV.toFloat(), MASK_DIV.toFloat()) })
+        mask.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
+        val soft = android.graphics.BitmapShader(m.soft, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+        soft.setLocalMatrix(android.graphics.Matrix().apply { setScale(SOFT_DIV.toFloat(), SOFT_DIV.toFloat()) })
+        soft.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
+        wall.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
+        shader.setInputShader("wall", wall); shader.setInputShader("mask", mask); shader.setInputShader("soft", soft)
+        val zone = m.blurPx
+        val amount = zone * io.github.janhurn9400.liquidy.design.DesignTokens.glassRefractionAmount.value *
+            (NcLayout.clockRefractMin.value + (NcLayout.clockRefractMax.value - NcLayout.clockRefractMin.value) * glass)
+        shader.setFloatUniform("zone", zone)
+        shader.setFloatUniform("frost", NcLayout.clockFrost.value * density * (1.2f - glass))
+        shader.setFloatUniform("amount", amount)
+        shader.setFloatUniform("e", (m.blurPx * 0.2f).coerceAtLeast(1f))
+        val milk = NcLayout.clockMilkMax.value * (1f - glass) + NcLayout.clockMilkMin.value
+        shader.setFloatUniform("tint", tint.red, tint.green, tint.blue, milk)
+        shader.setFloatUniform("saturation", io.github.janhurn9400.liquidy.design.DesignTokens.glassSaturation.value)
+        shader.setFloatUniform("rimAlpha", NcLayout.clockGlassRim.value)
+        shader.setFloatUniform("lightAngle", Math.toRadians(io.github.janhurn9400.liquidy.design.DesignTokens.glassLightAngle.value.toDouble()).toFloat())
+        shader.setFloatUniform("lightFalloff", io.github.janhurn9400.liquidy.design.DesignTokens.glassLightFalloff.value)
+        paint.shader = shader
+        drawContext.canvas.nativeCanvas.drawRect(m.bounds.left, m.bounds.top, m.bounds.right, m.bounds.bottom + m.blurPx, paint)
+    }
+}
+
+// Same recipe as our other Liquid Glass (WallpaperGlass / Kyant lens): inside a refraction zone along the edge the
+// wallpaper is sampled inwards with a circle-map profile, saturation boost, light rim top/bottom (T-GLASS.lightAngle)
+// and a faint darker side rim; the digit's own distance field is approximated by the blurred mask.
+private const val CLOCK_SHADER = """
+uniform shader wall;
+uniform shader mask;
+uniform shader soft;
+uniform float zone;       // refraction zone (px), ≈ half a stroke
+uniform float amount;     // refraction at the very edge (px)
+uniform float e;          // gradient step (px)
+uniform float4 tint;      // rgb + milkiness
+uniform float saturation;
+uniform float rimAlpha;
+uniform float lightAngle;
+uniform float lightFalloff;
+uniform float frost;      // px
+half4 main(float2 c) {
+    half m = mask.eval(c).a;
+    if (m < 0.004) return half4(0.0);
+    float h = soft.eval(c).a;                                  // ≈ 0.5 on the outline, → 1 deep inside
+    float hx = soft.eval(c + float2(e, 0.0)).a - soft.eval(c - float2(e, 0.0)).a;
+    float hy = soft.eval(c + float2(0.0, e)).a - soft.eval(c - float2(0.0, e)).a;
+    float2 g = float2(hx, hy);
+    float gl = length(g);
+    float2 n = gl > 0.00001 ? g / gl : float2(0.0);           // inwards
+    float depth = clamp((h - 0.5) * 2.0, 0.0, 1.0);          // 0 at the edge … 1 at the zone's inner end
+    float x = 1.0 - depth;
+    float d = (1.0 - sqrt(max(1.0 - x * x, 0.0))) * amount;  // Kyant circleMap
+    // frosted a little: 9 taps around the refracted point (the stripes inside the digits are soft, 21.0 s)
+    float2 q = c + n * d;
+    half4 col = wall.eval(q) * 0.2;
+    for (int i = 0; i < 8; i++) {
+        float ang = float(i) * 0.785398;
+        col += wall.eval(q + float2(cos(ang), sin(ang)) * frost) * 0.1;
+    }
+    half l = dot(col.rgb, half3(0.213, 0.715, 0.072));
+    col.rgb = mix(half3(l), col.rgb, half(saturation));
+    col.rgb = mix(col.rgb, half3(tint.rgb), half(tint.a));
+    col.rgb += 0.1;
+    // rim: a soft band right at the outline, bright where it faces up/down, darker at the sides (like the dock)
+    float mx = mask.eval(c + float2(1.5, 0.0)).a - mask.eval(c - float2(1.5, 0.0)).a;
+    float my = mask.eval(c + float2(0.0, 1.5)).a - mask.eval(c - float2(0.0, 1.5)).a;
+    float2 mg = float2(mx, my);
+    float band = clamp(length(mg) * 1.2, 0.0, 1.0);
+    if (band > 0.002) {
+        float2 en = mg / length(mg);
+        float facing = pow(abs(dot(en, float2(cos(lightAngle), sin(lightAngle)))), lightFalloff);
+        // light all around the outline, strongest where it faces up/down; a faint shade on the far sides
+        col.rgb += half3(band * rimAlpha * (0.45 + 0.55 * facing));
+        col.rgb -= half3(band * rimAlpha * 0.15 * (1.0 - facing));
+    }
+    return half4(clamp(col.rgb, 0.0, 1.0), 1.0) * m;
+}
+"""
+
+private const val MASK_DIV = 2
+private const val SOFT_DIV = 4

@@ -105,8 +105,8 @@ fun DrawScope.drawLockClock(time: String, measurer: TextMeasurer, density: Float
     }
 }
 
-private const val STROKE_MIN = 0.16f   // weight slider at the left
-private const val STROKE_MAX = 0.42f   // … at the right; 0.5 → 0.29 [MEASURED default]
+private const val STROKE_MIN = 0.2f    // weight slider at the left
+private const val STROKE_MAX = 0.48f   // … at the right; 0.5 → 0.34 (the original's "0" leaves only a narrow slit, 21.0 s)
 private const val MEASURE_SP = 100f
 private const val CAP_EM = 0.72f
 private const val SERIF_CONDENSE = 0.55f

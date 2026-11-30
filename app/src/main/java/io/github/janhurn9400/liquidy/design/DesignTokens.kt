@@ -585,8 +585,8 @@ object NcLayout {
     val clockBody = tunable("T-NC.clockBody", "Clock: glass body opacity", "Notification Center", 0.55f, 0f, 1f) // [ESTIMATED]
     // the sheet's bottom edge is thick glass: a band that bends what lies behind, light rim, slight colour fringe
     // [MEASURED visually] 9.95 / 10.15 s crops: corners ≈ 45 pt, band ≈ 40 pt, warm/cool fringe on the curved edge
-    val lensBand = tunable("T-NC.lensBand", "Sheet edge: refracting band", "Notification Center", 40f, 0f, 120f, "pt")
-    val lensAmount = tunable("T-NC.lensAmount", "Sheet edge: refraction", "Notification Center", 28f, 0f, 80f, "pt")
+    val lensBand = tunable("T-NC.lensBand", "Sheet edge: refracting band", "Notification Center", 30f, 0f, 120f, "pt")
+    val lensAmount = tunable("T-NC.lensAmount", "Sheet edge: refraction", "Notification Center", 10f, 0f, 80f, "pt")
     val lensFringe = tunable("T-NC.lensFringe", "Sheet edge: colour fringe", "Notification Center", 0.05f, 0f, 0.5f)
     val lensRim = tunable("T-NC.lensRim", "Sheet edge: rim light", "Notification Center", 0.35f, 0f, 1f)
     val haze = tunable("T-NC.haze", "Sheet: lighter than behind", "Notification Center", 0.04f, 0f, 0.3f) // [MEASURED] ≈ +8 levels
@@ -641,6 +641,14 @@ object NcLayout {
     val panelCorner = tunable("T-NC.panelCorner", "Editor panel: corner", "Notification Center", 48f, 10f, 70f, "pt")
     val panelWhite = tunable("T-NC.panelWhite", "Editor panel: white tint", "Notification Center", 0.16f, 0f, 0.6f) // [MEASURED visually]
     val panelBlack = tunable("T-NC.panelBlack", "Editor panel: dark tint", "Notification Center", 0.12f, 0f, 0.6f)
+    // Liquid Glass clock (glass slider 0…1 between min and max) [ESTIMATED, compare 21.0 s crop]
+    val clockRefractMin = tunable("T-NC.clockRefractMin", "Glass clock: refraction (× zone) at slider 0", "Notification Center", 0.3f, 0f, 3f, "×")
+    val clockRefractMax = tunable("T-NC.clockRefractMax", "Glass clock: refraction (× zone) at slider 1", "Notification Center", 1.8f, 0f, 4f, "×")
+    val clockMilkMin = tunable("T-NC.clockMilkMin", "Glass clock: tint when clearest", "Notification Center", 0.05f, 0f, 1f)
+    val clockMilkMax = tunable("T-NC.clockMilkMax", "Glass clock: extra tint when frosted", "Notification Center", 0.45f, 0f, 1f)
+    val clockFrost = tunable("T-NC.clockFrost", "Glass clock: frost (blur radius)", "Notification Center", 3f, 0f, 12f, "pt") // [MEASURED visually] 21.0 s
+    val clockGlassRim = tunable("T-NC.clockGlassRim", "Glass clock: rim light", "Notification Center", 0.6f, 0f, 2f)
+    val addNewBlur = tunable("T-NC.addNewBlur", "Add New: gallery blur behind", "Notification Center", 24f, 0f, 60f, "pt") // [MEASURED visually] 37.96 s
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
     val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 20f, 14f, 30f, "sp")
     val maxLines = 4

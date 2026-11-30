@@ -391,5 +391,9 @@ object Motion {
     // gallery Customise / + / dots and the edit view's Cancel / Done / boxes fade in where they are (no slide) in ≈ 0.18–0.2 s
     // [MEASURED] contrast 0.57 → 1.0 over 27.89–28.05 s; Cancel 77 → 101 over 49.92–50.13 s
     val ncChrome = iosSpring("M-NC-CHROME", "Lock editor chrome fade", response = 0.2f, dampingFraction = 1f)
+    // gallery "+": the gallery blurs/darkens 37.81–37.96 s, the Add New sheet stands at ≈ 0.93 of full size at 38.09 s and
+    // is settled at 38.19 s (frames in between missing) → grows out of the + in ≈ 0.4 s [ESTIMATED from those frames]
+    val ncAddNew = iosSpring("M-NC-ADDNEW", "Add New sheet grows from +", response = 0.38f, dampingFraction = 0.9f)
+    val ncAddNewOut = iosSpring("M-NC-ADDNEW.out", "Add New sheet back into +", response = 0.3f, dampingFraction = 1f)
     val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
 }

@@ -21,7 +21,7 @@ object LockStyle {
     var weight by mutableFloatStateOf(0.5f)
     /** Index into [PALETTE]; 0 = white. */
     var colour by mutableIntStateOf(0)
-    /** The second slider: how strong the colour is (0 = almost white, 1 = full). */
+    /** The second slider: how much Liquid Glass the clock is (0 = milky / frosted, 1 = clear and refracting). */
     var tone by mutableFloatStateOf(0.6f)
     var solid by mutableStateOf(false)
     /** Widget ids in order (see LockWidgets): small ones take one unit, wide ones two; at most 4 units. */
@@ -39,7 +39,7 @@ object LockStyle {
         Color(0xFFE58FF6), Color(0xFFFFA8C8), Color(0xFFFFB37A), Color(0xFFFFE07A), Color(0xFFB8E6A0),
     )
 
-    val clockColour: Color get() = if (colour <= 1) Color.White else lerp(Color.White, PALETTE[colour], 0.25f + 0.75f * tone)
+    val clockColour: Color get() = if (colour <= 1) Color.White else lerp(Color.White, PALETTE[colour], COLOUR_STRENGTH)
 
     class Snapshot(val font: Int, val weight: Float, val colour: Int, val tone: Float, val solid: Boolean,
                    val widgets: List<String>, val left: String, val right: String)
@@ -73,4 +73,5 @@ object LockStyle {
     }
 
     private const val PREFS = "lockstyle"
+    private const val COLOUR_STRENGTH = 0.85f
 }

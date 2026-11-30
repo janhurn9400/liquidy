@@ -582,6 +582,7 @@ class MainActivity : ComponentActivity() {
         }
         // Test (debug build only): --ez testnc true → open the Notification Center
         if (intent?.getBooleanExtra("testnc", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            if (intent.hasExtra("testbg")) io.github.janhurn9400.liquidy.ui.notifications.NcDebug.stripes = intent.getBooleanExtra("testbg", false)
             intent.removeExtra("testnc"); model?.notifications?.show()
         }
         if (intent?.getBooleanExtra("testdemo", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
