@@ -134,7 +134,9 @@ private fun digitPath(p: Path, ch: Char, x0: Float, y0: Float, w: Float, h: Floa
  * the sheet ends. Outside the sheet the shader is transparent.
  */
 @Composable
-fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: Float, drawBackdrop: DrawScope.() -> Unit) {
+fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: Float,
+              /** the sheet's own tint (veil / haze), so the band matches the glass next to it */
+              tint: Color = Color.Transparent, drawBackdrop: DrawScope.() -> Unit) {
     val shader = remember { RuntimeShader(LENS_SHADER) }
     Canvas(modifier.graphicsLayer {
         shader.setFloatUniform("size", size.width, size.height - below)
@@ -146,6 +148,7 @@ fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: 
         shader.setFloatUniform("fringe", NcLayout.lensFringe.value)
         shader.setFloatUniform("rim", NcLayout.lensRim.value)
         shader.setFloatUniform("rimW", RIM_PX_PT * density)
+        shader.setFloatUniform("tint", tint.red, tint.green, tint.blue, tint.alpha)
         renderEffect = if (io.github.janhurn9400.liquidy.tuning.DebugOptions.glassOff) null else RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
     }) {
         translate(0f, -bandTopY()) { drawBackdrop() }
@@ -163,6 +166,7 @@ uniform float sideAmount;
 uniform float fringe;
 uniform float rim;
 uniform float rimW;
+uniform float4 tint;       // the sheet's veil / haze (straight colour + alpha)
 // rounded rect from y = -size.y (far above) to size.y, so only the bottom corners matter
 float sd(float2 c) {
     float2 p = c - float2(size.x * 0.5, 0.0);
@@ -183,15 +187,18 @@ half4 main(float2 c) {
     float bnd = mix(sideBand, band, by);
     if (-d >= bnd) return half4(0.0);   // deeper inside: the plain sheet (drawn below this layer)
     float x = 1.0 - (-min(d, 0.0)) / bnd;            // 0 deep … 1 at the edge
-    // the steep end of this curve samples further in than the pixel moves: a compressed mirror at the rim
-    float k = (1.0 - sqrt(max(1.0 - x * x, 0.0))) * mix(sideAmount, amount, by);
+    // offset grows with the square of the depth into the band — measured: a feature 16 pt from the side shows 11 pt from
+    // it (5 pt shift), the side itself shows content ≈ 16–18 pt in; where the curve gets steeper than 1 (the last
+    // ≈ 5 pt at the bottom) it samples further in than the pixel moves: the compressed mirror at the rim
+    float k = x * x * mix(sideAmount, amount, by);
     float2 o = -g * k;   // inwards, like our Liquid Glass (WallpaperGlass: Kyant passes the amount negated)
     half4 s0 = content.eval(c + o * (1.0 + fringe));
     half4 s1 = content.eval(c + o);
     half4 s2 = content.eval(c + o * (1.0 - fringe));
     half4 col = half4(s0.r, s1.g, s2.b, s1.a);
     float rl = exp(-(d * d) / (2.0 * rimW * rimW));
-    col.rgb = min(col.rgb + half3(rim * rl + 0.06 * x) * col.a, col.aaa);   // rim + the band is a little lighter (9.95 s)
+    col.rgb = mix(col.rgb, half3(tint.rgb) * col.a, half(tint.a));             // same veil / haze as the sheet beside it
+    col.rgb = min(col.rgb + half3(rim * rl + 0.06 * x * by) * col.a, col.aaa);   // rim + the bottom band a little lighter (9.95 s)
     // fade into the plain sheet at the band's inner end
     float fade = smoothstep(0.0, 0.35, x);
     return col * half(aa * fade);

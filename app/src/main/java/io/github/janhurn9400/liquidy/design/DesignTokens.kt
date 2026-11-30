@@ -587,10 +587,11 @@ object NcLayout {
     // [MEASURED visually] 9.95 / 10.15 s crops: corners ≈ 45 pt, band ≈ 40 pt, warm/cool fringe on the curved edge
     // 2026-11-30 over an app (ScreenRecording 12-54-46, RESEARCH "Notification Center pulled over an app"): bottom band
     // ≈ 27 pt with a compressed mirror in the last ≈ 5 pt (stronger refraction), rainbow fringes inside the band; the
-    // side edges pull content outward over the whole height (≈ 5 pt shift 11 pt from the side) [MEASURED / amounts fitted]
+    // side edges pull content outward over the whole height (≈ 5 pt shift 11 pt from the side) — offset = amount × depth²
+    // in the band: sides 22 pt / 20 pt fit that, bottom 27 pt / 18 pt gives the mirror in the last ≈ 6 pt [MEASURED / fitted]
     val lensBand = tunable("T-NC.lensBand", "Sheet edge: refracting band", "Notification Center", 27f, 0f, 120f, "pt")
-    val lensAmount = tunable("T-NC.lensAmount", "Sheet edge: refraction", "Notification Center", 14f, 0f, 80f, "pt")
-    val lensSideBand = tunable("T-NC.lensSideBand", "Sheet sides: refracting band", "Notification Center", 30f, 0f, 120f, "pt")
+    val lensAmount = tunable("T-NC.lensAmount", "Sheet edge: refraction", "Notification Center", 18f, 0f, 80f, "pt")
+    val lensSideBand = tunable("T-NC.lensSideBand", "Sheet sides: refracting band", "Notification Center", 22f, 0f, 120f, "pt")
     val lensSideAmount = tunable("T-NC.lensSideAmount", "Sheet sides: refraction", "Notification Center", 20f, 0f, 80f, "pt")
     val lensFringe = tunable("T-NC.lensFringe", "Sheet edge: colour fringe", "Notification Center", 0.15f, 0f, 0.5f)
     val lensRim = tunable("T-NC.lensRim", "Sheet edge: rim light", "Notification Center", 0.35f, 0f, 1f)

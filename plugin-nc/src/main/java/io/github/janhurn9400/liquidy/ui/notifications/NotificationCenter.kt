@@ -1,5 +1,8 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import android.os.UserHandle
 import android.text.format.DateFormat
 import android.text.format.DateUtils
@@ -391,6 +394,9 @@ fun NotificationCenter(
     // the glass inside the Notification Center (panels, dialog) refracts its own wallpaper, not the home's
     androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.ui.home.LocalWallpaper provides wallpaper) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // the sheet is as tall as this window, which can be taller than screenH (the gesture bar area): everything aligned
+    // with the sheet's edge uses this height — with screenH the lens ended ≈ 23 pt above the real edge (Duo emulator)
+    val sheetH = constraints.maxHeight.toFloat()
     // gallery: black behind the shrunk card
     // closing from open: only a wallpaper below the rising sheet until the home zooms in — the home's (original
     // 11.45–11.77 s); in front of an app the NC's own stays until the switch to the app (user's iPhone, 2026-11-30)
@@ -399,10 +405,22 @@ fun NotificationCenter(
     // black at once (the original: 27.87 s) — a fade let the home's dock flash around the shrinking card
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (g() > 0f) 1f else 0f }.background(Color.Black))
     // pulled over an app: what lies below the sheet dims with the edge position (T-NC.dimMax / dimFull)
+    // it follows the sheet's rounded bottom corners — a plain rect from the edge left the app undimmed beside the curve
+    // (a straight line instead of the corners)
     if (overApp) Box(Modifier.fillMaxSize().drawBehind {
         val edge = p().coerceAtLeast(0f) * size.height
         val a = NcLayout.dimMax.value * (edge / (NcLayout.dimFull.value * density)).coerceIn(0f, 1f)
-        if (a > 0f) drawRect(Color.Black.copy(alpha = a), Offset(0f, edge), Size(size.width, size.height - edge))
+        if (a > 0f) {
+            val r = NcLayout.corner.value * density
+            val outside = androidx.compose.ui.graphics.Path().apply { addRect(Rect(0f, edge - r, size.width, size.height)) }
+            val sheet = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(RoundRect(0f, edge - 2 * r, size.width, edge,
+                    topLeftCornerRadius = CornerRadius.Zero, topRightCornerRadius = CornerRadius.Zero,
+                    bottomLeftCornerRadius = CornerRadius(r), bottomRightCornerRadius = CornerRadius(r)))
+            }
+            drawPath(androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, outside, sheet),
+                Color.Black.copy(alpha = a))
+        }
     })
     Box(
         Modifier
@@ -494,11 +512,13 @@ fun NotificationCenter(
             val belowPx = (NcLayout.lensAmount.value + 8f) * density
             // only while the sheet moves: settled, it covers the home and there is nothing to bend
             if (!model.editing) SheetLens(
-                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth().height(((screenH + belowPx) / density).dp),
-                density, bandTopY = { (p() - 1f) * screenH }, below = belowPx,
+                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth()
+                    .wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(((sheetH + belowPx) / density).dp),
+                density, bandTopY = { (p() - 1f) * sheetH }, below = belowPx,
+                tint = if (overApp) Color.Black.copy(alpha = NcLayout.appVeil.value) else Color.White.copy(alpha = NcLayout.haze.value),
                 // home hidden (closing from open): the edge bends only the wallpaper, not the home's dots / dock
                 drawBackdrop = { if (model.homeHidden) drawImage(belowWall) else drawBackdrop() })
-            ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * screenH }) {
+            ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * sheetH }) {
                 // fades with the sheet: in from ≈ ⅓ of the pull, full at ≈ ¾ (M-NC.clockFrom / clockTo)
                 val pull = ((p() - Motion.ncClockFrom.value) / (Motion.ncClockTo.value - Motion.ncClockFrom.value)).coerceIn(0f, 1f)
                 if (model.editing) 1f
