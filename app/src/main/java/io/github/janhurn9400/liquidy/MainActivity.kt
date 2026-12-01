@@ -438,6 +438,8 @@ class MainActivity : ComponentActivity() {
         // after an app update Android may leave our notification listener unbound until asked (badges + Notification Center)
         io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeVisible(true)
+        io.github.janhurn9400.liquidy.data.PowerButtonService.keepEnabled(this) // root / Shizuku: back on if Android dropped it
+        io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown() // swiped home with the NC open over an app
         resumedAt = android.os.SystemClock.uptimeMillis()
         log("resume armed=$unlockArmed locked=${keyguard.isKeyguardLocked}")
         startUnlockPoll()
@@ -583,6 +585,22 @@ class MainActivity : ComponentActivity() {
         // Test (debug build only): --ez testsettings true → open Launcher Settings
         if (intent?.getBooleanExtra("testsettings", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             intent.removeExtra("testsettings"); model?.openSettings()
+        }
+        // Test (debug build only): --ei testvol 24|25 [--ei testvolhold ms] → a volume key through the volume plugin
+        // (keys injected with `adb shell input` never reach an accessibility service's key filter)
+        val testVol = intent?.getIntExtra("testvol", 0) ?: 0
+        if (testVol != 0 && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            intent?.removeExtra("testvol")
+            val hold = intent?.getIntExtra("testvolhold", 0) ?: 0; intent?.removeExtra("testvolhold")
+            val svc = io.github.janhurn9400.liquidy.data.PowerButtonService.running
+            val vol = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.VolPlugin.ID] as? io.github.janhurn9400.liquidy.plugins.VolPlugin
+            if (svc != null && vol != null) {
+                val h = android.os.Handler(mainLooper); val t0 = android.os.SystemClock.uptimeMillis()
+                vol.onKey(svc, android.view.KeyEvent(t0, t0, android.view.KeyEvent.ACTION_DOWN, testVol, 0))
+                var n = 1; var t = 400L // Android's key repeat: after 400 ms, then every 50 ms
+                while (t < hold) { val r = n; h.postDelayed({ vol.onKey(svc, android.view.KeyEvent(t0, t0 + t, android.view.KeyEvent.ACTION_DOWN, testVol, r)) }, t); n++; t += 50 }
+                h.postDelayed({ vol.onKey(svc, android.view.KeyEvent(t0, t0 + hold, android.view.KeyEvent.ACTION_UP, testVol, 0)) }, maxOf(hold.toLong(), 80L))
+            }
         }
         // Test (debug build only): --ez testnotif true → a conversation notification with quick reply
         if (intent?.getBooleanExtra("testnotif", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {

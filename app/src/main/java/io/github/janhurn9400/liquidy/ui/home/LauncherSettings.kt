@@ -177,7 +177,14 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
                 if (back) Box(btnModifier) { GlassBackButton(onClick = { selected = null }) }
             }
             // right after "Activate": how to open it, shown where the gesture starts (plugins/GestureHint)
-            model.gestureHint?.let { id ->
+            // volume: no gesture to show — place the bar beside the buttons instead (plugin-vol)
+            val volEditor = model.gestureHint == io.github.janhurn9400.liquidy.plugins.VolPlugin.ID
+            // (its card is Liquid Glass over the settings page)
+            if (volEditor) CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+                (io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.VolPlugin.ID]
+                    as? io.github.janhurn9400.liquidy.plugins.VolPlugin)?.PositionEditor { model.gestureHint = null }
+            }
+            if (!volEditor) model.gestureHint?.let { id ->
                 val opened = if (id == io.github.janhurn9400.liquidy.plugins.CcPlugin.ID) model.control?.visible == true else model.notifications?.open == true
                 LaunchedEffect(opened) { if (opened) model.gestureHint = null } // tried it → done
                 io.github.janhurn9400.liquidy.plugins.GestureHint(id, screenW, duo, DUO_COLUMN_FROM_RIGHT) { model.gestureHint = null }

@@ -104,14 +104,43 @@ object AppUpdater {
         }
     }
 
-    private fun fetchLatest(): Release {
+    /**
+     * The API first (it has the release notes and the APK's size); when it refuses — GitHub allows 60 anonymous API
+     * calls per hour and IP, then answers 403 (user 12-01) — the plain release page: `releases/latest` redirects to the
+     * newest tag, and the APK lies at a fixed address there. Neither the redirect nor the download count against the limit.
+     */
+    private fun fetchLatest(): Release = try { fetchFromApi() } catch (e: RateLimited) {
+        Log.w(TAG, "API refused (${e.code}), using the release page")
+        fetchFromPage()
+    }
+
+    private class RateLimited(val code: Int) : Exception("GitHub answered $code")
+
+    private fun fetchFromPage(): Release {
+        val conn = (URL("$RELEASES_PAGE/latest").openConnection() as HttpURLConnection).apply {
+            connectTimeout = TIMEOUT_MS; readTimeout = TIMEOUT_MS; instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "Liquidy/${BuildConfig.VERSION_NAME}")
+        }
+        try {
+            val location = conn.getHeaderField("Location")
+            if (conn.responseCode !in 300..399 || location == null) throw IllegalStateException("GitHub answered ${conn.responseCode}")
+            val tag = location.substringAfterLast("/tag/", "").takeIf { it.isNotEmpty() }
+                ?: throw IllegalStateException("no release found")
+            val version = tag.removePrefix("v")
+            return Release(version, "", "$RELEASES_PAGE/tag/$tag", "$RELEASES_PAGE/download/$tag/liquidy-$version.apk", 0L)
+        } finally { conn.disconnect() }
+    }
+
+    private fun fetchFromApi(): Release {
         val conn = (URL(API_LATEST).openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS; readTimeout = TIMEOUT_MS
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "Liquidy/${BuildConfig.VERSION_NAME}")
         }
         try {
-            if (conn.responseCode != 200) throw IllegalStateException("GitHub answered ${conn.responseCode}")
+            val code = conn.responseCode
+            if (code == 403 || code == 429) throw RateLimited(code)
+            if (code != 200) throw IllegalStateException("GitHub answered $code")
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val version = json.getString("tag_name").removePrefix("v")
             val assets = json.optJSONArray("assets")

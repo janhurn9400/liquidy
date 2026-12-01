@@ -35,7 +35,7 @@ object PluginRepo {
     data class Info(val id: String, val revision: Int, val url: String, val size: Long, val sha256: String, val changelog: String)
 
     /** Our plugins, in the order the page shows them. */
-    val IDS = listOf(CcPlugin.ID, NcPlugin.ID)
+    val IDS = listOf(CcPlugin.ID, NcPlugin.ID, VolPlugin.ID)
 
     /** Last index read (id → info); empty until the first successful check. */
     val available = mutableStateMapOf<String, Info>()
@@ -221,8 +221,8 @@ object PluginRepo {
         }
     }
 
-    fun nameRes(id: String) = if (id == CcPlugin.ID) R.string.plugin_cc_name else R.string.plugin_nc_name
-    fun aboutRes(id: String) = if (id == CcPlugin.ID) R.string.plugin_cc_about else R.string.plugin_nc_about
+    fun nameRes(id: String) = when (id) { CcPlugin.ID -> R.string.plugin_cc_name; VolPlugin.ID -> R.string.plugin_vol_name; else -> R.string.plugin_nc_name }
+    fun aboutRes(id: String) = when (id) { CcPlugin.ID -> R.string.plugin_cc_about; VolPlugin.ID -> R.string.plugin_vol_about; else -> R.string.plugin_nc_about }
 
     /**
      * The RUNNING code's version — the one the plugins must be compiled against and the one [indexUrl] names. The installed

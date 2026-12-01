@@ -51,12 +51,23 @@ import kotlinx.coroutines.launch
 /** Tile like the settings category tiles: Control Center = sliders on grey, Notification Center = card + dot on red. */
 @Composable
 fun PluginTile(id: String, sizePt: Float) {
-    val bg = if (id == CcPlugin.ID) Color(0xFF636366) else Color(0xFFFF3B30)
+    val bg = when (id) { CcPlugin.ID -> Color(0xFF636366); VolPlugin.ID -> Color(0xFF5856D6); else -> Color(0xFFFF3B30) }
     val shape = io.github.janhurn9400.liquidy.design.ContinuousRoundedShape((sizePt * TILE_CORNER).dp)
     Box(Modifier.size(sizePt.dp).clip(shape).background(Brush.verticalGradient(
         listOf(bg, Color(bg.red * TILE_SHADE, bg.green * TILE_SHADE, bg.blue * TILE_SHADE)))), contentAlignment = Alignment.Center) {
         if (id == CcPlugin.ID) androidx.compose.foundation.Image(rememberVectorPainter(io.github.janhurn9400.liquidy.ui.home.SettingsGlyphs.Tune), null,
             Modifier.size((sizePt * TILE_GLYPH).dp), colorFilter = ColorFilter.tint(Color.White))
+        else if (id == VolPlugin.ID) Canvas(Modifier.size((sizePt * TILE_GLYPH).dp)) {
+            // a slim level bar beside a speaker (drawn)
+            val s = size.minDimension
+            drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(s * 0.62f, s * 0.08f), Size(s * 0.2f, s * 0.84f), CornerRadius(s * 0.1f))
+            drawRoundRect(Color.White, Offset(s * 0.62f, s * 0.42f), Size(s * 0.2f, s * 0.5f), CornerRadius(s * 0.1f))
+            val body = androidx.compose.ui.graphics.Path().apply {
+                moveTo(s * 0.06f, s * 0.4f); lineTo(s * 0.18f, s * 0.4f); lineTo(s * 0.38f, s * 0.24f); lineTo(s * 0.38f, s * 0.76f)
+                lineTo(s * 0.18f, s * 0.6f); lineTo(s * 0.06f, s * 0.6f); close()
+            }
+            drawPath(body, Color.White)
+        }
         else Canvas(Modifier.size((sizePt * TILE_GLYPH).dp)) {
             // a notification card with an unread dot (drawn, no SF Symbol)
             val s = size.minDimension; val sw = s * 0.09f
@@ -241,7 +252,9 @@ fun GetButton(id: String, onActivated: (() -> Unit)?) {
 @Composable
 fun PluginShowcase(id: String, cardColor: Color, compact: Boolean = false, onActivated: (() -> Unit)? = null) {
     val cc = id == CcPlugin.ID
-    val shots = if (cc) listOf(R.drawable.plugin_cc_shot1, R.drawable.plugin_cc_shot2) else listOf(R.drawable.plugin_nc_shot1, R.drawable.plugin_nc_shot2, R.drawable.plugin_nc_shot3)
+    val vol = id == VolPlugin.ID
+    val shots = when { cc -> listOf(R.drawable.plugin_cc_shot1, R.drawable.plugin_cc_shot2); vol -> listOf(R.drawable.plugin_vol_shot1, R.drawable.plugin_vol_shot2, R.drawable.plugin_vol_shot3)
+        else -> listOf(R.drawable.plugin_nc_shot1, R.drawable.plugin_nc_shot2, R.drawable.plugin_nc_shot3) }
     var zoomed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(SHOWCASE_CORNER.dp)).background(cardColor)
         .padding(SHOWCASE_PAD.dp)) {
@@ -251,7 +264,7 @@ fun PluginShowcase(id: String, cardColor: Color, compact: Boolean = false, onAct
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                 BasicText(stringResource(PluginRepo.nameRes(id)), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold,
                     fontSize = (if (compact) 18 else 22).sp, color = Color.Black))
-                BasicText(stringResource(if (cc) R.string.plugin_cc_tagline else R.string.plugin_nc_tagline), Modifier.padding(top = 2.dp, end = 10.dp),
+                BasicText(stringResource(when { cc -> R.string.plugin_cc_tagline; vol -> R.string.plugin_vol_tagline; else -> R.string.plugin_nc_tagline }), Modifier.padding(top = 2.dp, end = 10.dp),
                     style = TextStyle(fontFamily = Inter, fontSize = 14.sp, lineHeight = 18.sp, color = GREY))
                 val size = PluginRepo.available[id]?.size?.takeIf { it > 0 }
                 if (size != null && id !in PluginInstaller.bundled) BasicText(android.text.format.Formatter.formatShortFileSize(LocalContext.current, size),
@@ -260,6 +273,11 @@ fun PluginShowcase(id: String, cardColor: Color, compact: Boolean = false, onAct
             // built in (debug / Play): on/off switch; otherwise the animated store button
             if (id in PluginInstaller.bundled) PluginAction(id) else GetButton(id, onActivated)
         }
+        // volume: where the buttons are can be set again any time
+        if (vol && onActivated != null && io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(VolPlugin.ID))
+            BasicText(stringResource(R.string.vol_position), Modifier.padding(top = 10.dp)
+                .clickable(remember { MutableInteractionSource() }, null) { onActivated() },
+                style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = BLUE))
         pluginError(id)?.let {
             BasicText(it, Modifier.padding(top = 8.dp), style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = Color(0xFFFF3B30)))
         }
@@ -277,9 +295,9 @@ fun PluginShowcase(id: String, cardColor: Color, compact: Boolean = false, onAct
             }
         }
         if (!compact) {
-            BasicText(stringResource(if (cc) R.string.plugin_cc_desc else R.string.plugin_nc_desc), Modifier.padding(top = 16.dp),
+            BasicText(stringResource(when { cc -> R.string.plugin_cc_desc; vol -> R.string.plugin_vol_desc; else -> R.string.plugin_nc_desc }), Modifier.padding(top = 16.dp),
                 style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 20.sp, color = Color.Black))
-            androidx.compose.ui.res.stringArrayResource(if (cc) R.array.plugin_cc_features else R.array.plugin_nc_features).forEach { f ->
+            androidx.compose.ui.res.stringArrayResource(when { cc -> R.array.plugin_cc_features; vol -> R.array.plugin_vol_features; else -> R.array.plugin_nc_features }).forEach { f ->
                 androidx.compose.foundation.layout.Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Top) {
                     Canvas(Modifier.padding(top = 3.dp).size(14.dp)) { // check mark in a blue circle
                         drawCircle(BLUE)

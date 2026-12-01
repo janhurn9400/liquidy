@@ -11,17 +11,17 @@ cd "$(dirname "$0")/.."
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 FRESH=0; [ "${1:-}" = "--fresh" ] && FRESH=1
 
-./gradlew -q :app:assembleDebug :plugin-cc:pluginZipDebug :plugin-nc:pluginZipDebug -PbundlePlugins=false
+./gradlew -q :app:assembleDebug :plugin-cc:pluginZipDebug :plugin-nc:pluginZipDebug :plugin-vol:pluginZipDebug -PbundlePlugins=false
 
 OUT=build/plugins-emulator; rm -rf "$OUT"; mkdir -p "$OUT"
-cp plugin-cc/build/pluginDebug/liquidy-cc.zip plugin-nc/build/pluginDebug/liquidy-nc.zip "$OUT/"
+cp plugin-cc/build/pluginDebug/liquidy-cc.zip plugin-nc/build/pluginDebug/liquidy-nc.zip plugin-vol/build/pluginDebug/liquidy-vol.zip "$OUT/"
 VERSION_CODE=$(sed -nE 's/.*versionCode *= *([0-9]+).*/\1/p' app/build.gradle.kts | head -1)
 VERSION_NAME=$(sed -nE 's/.*versionName *= *"([^"]+)".*/\1/p' app/build.gradle.kts | head -1)
 python3 -I - "$OUT" "$VERSION_CODE" "$VERSION_NAME" <<'PY'
 import hashlib, json, os, sys
 out, code, name = sys.argv[1:4]
 plugins = []
-for pid in ("cc", "nc"):
+for pid in ("cc", "nc", "vol"):
     data = open(os.path.join(out, f"liquidy-{pid}.zip"), "rb").read()
     plugins.append({"id": pid, "revision": 0, "file": f"liquidy-{pid}.zip", "size": len(data),
                     "sha256": hashlib.sha256(data).hexdigest(), "changelog": ""})

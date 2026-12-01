@@ -128,6 +128,8 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
     val expand = Animatable(0f)
     /** Modules 0…1 (M-CC-REVEAL): not tied to the finger — they appear on their own once the pull passes a threshold. */
     val reveal = Animatable(0f)
+    /** pt the modules sit off their place while appearing / leaving (M-CC.enterFrom / exitLift). */
+    val enterPos = Animatable(0f)
     /** Duo: how far ring + modules hang below their place while the finger pulls (pt, M-CC.followDuo); 0 when let go. */
     val follow = Animatable(0f)
     /** Duo: status column 0…1 unfolding out of the ring (M-CC-UNFOLD), only past a short pull; overshoots. */
@@ -165,7 +167,18 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
 
     private fun revealTo(on: Boolean, closing: Boolean = false) {
         val t = if (on) 1f else 0f
-        if (reveal.targetValue != t) scope.launch { reveal.animateTo(t, if (closing) Motion.ccClose.spec() else Motion.ccReveal.spec()) }
+        if (reveal.targetValue != t) {
+            scope.launch { reveal.animateTo(t, if (closing) Motion.ccClose.spec() else Motion.ccReveal.spec()) }
+            scope.launch {
+                when {
+                    // appearing: from slightly above, settling down on a slower spring than the fade (phone, 11-29)
+                    on -> { if (reveal.value < 0.05f) enterPos.snapTo(if (duo) 0f else -Motion.ccEnterFrom.value); enterPos.animateTo(0f, Motion.ccEnterPos.spec()) }
+                    // closing: they fly up while they fade (1.70–1.83 s)
+                    closing -> enterPos.animateTo(-Motion.ccExitLift.value, Motion.ccClose.spec())
+                    else -> enterPos.animateTo(0f, Motion.ccEnterPos.spec())
+                }
+            }
+        }
     }
 
     override fun pull(pt: Float, screenPt: Float) {
@@ -202,7 +215,8 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
         if (duo) unfoldTo(true)
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         scope.launch { progress.animateTo(1f, Motion.cc.spec(), initialVelocity = velocity / Motion.ccPull.value) }
-        scope.launch { over.animateTo(0f, Motion.cc.spec()) }
+        // the over-pull springs back on the measured follow spring (11-29: 45 pt below → place, 0.59 s / 0.78)
+        scope.launch { over.animateTo(0f, Motion.ccFollowBack.spec()) }
         // opened by a tap (no pull, nothing to spring back from): give the ring and tiles the same bouncy dip a pull
         // would, as if flicked down (M-CC.tapKick)
         if (duo && velocity == 0f && follow.value == 0f && !follow.isRunning) {
@@ -542,7 +556,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                 val fol = model.follow.value * Motion.ccFollowModulesDuo.value
                 val st = (1f + model.stretch.value).coerceAtLeast(0.5f)
                 scaleX = sc / kotlin.math.sqrt(st); scaleY = sc * st
-                translationY = (-(1f - r) * (if (duo) Motion.ccEnterYDuo.value else Motion.ccEnterY.value) + model.over.value + fol -
+                translationY = (model.enterPos.value + model.over.value + fol -
                     model.edit.value * Motion.ccEditLift.value - model.page.value * grid.pageH) * density
                 val b = (1f - r).coerceIn(0f, 1f) * Motion.ccEnterBlur.value * density
                 renderEffect = if (b > 0.5f) BlurEffect(b, b, TileMode.Decal) else null

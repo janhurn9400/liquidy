@@ -150,7 +150,7 @@ object PluginInstaller {
     }
 
     /** Plugins compiled into this APK (debug builds bundle :plugin-nc's sources, see app/build.gradle.kts). */
-    private val BUNDLED = listOf(NcPlugin.ENTRY, CcPlugin.ENTRY)
+    private val BUNDLED = listOf(NcPlugin.ENTRY, CcPlugin.ENTRY, VolPlugin.ENTRY)
     /** Ids that are compiled into this APK (debug builds) — nothing to download or remove. */
     val bundled = HashSet<String>()
 
@@ -169,6 +169,7 @@ object PluginInstaller {
     /** Main thread. The feature disappears at once (the home screen reads [Plugins.loaded]). */
     fun remove(context: Context, id: String) {
         Plugins.loaded.remove(id)
+        io.github.janhurn9400.liquidy.data.PowerButtonService.updateKeyFilter()
         states.remove(id)
         File(context.applicationContext.filesDir, "plugins/$id").deleteRecursively()
         Log.i(TAG, "removed $id")

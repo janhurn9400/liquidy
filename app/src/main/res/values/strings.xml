@@ -486,6 +486,22 @@
         <item>Wallpapers of its own, independent of the home screen</item>
         <item>Flashlight and camera always within reach</item>
     </string-array>
+    <string name="plugin_vol_name">Volume</string>
+    <string name="plugin_vol_about">A slim glass bar beside your volume buttons instead of Android’s volume panel.</string>
+    <string name="plugin_vol_tagline">The volume bar, right beside your buttons.</string>
+    <string name="plugin_vol_desc">Press a volume button and a glass pill grows out of the screen edge right next to it. Keep pressing and it turns into a slim bar; tap it to make it big again and slide to set the volume.</string>
+    <string-array name="plugin_vol_features">
+        <item>Sits exactly beside your device’s volume buttons — you place it once</item>
+        <item>Shows which button you are pressing, stretches at full and silent</item>
+        <item>Tap and slide to set the volume</item>
+        <item>Needs Liquidy’s accessibility service, no root</item>
+    </string-array>
+    <string name="vol_setup_title">Where Are Your Volume Buttons?</string>
+    <string name="vol_setup_body">Drag the bar next to your volume buttons and let go – it snaps to the nearest edge. Press a button to try it.</string>
+    <string name="vol_setup_service">Turn on Liquidy in Accessibility so it can take over the volume buttons.</string>
+    <string name="vol_setup_service_button">Open Accessibility</string>
+    <string name="vol_setup_done">Done</string>
+    <string name="vol_position">Button Position</string>
     <string name="plugins_activate">Activate</string>
     <string name="hint_title">Activated – try it now</string>
     <string name="hint_cc">Pull down from the top right to open the Control Center.</string>

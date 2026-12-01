@@ -750,3 +750,36 @@ object NcLayout {
     val swipeLabel = tunable("T-NC-SWIPE.label", "Swipe: button label size", "Notification Center", 15f, 11f, 20f, "sp")
     val maxLines = 4
 }
+
+/**
+ * Volume plugin (:plugin-vol): the bar beside the volume buttons that replaces Android's volume panel.
+ * [MEASURED user's iPhone recordings 12-01 17:19 + 17:23, 3 px/pt]: first press a big glass pill, further presses a
+ * thin bar; a dark crescent bulges in from the edge at the pressed button while it is held.
+ */
+object VolLayout {
+    val thinW = tunable("T-VOL.thinW", "Volume bar: width (thin)", "Volume", 7.3f, 3f, 20f, "pt")          // [MEASURED] 22 px
+    val thinLen = tunable("T-VOL.thinLen", "Volume bar: length (thin)", "Volume", 133f, 60f, 300f, "pt")   // [MEASURED] 758–1158 px
+    val thinGap = tunable("T-VOL.thinGap", "Volume bar: gap to the edge (thin)", "Volume", 6f, 0f, 30f, "pt") // [MEASURED] 18 px
+    val bigW = tunable("T-VOL.bigW", "Volume pill: width (big)", "Volume", 47f, 20f, 90f, "pt")              // [MEASURED] 140 px
+    val bigLen = tunable("T-VOL.bigLen", "Volume pill: length (big)", "Volume", 147f, 60f, 300f, "pt")       // [MEASURED] 760–1200 px
+    val bigGap = tunable("T-VOL.bigGap", "Volume pill: gap to the edge (big)", "Volume", 10f, 0f, 40f, "pt")  // [MEASURED]
+    val glyph = tunable("T-VOL.glyph", "Volume pill: speaker glyph size", "Volume", 20f, 8f, 40f, "pt")      // [MEASURED] ≈ 60 px
+    val label = tunable("T-VOL.label", "Volume pill: \"Volume\" label size", "Volume", 15f, 8f, 24f, "sp")  // [ESTIMATED]
+    val labelGap = tunable("T-VOL.labelGap", "Volume pill: label above the pill", "Volume", 8f, 0f, 30f, "pt") // [ESTIMATED]
+    val dim = tunable("T-VOL.dim", "Volume pill: dimming behind while touched", "Volume", 0.25f, 0f, 0.8f)   // [ESTIMATED]
+    val track = tunable("T-VOL.track", "Volume bar: dark glass opacity", "Volume", 0.45f, 0f, 1f)            // [ESTIMATED]
+    val crescentDepth = tunable("T-VOL.crescent", "Button crescent: depth", "Volume", 5f, 0f, 15f, "pt")      // [MEASURED] 14–15 px
+    val crescentLen = tunable("T-VOL.crescentLen", "Button crescent: length", "Volume", 100f, 20f, 200f, "pt") // [MEASURED] ≈ 300 px at full depth
+    val crescentPush = tunable("T-VOL.push", "Button crescent: pushes the bar in by", "Volume", 6.3f, 0f, 20f, "pt") // [MEASURED] 18→37 px
+    val pressShift = tunable("T-VOL.pressShift", "Button crescent: moves the bar away from the pressed button", "Volume", 4f, 0f, 15f, "pt") // [MEASURED] +9 px (up), −16 px (down)
+    val pushBig = tunable("T-VOL.pushBig", "Button crescent: pushes the big pill in by", "Volume", 3f, 0f, 20f, "pt") // [MEASURED] 31→40 px, 2.0–2.1 s
+    /** Where the buttons' centres sit relative to the thin bar's centre, × its length (loud end negative). */
+    val upAt = tunable("T-VOL.upAt", "Button crescent: louder button at (× bar)", "Volume", -0.32f, -1f, 1f) // [MEASURED]
+    val downAt = tunable("T-VOL.downAt", "Button crescent: quieter button at (× bar)", "Volume", 0.25f, -1f, 1f) // [ESTIMATED]
+    val keyStretch = tunable("T-VOL.keyStretch", "At the end: held button stretches the bar by", "Volume", 24f, 0f, 60f, "pt") // [MEASURED] 758→672 px
+    val keyStretchW = tunable("T-VOL.keyStretchW", "At the end: bar width when fully stretched", "Volume", 4f, 1f, 20f, "pt") // [MEASURED] 12 px
+    val dragStretch = tunable("T-VOL.dragStretch", "Dragged past the end: stretch at most", "Volume", 16f, 0f, 60f, "pt") // [ESTIMATED] 19.4 s
+    val touchSlop = tunable("T-VOL.touch", "Volume bar: extra touch room around it", "Volume", 16f, 0f, 40f, "pt")
+    /** Thin bar's centre along its edge when nothing is set and the device is unknown (0 = top / left). */
+    val defaultAlong = tunable("T-VOL.along", "Volume bar: default position along the edge", "Volume", 0.365f, 0f, 1f) // [MEASURED] iPhone 319 / 874 pt
+}

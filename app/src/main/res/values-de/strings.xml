@@ -486,6 +486,22 @@
         <item>Eigene Hintergründe, unabhängig vom Homescreen</item>
         <item>Taschenlampe und Kamera immer griffbereit</item>
     </string-array>
+    <string name="plugin_vol_name">Lautstärke</string>
+    <string name="plugin_vol_about">Eine schmale Glasleiste neben deinen Lautstärketasten statt Androids Lautstärkefeld.</string>
+    <string name="plugin_vol_tagline">Die Lautstärke direkt neben deinen Tasten.</string>
+    <string name="plugin_vol_desc">Drückst du eine Lautstärketaste, wächst eine Glaspille direkt daneben aus dem Bildschirmrand. Drückst du weiter, wird sie zur schmalen Leiste; tippe sie an, um sie wieder groß zu machen und die Lautstärke zu ziehen.</string>
+    <string-array name="plugin_vol_features">
+        <item>Sitzt genau neben den Lautstärketasten deines Geräts – einmal hinziehen</item>
+        <item>Zeigt, welche Taste du drückst, und dehnt sich bei voll und stumm</item>
+        <item>Antippen und ziehen, um die Lautstärke einzustellen</item>
+        <item>Braucht Liquidys Bedienungshilfe, kein Root</item>
+    </string-array>
+    <string name="vol_setup_title">Wo sind deine Lautstärketasten?</string>
+    <string name="vol_setup_body">Zieh die Leiste neben deine Lautstärketasten und lass los – sie rastet an der nächsten Kante ein. Drück eine Taste zum Ausprobieren.</string>
+    <string name="vol_setup_service">Schalte Liquidy in den Bedienungshilfen ein, damit es die Lautstärketasten übernehmen kann.</string>
+    <string name="vol_setup_service_button">Bedienungshilfen öffnen</string>
+    <string name="vol_setup_done">Fertig</string>
+    <string name="vol_position">Tastenposition</string>
     <string name="plugins_activate">Aktivieren</string>
     <string name="hint_title">Aktiviert – probier es gleich aus</string>
     <string name="hint_cc">Zieh von oben rechts nach unten, um das Kontrollzentrum zu öffnen.</string>

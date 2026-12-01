@@ -500,3 +500,87 @@ morph timing, ring stroke width, spinner speed and whether the store button show
   measured "wash" was mostly the side lens — corrected), lens on all edges (T-NC.lensSide…), bottom band 27 pt with a
   stronger rim mirror (lensAmount 14 pt), fringes 0.15, corners 58 pt, clock fade with the pull. Lens amounts are
   fitted by eye, not yet checked frame by frame against the video with matching content.
+
+## Volume bar — user's iPhone recordings `ScreenRecording_12-01-2026 17-19-12_1.MP4` (28 s) + `17-23-32_1.MP4` (15 s), 1206 × 2622 @ 60 fps, 3 px/pt
+
+Buttons on the iPhone's left edge; the bar sits beside them. Values in T-VOL / M-VOL (DesignTokens.VolLayout, Motion).
+
+- **First press** [MEASURED 1.0–1.6 s]: a big clear-glass pill grows out of the edge — 47 × 147 pt, 10 pt from the edge,
+  white level from the bottom, grey speaker (waves by level, crossed out at 0) at the bottom. Its top = the thin bar's top.
+- **Next press** [MEASURED 2.12–2.28 s]: it turns into the thin bar in ≈ 0.17 s — 7.3 × 133 pt, 6 pt from the edge,
+  centre at 319 / 874 pt. The speaker disappears.
+- **Gone** [MEASURED video 2]: ≈ 0.95 s after the last release it slides back into the edge in ≈ 0.13 s (14.53–14.63 s).
+- **Held button** [MEASURED]: a black crescent bulges ≈ 4 pt in from the screen edge at that button (up: 704–952 px,
+  i.e. 0.32 × the bar's length above its centre, ≈ 83 pt long) and pushes the bar ≈ 6.3 pt inwards; in ≈ 3 frames,
+  out again on release.
+- **Held at full / silent** [MEASURED 9.9–11.6 s]: the bar stretches that way while the button stays down — top
+  758 → 672 px (+29 pt), bottom −5 pt, i.e. +24 pt longer, and thinner 22 → 12 px (4 pt); approaches over ≈ 1.2 s,
+  springs back on release in ≈ 0.4 s.
+- **Tap** [MEASURED 16.6–20.2 s]: big pill again with "Volume" above it (left-aligned with it), the screen behind dims
+  a little; a drag sets the volume; past the ends it stretches like the Control Center's sliders (user: "same as
+  brightness / volume in the Control Center").
+- Not measured: how long the big pill stays without a second press; the down button's position (estimated 0.25 × the
+  bar below its centre); the glass of the big pill (refraction can't be done in an overlay over other apps — frosted
+  tint instead).
+- Android: the accessibility service filters the volume keys only while the plugin is loaded
+  (FLAG_REQUEST_FILTER_KEY_EVENTS set at runtime); keys injected with `adb shell input` never reach that filter, so
+  the emulator is tested with `am start -n …/.MainActivity --ei testvol 24|25 [--ei testvolhold ms]` (debug builds).
+
+### Volume bar — per-frame fits (2026-12-01, every mechanic, least squares on 60 fps edge positions)
+
+| Mechanic | Video segment | Fit (response / damping, start) | Max error |
+|---|---|---|---|
+| Pill slides out | v1 1.10–1.43 s, left edge 0 → 31 px | 0.35 / 1.0, 0.12 s after the press | 3 px |
+| Pill grows (size) | v1 bottom 1045 → 1178 → 1170 px | 0.94 / 0.70 | ≈ 5 px |
+| Next press → thin | v1 2.07–2.50 s, right edge 153 → 39 px | 0.43 / 0.90, 70 ms after the press | 22 (sum²) |
+| Crescent + push in | v1 2.55 s, 0 → 15 px / 18 → 33 px | 0.25 / 0.85 | 1.1 px |
+| Crescent + push out | v1 3.06 s | 0.26 / 0.80 | 0.7 px |
+| Level step | v1 3.62 s, fill 958 → 981 px | 0.28 / 0.90 | 0.5 px |
+| Bar gives way along the edge | v1 B +9 px (up) / −16 px (down) | ≈ press spring | 1.4 px |
+| Held at the end: stretch | v2 11.70 s, top 757 → 672 px | 1.05 / 1.0 (+ level speed carried over) | 3.8 px |
+| Release: spring back | v2 11.12 s, top 671 → 757 px | 0.54 / 1.0 | 1.2 px |
+| Hide | v2 14.49–14.65 s, whole bar into the edge | 0.68 / 1.0 aimed one width past hidden | 1.4 px |
+| Hide delay | v1 9.33 → 10.63 s, single press 11.73 → 13.07 s | 1.3 s after the last release | — |
+| Tap → pill | v1 16.84 s, right edge 37 → 177, bottom 1157 → 1202 px | width 0.50 / 0.95, length 0.38 / 0.85 | ≤ 7 px |
+| Dragged past the end | v1 18.9–19.4 s | top +14 pt, bottom follows +8 pt, 4 % thinner | — |
+
+Not measurable from the videos: the down button's exact position, the stretch at silent (track empty, assumed
+symmetric to full).
+
+### Control Center — per-frame fits (2026-12-01, same method as the volume bar)
+
+| Mechanic | Video segment | Fit | Max error | Before |
+|---|---|---|---|---|
+| Modules spring back after a flick (hung ≈ 45 pt below) | 11-29 2.47–2.85 s | 0.59 / 0.78 (M-CC-FOLLOW, also the phone over-pull) | 2.4 pt | 0.30 / 1.0 (Duo), 0.36 / 0.86 (phone) |
+| Modules settle after a slow pull (from 9 pt above) | 11-29 1.17–1.53 s | 0.42 / 1.0 (M-CC.enterPos) | ≈ 1 pt | no motion |
+| Modules sharpen / fade in | 11-29 1.17–1.30 s | ≈ 0.13 s → M-CC-REVEAL 0.2 / 1.0 | — | 0.3 / 0.9 |
+| Closing: modules fly up while fading | 11-29 1.70–1.83 s, 0 → −78 pt | M-CC.exitLift 80 pt on M-CC-CLOSE | — | none |
+| Closing: background clear again | 11-29 1.75–2.0 s (dock 65 → 124) | 0.25 / 1.0 (M-CC-CLOSE) | — | 0.2 / 1.0 |
+| Page change, leading row | 11-26 18:20, 20.85–21.55 s | 0.40 / 0.70 (overshoot 36 pt) | 9 pt | 0.46 / 0.66 |
+| Page change, trailing rows | same | 0.59 / 0.875 (overshoot 7 pt) | 5 pt | 0.50 / 0.80 |
+
+Home-screen paging (recording1, 3 throws) fits M-PAGE 0.37 / 0.90 within 3–4 px — unchanged.
+
+### Notification Center — per-frame fits (2026-12-01)
+
+| Mechanic | Video segment | Fit | Max error | Before |
+|---|---|---|---|---|
+| Sheet opens (camera button tracked) | 11-30 13.40–13.80 s, released ≈ 2200 pt/s | 0.30 / 0.75, overshoots 11–17 pt | 4.2 pt | 0.40 / 0.86 (set by feel) |
+| List pushed out (first card, with scale) | 12-01 00:12 0.98–1.32 s | 0.69 / 1.0 | 2.1 pt | 0.36 / 1.0 |
+| List pulled back | 12-01 00:12 8.18–8.88 s | 0.88 / 1.0 | 4.7 pt | 0.36 / 1.0 |
+| Stack expands: cards below move 146 pt | 12-01 00:12 9.80–10.4 s | 0.59 / 0.83 | 4.2 pt | 0.40 / 0.86 |
+| Stack expands: card fans out of the stack | same | 0.60 / 0.90 | 0.4 pt | 0.36 / 0.90 |
+
+Not fittable from the recordings: closing (tracking too noisy, M-NC-CLOSE 0.38 / 0.95 kept), swipe left / snap back
+(finger-driven the whole time in 12-01 00:12 14–21 s — needs a recording with a quick release).
+
+### Home screen — per-frame fits (2026-12-01)
+
+| Mechanic | Video segment | Fit | Max error | Before |
+|---|---|---|---|---|
+| App opens: window height / vertical centre / width | recording1 23.69–24.0 s (Photos) | 0.26 / 0.18 / 0.26, critical | ≈ 10 pt (home blurs behind, coarse) | 0.30 / 0.15 / 0.26 |
+| Edit mode reflow (icon back to its slot) | 10-14 19:50 39.52–39.80 s (Watch) | 0.42 / 0.85 | 1.3 pt | 0.40 / 0.90 |
+| Folder open / close | recording1 (earlier fit) | 0.34 / 1.0 | < 1 pt | unchanged |
+
+Not fittable yet: app closing (no recording), picking up / dropping an icon in edit mode (finger covers the icon in
+10-14 19:50; needs a recording with a slow, clear drop).

@@ -80,7 +80,7 @@ object Motion {
     // M-DRAG-LIFT — icon grows while dragging. [ESTIMATED]
     val dragLift = iosSpring("M-DRAG-LIFT", "Lift icon", response = 0.3f, dampingFraction = 0.75f)
     // M-REFLOW — other icons make way. [ESTIMATED] close to the measured system springs (0.34 s, critical)
-    val reflow = iosSpring("M-REFLOW", "Reflow", response = 0.4f, dampingFraction = 0.9f)
+    val reflow = iosSpring("M-REFLOW", "Reflow", response = 0.42f, dampingFraction = 0.85f) // [MEASURED fit 10-14 19:50 video 39.52–39.80 s, Watch icon back to its slot, 1.3 pt] (was 0.4 / 0.9)
     /**
      * Unlock: the whole home content (icons, widgets, dock) zooms in from far away around the screen centre once the
      * lock screen is gone. Spring on the "distance" 1/scale [MEASURED user iPhone 10-18 15-17-40, 2 unlocks, 60 fps:
@@ -255,8 +255,8 @@ object Motion {
     // springs: vertical centre fast (0.15 s, rms 0.011), width + horizontal centre 0.26 s (rms 0.007), height 0.30 s (rms 0.015)
     // → card first rises above the dock, then full screen. (iOS's slight trapezoid distortion isn't possible with SurfaceControl.)
     val appLaunch = iosSpring("M-APP-LAUNCH", "App open: width/horizontal", response = 0.26f, dampingFraction = 1.0f)
-    val appLaunchY = iosSpring("M-APP-LAUNCH-Y", "App open: vertical centre", response = 0.15f, dampingFraction = 1.0f)
-    val appLaunchH = iosSpring("M-APP-LAUNCH-H", "App open: height", response = 0.30f, dampingFraction = 1.0f)
+    val appLaunchY = iosSpring("M-APP-LAUNCH-Y", "App open: vertical centre", response = 0.18f, dampingFraction = 1.0f) // [MEASURED fit recording1 23.69–24.0 s, ≈ 10 pt] (was 0.15)
+    val appLaunchH = iosSpring("M-APP-LAUNCH-H", "App open: height", response = 0.26f, dampingFraction = 1.0f) // [MEASURED fit recording1, ≈ 10 pt] (was 0.30)
 
     /** Makes sure the object is initialised and all tunables are registered. */
     fun touch() = Unit
@@ -269,7 +269,7 @@ object Motion {
     val cc = iosSpring("M-CC", "Control Center open/close", response = 0.36f, dampingFraction = 0.86f)
     val ccPull = tunable("M-CC.pull", "Background fully shown after", "Control Center", 160f, 40f, 400f, "pt") // [ESTIMATED]
     val ccRevealAt = tunable("M-CC.revealAt", "Modules appear from progress", "Control Center", 0.45f, 0.05f, 0.95f) // [ESTIMATED]
-    val ccReveal = iosSpring("M-CC-REVEAL", "Control Center modules appear", response = 0.3f, dampingFraction = 0.9f) // [MEASURED] sharp after ≈ 100–130 ms, settled with the panel
+    val ccReveal = iosSpring("M-CC-REVEAL", "Control Center modules appear (fade, sharpen)", response = 0.2f, dampingFraction = 1f) // [MEASURED 11-29 1.17–1.30 s] blur → sharp in ≈ 0.13 s
     // user's iPhone recording 2026-11-29 (fast open 2.05–2.4 s, slow pull 0.95–1.4 s): the modules do NOT slide in from
     // above — they appear blurred where they are (riding the finger's over-pull, then springing up into place) and
     // only shrink slightly into size; the earlier 28 pt slide from above / 0.94 growth looked "different"
@@ -278,7 +278,11 @@ object Motion {
     val ccEnterBlur = tunable("M-CC.enterBlur", "Modules blur while appearing", "Control Center", 8f, 0f, 30f, "pt") // [MEASURED] visually
     // M-CC close — much faster than opening: modules gone in ≈ 80 ms on the phone (recording 10-19, 1.37 s), ≈ 2 frames on
     // the Duo simulator (24.37 s) [MEASURED]
-    val ccClose = iosSpring("M-CC-CLOSE", "Control Center close", response = 0.2f, dampingFraction = 1.0f)
+    // modules after a slow pull come from slightly above and settle; closing they fly up while fading [MEASURED 11-29]
+    val ccEnterFrom = tunable("M-CC.enterFrom", "Modules settle down from (slow pull)", "Control Center", 9f, 0f, 60f, "pt") // 1.17 s: −9 pt
+    val ccEnterPos = iosSpring("M-CC.enterPos", "Modules settle into place", response = 0.42f, dampingFraction = 1f) // [MEASURED fit] −9 → 0 pt, 1.17–1.53 s
+    val ccExitLift = tunable("M-CC.exitLift", "Closing: modules fly up by", "Control Center", 80f, 0f, 200f, "pt") // 0 → −78 pt, 1.70–1.83 s
+    val ccClose = iosSpring("M-CC-CLOSE", "Control Center close", response = 0.25f, dampingFraction = 1.0f) // [MEASURED fit 11-29 1.75–2.0 s] background clear again
     // M-CC Duo [MEASURED] iPhone Duo simulator iOS 27.1 (folded, recordings 2026-11-25): the modules appear right away
     // (first frame of the pull, faint). The status column does not slide in: its ring is the same object as on the home
     // screen. While the finger is down, ring and modules hang below their place, rubber-banded (slow pull 190 pt → ring
@@ -295,7 +299,7 @@ object Motion {
     val ccFollowRangeDuo = tunable("M-CC.followRangeDuo", "Duo: rubber band range", "Control Center", 300f, 50f, 1000f, "pt")
     val ccFollowModulesDuo = tunable("M-CC.followModulesDuo", "Duo: modules follow (share of the ring)", "Control Center", 0.8f, 0f, 1.5f, "×")
     // user 2026-11-29: "far too fast and not smooth" — slower, softer spring with a visible overshoot [ESTIMATED]
-    val ccFollowBack = iosSpring("M-CC-FOLLOW", "Duo: ring/modules spring back on release", response = 0.3f, dampingFraction = 1.0f) // [MEASURED] 2026-11-29: modules start ≈ 60 pt off and glide in over ≈ 300 ms with no overshoot (frame-by-frame track, best fit 0.30 s / ζ 1)
+    val ccFollowBack = iosSpring("M-CC-FOLLOW", "Modules spring back to their place after the pull", response = 0.59f, dampingFraction = 0.78f) // [MEASURED fit 11-29 2.47–2.85 s, 2.4 pt] 45 pt below → place (was 0.3 / 1.0: too fast)
     val ccUnfoldAtDuo = tunable("M-CC.unfoldAtDuo", "Duo: status column unfolds after", "Control Center", 40f, 0f, 150f, "pt")
     val ccUnfoldFromDuo = tunable("M-CC.unfoldFromDuo", "Duo: status column starts unfolded", "Control Center", 0.25f, 0f, 0.9f)
     val ccUnfold = iosSpring("M-CC-UNFOLD", "Duo: status column unfold", response = 0.5f, dampingFraction = 0.72f)
@@ -340,10 +344,10 @@ object Motion {
     val ccPageDragTrailDamping = tunable("M-CC-PAGE-STAGGER.dragTrailDamping", "Page drag: trailing row damping", "Control Center", 0.9f, 0.2f, 1.2f)
     // …after release every row springs to the target page on its own spring carrying its velocity, so rows overshoot
     // themselves (fitted to the measured 26 pt leading / 7 pt trailing overshoot, ≈ 45 pt spread mid-flight)
-    val ccPageLeadResponse = tunable("M-CC-PAGE-STAGGER.leadResponse", "Page change: leading row response", "Control Center", 0.46f, 0.05f, 1.2f, "s")
-    val ccPageLeadDamping = tunable("M-CC-PAGE-STAGGER.leadDamping", "Page change: leading row damping", "Control Center", 0.66f, 0.2f, 1.2f)
-    val ccPageTrailResponse = tunable("M-CC-PAGE-STAGGER.trailResponse", "Page change: trailing row response", "Control Center", 0.5f, 0.05f, 1.2f, "s")
-    val ccPageTrailDamping = tunable("M-CC-PAGE-STAGGER.trailDamping", "Page change: trailing row damping", "Control Center", 0.8f, 0.2f, 1.2f)
+    val ccPageLeadResponse = tunable("M-CC-PAGE-STAGGER.leadResponse", "Page change: leading row response", "Control Center", 0.40f, 0.05f, 1.2f, "s") // [MEASURED fit 11-26 18:20, 20.85–21.55 s, per row]
+    val ccPageLeadDamping = tunable("M-CC-PAGE-STAGGER.leadDamping", "Page change: leading row damping", "Control Center", 0.70f, 0.2f, 1.2f) // [MEASURED fit 11-26 18:20, 20.85–21.55 s, per row]
+    val ccPageTrailResponse = tunable("M-CC-PAGE-STAGGER.trailResponse", "Page change: trailing row response", "Control Center", 0.59f, 0.05f, 1.2f, "s") // [MEASURED fit 11-26 18:20, 20.85–21.55 s, per row]
+    val ccPageTrailDamping = tunable("M-CC-PAGE-STAGGER.trailDamping", "Page change: trailing row damping", "Control Center", 0.875f, 0.2f, 1.2f) // [MEASURED fit 11-26 18:20, 20.85–21.55 s, per row]
     // …and while moving fast each module stretches along the motion and narrows (Screen Recording tile measured: up to
     // +6.6 % height / −8 % width at full speed, relaxed again after ≈ 0.3 s) [MEASURED 11-26 18:20, 20.8 s]
     val ccPageStretchMax = tunable("M-CC-PAGE-STRETCH.max", "Page change: max stretch", "Control Center", 0.07f, 0f, 0.2f)
@@ -374,12 +378,9 @@ object Motion {
     val swipeSettle = iosSpring("M-SWIPE.settle", "Swipe: open / close", response = 0.35f, dampingFraction = 0.9f)
     val swipeCollapse = iosSpring("M-SWIPE.collapse", "Swipe: deleted row collapses", response = 0.22f, dampingFraction = 1f)
 
-    // M-NC — Notification Center (user's iPhone recording notification-center-lockscreen 2026-11-30, RESEARCH
-    // "Notification Center"). A clear glass sheet comes down from the top with the finger 1:1 (camera button tracked
-    // 9.40–10.10 s at ≈ 330 pt/s); released, it springs to the bottom with a ≈ 10–20 pt overshoot. Clock + date ride the
-    // sheet. Closing (swipe up) flings it off the top with almost no bounce, then the home icons zoom in (M-UNLOCK).
-    // user 12-01 on the phone: 0.32 / 0.73 snapped in too fast and abruptly (the cards bounced with it) → calmer, no visible overshoot
-    val nc = iosSpring("M-NC", "Notification Center open", response = 0.40f, dampingFraction = 0.86f) // [MEASURED 0.32/0.73] 13.35–13.74 s, tuned
+    // [MEASURED fit 2026-12-01, 11-30 video 13.40–13.80 s, camera button per frame, 4.2 pt]: released at ≈ 2200 pt/s the
+    // edge overshoots 11–17 pt past the bottom and settles. (0.40 / 0.86 had been set by feel the same day — wrong.)
+    val nc = iosSpring("M-NC", "Notification Center open", response = 0.30f, dampingFraction = 0.75f)
     // the edge refraction relaxes once the sheet has covered, instead of stopping on the last frame (user 12-01)
     val ncLensOut = iosSpring("M-NC.lensOut", "Notification Center: edge refraction fades after arriving", response = 0.45f, dampingFraction = 1f) // [ESTIMATED]
     val ncClose = iosSpring("M-NC-CLOSE", "Notification Center close", response = 0.38f, dampingFraction = 0.95f) // [MEASURED] 11.60–11.76 s, rms 0.4 pt
@@ -426,7 +427,10 @@ object Motion {
     val ncNewChromeDelay = tunable("M-NC-NEWZOOM.chrome", "Editor chrome after the zoom", "Notification Center", 380f, 0f, 800f, "ms")
     // M-NC-LIST — the notification list pushed out of view / pulled back in [user's iPhone recording 12-01, 6 fps:
     // released at ≈ 1.0 s, gone by ≈ 1.5 s; pulled up too little at 5.8 s, sunk again by 7.0 s] [ESTIMATED from those frames]
-    val ncListHide = iosSpring("M-NC-LIST", "Notification list: slide out / in", response = 0.36f, dampingFraction = 1f)
+    // [MEASURED fit 2026-12-01, 12-01 00:12 video, first card tracked with scale per frame]: pushed out 0.98–1.32 s
+    // (2.1 pt), pulled back 8.18–8.88 s (4.7 pt) — both much calmer than the 0.36 s used before
+    val ncListHide = iosSpring("M-NC-LIST", "Notification list: slides out", response = 0.69f, dampingFraction = 1f)
+    val ncListShow = iosSpring("M-NC-LIST.show", "Notification list: comes back", response = 0.88f, dampingFraction = 1f)
     val ncListHideAt = tunable("M-NC-LIST.hideAt", "Notification list: pushed down this far hides it", "Notification Center", 70f, 20f, 200f, "pt")
     val ncListShowAt = tunable("M-NC-LIST.showAt", "Notification list: pulled up this far shows it", "Notification Center", 120f, 30f, 300f, "pt")
     val ncListFling = tunable("M-NC-LIST.fling", "Notification list: fling that hides / shows at once", "Notification Center", 600f, 100f, 3000f, "pt/s")
@@ -434,9 +438,9 @@ object Motion {
     // recordings 12-01: 0.5–1.3 s / 18.55–19.7 s]; fully gathered after this much drop [ESTIMATED]
     val ncListGather = tunable("M-NC-LIST.gather", "Notification list: cards gathered after this drop", "Notification Center", 140f, 40f, 400f, "pt")
     // a stack fans out of its top card / folds back in [recording 12-01, 9.8–10.2 s]
-    val ncStackFan = iosSpring("M-NC-STACK.fan", "Notification stack: cards fan out / in", response = 0.36f, dampingFraction = 0.9f)
+    val ncStackFan = iosSpring("M-NC-STACK.fan", "Notification stack: cards fan out / in", response = 0.60f, dampingFraction = 0.90f) // [MEASURED fit 12-01 00:12 9.78–10.4 s, 0.4 pt] (was 0.36)
     val ncWidgetSlot = iosSpring("M-NC-WIDGET", "Lock widgets: spring into their place after a drag", response = 0.35f, dampingFraction = 0.86f) // [ESTIMATED] recording 12-01
-    val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
+    val ncStack = iosSpring("M-NC-STACK", "Notification stack expand: cards below move", response = 0.59f, dampingFraction = 0.83f) // [MEASURED fit 12-01 00:12 9.80–10.4 s, 146 pt, 4.2 pt] (was 0.4 / 0.86)
 
     // M-GET — store-style Get button of the plugins (Settings › Plugins, setup): the capsule shrinks into a ring, a short
     // spinner, the ring fills with the download, then it grows back into an "Open" capsule. [ESTIMATED] from the App
@@ -463,4 +467,28 @@ object Motion {
     val hintOut = tunable("M-HINT.out", "Hint: finger fades", "Plugins", 260f, 0f, 1000f, "ms")
     val hintPause = tunable("M-HINT.pause", "Hint: pause before the next round", "Plugins", 650f, 0f, 3000f, "ms")
     val hintDim = iosSpring("M-HINT.dim", "Hint: dimming in/out", response = 0.3f, dampingFraction = 1f)
+
+    // Volume plugin [MEASURED user's iPhone recordings 12-01 17:19 + 17:23] unless marked
+    // fitted to the recording's per-frame positions (least squares, error ≤ 2 px): slide 0 → 31 px from 1.00 s,
+    // the pill's bottom 1045 → 1178 (1.65 s) → 1170 px from 0.95 s
+    val volAppearDelay = tunable("M-VOL.delay", "Volume pill: comes out after the press", "Volume", 125f, 0f, 500f, "ms") // crescent 0.88 s → pill 0.95–1.00 s
+    val volSlide = iosSpring("M-VOL.slide", "Volume pill: slides out of the edge", response = 0.35f, dampingFraction = 1f) // [MEASURED fit]
+    val volIn = iosSpring("M-VOL.in", "Volume pill: grows to full size, overshoots and settles slowly", response = 0.94f, dampingFraction = 0.7f) // [MEASURED fit]
+    val volMorphDelay = tunable("M-VOL.morphDelay", "Volume pill: turns thin this long after the press", "Volume", 70f, 0f, 400f, "ms") // press 2.00 → 2.07 s
+    val volMorph = iosSpring("M-VOL.morph", "Volume pill → thin bar on the next press", response = 0.43f, dampingFraction = 0.9f) // [MEASURED fit] right edge 153 → 39 px, 2.07–2.50 s
+    // hiding [MEASURED fit, 1.4 px, video 2 14.49–14.65 s]: the bar slides into the edge as a whole, slow at first, then faster — a spring aimed one bar-width past hidden
+    val volOut = iosSpring("M-VOL.out", "Volume bar slides back into the edge", response = 0.68f, dampingFraction = 1f)
+    val volHideAfter = tunable("M-VOL.hide", "Volume bar: slides away after the last release", "Volume", 1300f, 300f, 5000f, "ms") // 9.33 → 10.63 s, single press 11.73 → 13.07 s (0.95 s was one outlier)
+    val volLevel = iosSpring("M-VOL.level", "Volume level follows a press", response = 0.28f, dampingFraction = 0.9f) // [MEASURED fit, 0.5 px] fill top 958 → 981 px, 3.62 s
+    val volPress = iosSpring("M-VOL.press", "Button crescent + push: in", response = 0.25f, dampingFraction = 0.85f) // [MEASURED fit, ≤ 1.1 px] crescent 0 → 15 px, push 18 → 33 px, 2.55 s
+    val volPressOut = iosSpring("M-VOL.pressOut", "Button crescent + push: out", response = 0.26f, dampingFraction = 0.8f) // [MEASURED fit, ≤ 0.7 px] 3.06 s
+    val volPressMin = tunable("M-VOL.pressMin", "Button crescent: shown at least", "Volume", 130f, 0f, 400f, "ms") // held 2.10–2.13 s after a tap
+    val volHold = iosSpring("M-VOL.hold", "At the end: bar stretches while the button is held", response = 1.05f, dampingFraction = 1f) // [MEASURED fit, 3.8 px] top 757 → 672 px, 11.70 s (video 2)
+    val volStretchBack = iosSpring("M-VOL.back", "Stretched bar springs back", response = 0.54f, dampingFraction = 1f) // [MEASURED fit, 1.2 px] top 671 → 757 px, 11.12 s (video 2)
+    val volGrow = iosSpring("M-VOL.grow", "Touched again: pill back to full size", response = 0.38f, dampingFraction = 0.85f) // as M-VOL.tapLen
+    // tapping the thin bar [MEASURED fit 16.84–17.35 s, right edge 37 → 177 px, bottom 1157 → 1202 px]: width and length
+    // grow on different springs — one 0.3 s spring for both was nearly twice as fast ("hectic", user 12-01)
+    val volTapWidth = iosSpring("M-VOL.tapWidth", "Tapped: width grows into the pill", response = 0.5f, dampingFraction = 0.95f)
+    val volTapLen = iosSpring("M-VOL.tapLen", "Tapped: length grows into the pill", response = 0.38f, dampingFraction = 0.85f)
+    val volSnap = iosSpring("M-VOL.snap", "Volume setup: bar snaps to the nearest edge", response = 0.4f, dampingFraction = 0.78f) // [ESTIMATED]
 }

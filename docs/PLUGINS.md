@@ -30,6 +30,7 @@ own feature code moves. (A `:core` split would have meant moving about half the 
 | `:core` | only `PluginHost` / `LiquidyPlugin` / `Plugins` (from the spike) |
 | `:plugin-nc` | `ui/notifications/*`, `data/LockStyle` (packages unchanged) |
 | `:plugin-cc` | `ui/control/*`, `data/CcLayoutStore`, `data/QsTiles` (packages unchanged) |
+| `:plugin-vol` | `ui/volume/*`: the volume bar (VolumeHud) + its setup (VolumeSetup, VolumePosition); hooks `plugins/VolHooks.kt`, keys from `data/PowerButtonService` |
 | `:plugin-test` | the phase-1 spike plugin |
 
 Rules that follow from it:

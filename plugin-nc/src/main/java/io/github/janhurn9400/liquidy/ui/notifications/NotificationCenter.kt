@@ -330,6 +330,9 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     /** [vp] in progress/s. */
     override fun show(vp: Float) {
         open = true
+        // opened on its own spring (e.g. Android took the finger over): no drag is going on any more — a stale flag
+        // made every swipe up afterwards be ignored (user 12-01, over an app)
+        dragging = false
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         scope.launch {
             progress.animateTo(1f, Motion.nc.spec(), vp) {
@@ -866,7 +869,7 @@ private fun NotificationList(
                 val hide = if (!hidden) drop > Motion.ncListHideAt.value || v > Motion.ncListFling.value
                     else !(hiddenDrop - drop > Motion.ncListShowAt.value || v < -Motion.ncListFling.value)
                 model.listHidden = hide
-                scope.launch { model.listDrop.animateTo(if (hide) hiddenDrop else 0f, Motion.ncListHide.spec(), v) }
+                scope.launch { model.listDrop.animateTo(if (hide) hiddenDrop else 0f, (if (hide) Motion.ncListHide else Motion.ncListShow).spec(), v) }
             }
         }, contentAlignment = Alignment.TopCenter) {
         LazyColumn(

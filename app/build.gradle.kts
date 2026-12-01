@@ -45,7 +45,7 @@ android {
     // downloading code, so the plugins are compiled in (also in release) and Settings › Plugins only switches them.
     val play = findProperty("play") != null
     defaultConfig.buildConfigField("boolean", "PLAY", play.toString())
-    val pluginSources = listOf("../plugin-nc/src/main/java", "../plugin-cc/src/main/java")
+    val pluginSources = listOf("../plugin-nc/src/main/java", "../plugin-cc/src/main/java", "../plugin-vol/src/main/java")
     // Play: no in-app APK updates → drop REQUEST_INSTALL_PACKAGES (Play restricts it) via an overlay manifest
     if (play) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     if (play) pluginSources.forEach { sourceSets.getByName("main").kotlin.srcDir(it) }

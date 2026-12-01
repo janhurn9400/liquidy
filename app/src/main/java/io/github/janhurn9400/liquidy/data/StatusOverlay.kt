@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -49,6 +50,8 @@ object StatusOverlay {
     private const val UNKNOWN_APP = "?"
     private const val SYSTEM_UI = "com.android.systemui"
     private const val OPEN_ON_CANCEL = Float.MAX_VALUE // marker: Android took the pull over → open on the spring
+    private const val NC_TOUCH_SHARE = 0.4f // the top-left pull zone: this share of the screen width
+    private const val APP_ICON_PT = 40f
 
     /** User setting (Settings › Appearance › Status Bar, Duo only). Off by default: recommended with root, where the
      *  Control Center's switches work directly — without it every switch only opens Android's panel, tiring everywhere. */
@@ -246,6 +249,7 @@ object StatusOverlay {
         shown = true
         ensureWindow(s)
         showTouch(s)
+        showNcTouch(s)
     }
 
     private fun ensureWindow(s: AccessibilityService) {
@@ -307,6 +311,7 @@ object StatusOverlay {
         shown = false
         val wm = host?.getSystemService(WindowManager::class.java)
         touch?.let { t -> runCatching { wm?.removeView(t) } }; touch = null
+        ncTouch?.let { t -> runCatching { wm?.removeView(t) } }; ncTouch = null
     }
 
     private fun removeWindow() {
@@ -509,6 +514,159 @@ object StatusOverlay {
         runCatching { wm.addView(v, lp); ccView = v }.onFailure { o.stop(); ccOwner = null; dropBlur(); return }
     }
 
+    // ── Notification Center over apps ────────────────────────────────────────────────────────────────────
+    // A pull from the top left opens the Notification Center over the app in front, like the original. The glass edge
+    // of its sheet refracts what lies behind: Liquidy can't read the app's pixels live, so the service takes ONE
+    // screenshot when the finger lands (ScreenBackdrop) — while the sheet is pulled the app behind practically never
+    // moves. Without a shot (secure window) the edge bends nothing but still dims and tints.
+    private var ncTouch: android.view.View? = null
+    private var ncView: ComposeView? = null
+    private var ncOwner: OverlayOwner? = null
+    private var ncModel: io.github.janhurn9400.liquidy.plugins.NcModel? = null
+    private var ncPullPt = 0f
+    private var ncPending: Float? = null
+    private var ncShot by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    private fun ncPlugin() = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.NcPlugin.ID]
+        as? io.github.janhurn9400.liquidy.plugins.NcPlugin
+
+    private fun showNcTouch(s: AccessibilityService) {
+        if (ncTouch != null) return
+        val wm = s.getSystemService(WindowManager::class.java)
+        val d = s.resources.displayMetrics.density
+        val t = android.view.View(s)
+        val slop = android.view.ViewConfiguration.get(s).scaledTouchSlop
+        val bounds = wm.currentWindowMetrics.bounds
+        val screenPt = bounds.height() / d
+        var downY = 0f; var pulling = false
+        var tracker: android.view.VelocityTracker? = null
+        t.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downY = ev.rawY; pulling = false
+                    blockExpand(true)
+                    // what lies behind, before anything of ours moves in
+                    ncShot = null
+                    ScreenBackdrop.capture(s) { ncShot = it }
+                    tracker?.recycle(); tracker = android.view.VelocityTracker.obtain().also { it.addMovement(ev) }
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    tracker?.addMovement(ev)
+                    val dy = ev.rawY - downY
+                    if (!pulling && dy > slop) { pulling = true; openNc(s) }
+                    if (pulling) { ncPullPt = (ev.rawY - slop).coerceAtLeast(0f) / d; ncModel?.pull(ncPullPt, screenPt) }
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    tracker?.addMovement(ev)
+                    if (pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+                        // Android's top-edge gesture took the pull over: the user clearly pulled — open on the spring
+                        if (ncModel != null) main.postDelayed({ ncModel?.show() }, L.OPEN_AFTER_CANCEL_MS)
+                        else ncPending = OPEN_ON_CANCEL
+                    } else if (pulling) {
+                        tracker?.computeCurrentVelocity(1000)
+                        val v = (tracker?.yVelocity ?: 0f) / d
+                        ncModel?.release(v, screenPt) ?: run { ncPending = v }
+                    } else blockExpand(false)
+                    tracker?.recycle(); tracker = null; pulling = false
+                }
+            }
+            true
+        }
+        val lp = WindowManager.LayoutParams(
+            (bounds.width() * NC_TOUCH_SHARE).roundToInt(), (L.TOUCH_H * d).roundToInt(),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            title = "Liquidy Notification Center touch"
+        }
+        t.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
+        }
+        runCatching { wm.addView(t, lp); ncTouch = t }
+    }
+
+    private fun openNc(s: AccessibilityService) {
+        if (ncView != null) return
+        val plugin = ncPlugin() ?: run { io.github.janhurn9400.liquidy.plugins.PluginInstaller.loadAll(s); ncPlugin() }
+            ?: run { blockExpand(false); SystemControls.expandNotifications(s); return }
+        val wm = s.getSystemService(WindowManager::class.java)
+        val bounds = wm.currentWindowMetrics.bounds
+        val d = s.resources.displayMetrics.density
+        val w = bounds.width().toFloat(); val h = bounds.height().toFloat()
+        val icons = HashMap<String, androidx.compose.ui.graphics.ImageBitmap?>()
+        val o = OverlayOwner().also { ncOwner = it; it.start() }
+        val v = ComposeView(s).apply {
+            setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
+            setContent {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val m = androidx.compose.runtime.remember { plugin.createModel(scope, {}, {}).also { ncModel = it } }
+                // until the shot arrives (a frame or two) the glass shows a plain backdrop of the same size
+                val blank = androidx.compose.runtime.remember { androidx.compose.ui.graphics.ImageBitmap(1, 1) }
+                val shot = ncShot
+                m.Content(d, w, h, shot ?: blank,
+                    iconFor = { pkg, _ -> icons.getOrPut(pkg) { appIcon(s, pkg) } },
+                    drawBackdrop = { shot?.let { drawImage(it) } },
+                    onAddWallpaper = {}, overApp = true)
+                androidx.compose.runtime.LaunchedEffect(m) {
+                    when {
+                        ncPending == OPEN_ON_CANCEL -> { m.pull(ncPullPt, h / d); m.show(); ncPending = null }
+                        ncPending != null -> { m.pull(ncPullPt, h / d); m.release(ncPending ?: 0f, h / d); ncPending = null }
+                        else -> m.pull(ncPullPt, h / d)
+                    }
+                    // gone again (closed, or released too early): drop the window
+                    androidx.compose.runtime.snapshotFlow { m.shown > 0.001f || m.open }.first { it }
+                    androidx.compose.runtime.snapshotFlow { !m.open && m.shown <= 0.001f }.first { it }
+                    main.post { closeNc() }
+                }
+            }
+        }
+        // focusable: Back (the side swipe) closes it like on the home screen, and replies can be typed
+        v.isFocusable = true; v.isFocusableInTouchMode = true
+        v.setOnKeyListener { _, code, ev ->
+            if (code == android.view.KeyEvent.KEYCODE_BACK) { if (ev.action == android.view.KeyEvent.ACTION_UP) ncModel?.back(s); true } else false
+        }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            title = "Liquidy Notification Center"
+        }
+        runCatching { wm.addView(v, lp); ncView = v; v.requestFocus() }.onFailure { o.stop(); ncOwner = null; blockExpand(false) }
+        // released too little to show anything: nothing will ever appear → close again
+        main.postDelayed({ if (ncModel?.let { !it.open && it.shown <= 0.001f } == true) closeNc() }, L.CLOSE_CHECK_MS)
+    }
+
+    /**
+     * The home screen came to the front (Android keeps the bottom swipe-home for itself — our window never sees it):
+     * the Notification Center over the app goes away with it.
+     */
+    fun onHomeShown() { ncModel?.let { if (it.open || it.shown > 0f) it.hide(0f, unlock = false) } }
+
+    private fun closeNc() {
+        val v = ncView ?: return
+        val owner = ncOwner
+        ncView = null; ncModel = null; ncOwner = null; ncPending = null; ncShot = null
+        runCatching { host?.getSystemService(WindowManager::class.java)?.removeView(v) }
+        owner?.stop()
+        blockExpand(false)
+    }
+
+    /** An app's icon for the notification cards (Android's own; the launcher's icon pack lives in the activity). */
+    private fun appIcon(c: Context, pkg: String): androidx.compose.ui.graphics.ImageBitmap? = runCatching<androidx.compose.ui.graphics.ImageBitmap> {
+        val dr = c.packageManager.getApplicationIcon(pkg)
+        val size = (APP_ICON_PT * c.resources.displayMetrics.density).roundToInt()
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        dr.setBounds(0, 0, size, size); dr.draw(android.graphics.Canvas(bmp))
+        bmp.asImageBitmap()
+    }.getOrNull()
+
     private fun dropBlur() { blurWindows.forEach { runCatching { it.dismiss() } }; blurWindows = emptyList() }
 
     private fun closeCc() {
@@ -553,12 +711,4 @@ object StatusOverlay {
         android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
 
     /** Lifecycle for a ComposeView living in a service window (Compose needs a lifecycle + saved state owner). */
-    private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner {
-        private val registry = LifecycleRegistry(this)
-        private val saved = SavedStateRegistryController.create(this)
-        override val lifecycle: Lifecycle get() = registry
-        override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
-        fun start() { saved.performRestore(null); registry.currentState = Lifecycle.State.RESUMED }
-        fun stop() { registry.currentState = Lifecycle.State.DESTROYED }
-    }
 }
