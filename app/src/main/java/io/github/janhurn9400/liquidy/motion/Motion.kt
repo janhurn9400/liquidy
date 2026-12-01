@@ -388,10 +388,16 @@ object Motion {
     val swipeSnap = iosSpring("M-SWIPE.snap", "Swipe: snap to full width", response = 0.2f, dampingFraction = 0.95f)
     val swipeSettle = iosSpring("M-SWIPE.settle", "Swipe: open / close", response = 0.35f, dampingFraction = 0.9f)
     val swipeCollapse = iosSpring("M-SWIPE.collapse", "Swipe: deleted row collapses", response = 0.22f, dampingFraction = 1f)
+    // Notification card back from its Options / Clear position: card text tracked per frame (user's recording 12-01
+    // 19:51, 29.6–29.9 s, 201 pt back): 0.46 / 0.84, rms 0.68 pt [MEASURED] — was M-SWIPE.snap 0.2 / 0.95 (far too quick)
+    val ncSwipeBack = iosSpring("M-NC-SWIPE.back", "Notification card: back from Options / Clear", response = 0.46f, dampingFraction = 0.84f)
 
     // [MEASURED fit 2026-12-01, 11-30 video 13.40–13.80 s, camera button per frame, 4.2 pt]: released at ≈ 2200 pt/s the
     // edge overshoots 11–17 pt past the bottom and settles. (0.40 / 0.86 had been set by feel the same day — wrong.)
-    val nc = iosSpring("M-NC", "Notification Center open", response = 0.30f, dampingFraction = 0.75f)
+    // open: flashlight + camera glyphs tracked per frame in the user's recording 12-01 19:51 (5 opens: 4 flicks at
+    // 3400–4700 pt/s + 1 from rest at 63 %): no overshoot in any, joint fit 0.35 / 1.0, rms 5.2 pt [MEASURED] — was
+    // 0.30 / 0.75 (overshot ≈ 15 pt, rms 29.9 pt on the same data; that fit came from an over-app close-up, 11-30)
+    val nc = iosSpring("M-NC", "Notification Center open", response = 0.35f, dampingFraction = 1.0f)
     // the edge refraction relaxes once the sheet has covered, instead of stopping on the last frame (user 12-01)
     val ncLensOut = iosSpring("M-NC.lensOut", "Notification Center: edge refraction fades after arriving", response = 0.45f, dampingFraction = 1f) // [ESTIMATED]
     // closing: home indicator riding on the sheet's bottom tracked per frame in 4 quick closes (NC recording 11.8 / 14.3 /
@@ -399,7 +405,9 @@ object Motion {
     // (single closes 0.34–0.37 / 0.95–1.0) [MEASURED] — was 0.38 / 0.95 (rms 1.9 pt on the same data)
     val ncClose = iosSpring("M-NC-CLOSE", "Notification Center close", response = 0.37f, dampingFraction = 0.96f)
     val ncFlick = tunable("M-NC.flick", "Opens/closes from velocity", "Notification Center", 300f, 50f, 1500f, "pt/s") // [ESTIMATED]
-    val ncCommit = tunable("M-NC.commit", "Opens from progress", "Notification Center", 0.45f, 0.1f, 0.9f) // [ESTIMATED]
+    // released at rest: 0.44 and 0.47 fall back, 0.63 opens (recording 12-01 19:51, 2.24 / 4.77 / 7.29 s) → the
+    // threshold lies between, midpoint [MEASURED bracket] — was 0.45 (would have opened at 0.47)
+    val ncCommit = tunable("M-NC.commit", "Opens from progress", "Notification Center", 0.55f, 0.1f, 0.9f)
     // the home stays visible through the sheet while it moves and is gone in ≈ 2 frames as the sheet arrives (10.44–10.47 s)
     val ncCover = tunable("M-NC.cover", "Home hidden from progress", "Notification Center", 0.93f, 0.5f, 1f) // [MEASURED]
     // the clock fades with the sheet: in from ≈ ⅓ of the pull, full at ≈ ¾; closing likewise gone below ≈ 40 %

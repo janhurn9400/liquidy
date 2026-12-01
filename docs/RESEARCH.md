@@ -565,16 +565,20 @@ Home-screen paging (recording1, 3 throws) fits M-PAGE 0.37 / 0.90 within 3–4 p
 
 | Mechanic | Video segment | Fit | Max error | Before |
 |---|---|---|---|---|
-| Sheet opens (camera button tracked) | 11-30 13.40–13.80 s, released ≈ 2200 pt/s | 0.30 / 0.75, overshoots 11–17 pt | 4.2 pt | 0.40 / 0.86 (set by feel) |
+| Sheet opens (camera button tracked) | 11-30 13.40–13.80 s, released ≈ 2200 pt/s | 0.30 / 0.75, overshoots 11–17 pt | 4.2 pt | 0.40 / 0.86 (set by feel) — superseded 12-01 19:51 (no overshoot over the home, below) |
 | List pushed out (first card, with scale) | 12-01 00:12 0.98–1.32 s | 0.69 / 1.0 | 2.1 pt | 0.36 / 1.0 |
 | List pulled back | 12-01 00:12 8.18–8.88 s | 0.88 / 1.0 | 4.7 pt | 0.36 / 1.0 |
 | Stack expands: cards below move 146 pt | 12-01 00:12 9.80–10.4 s | 0.59 / 0.83 | 4.2 pt | 0.40 / 0.86 |
 | Stack expands: card fans out of the stack | same | 0.60 / 0.90 | 0.4 pt | 0.36 / 0.90 |
 
+| Sheet opens (flashlight + camera glyphs tracked) | 12-01 19:51: flicks 9.77 / 12.11 / 15.16 / 17.30 s (3400–4700 pt/s) + from rest 7.29 s | 0.35 / 1.0, **no overshoot** in any | 5.2 pt rms | 0.30 / 0.75 (29.9 pt; overshot 15 pt) |
+| Sheet falls back (released at rest below the threshold) | 12-01 19:51 2.23 s (0.44), 4.77 s (0.47) | 0.35–0.36 / 1.0 = M-NC-CLOSE (0.37 / 0.96: 9.4 / 5.2 pt) | 8.8 / 5.0 pt | — |
+| Open threshold at rest | 12-01 19:51: 0.44, 0.47 fall back, 0.63 opens | 0.55 (midpoint of the bracket) | — | 0.45 |
+| Card back from Options / Clear | 12-01 19:51 29.6–29.9 s (text edge per frame, 201 pt) | 0.46 / 0.84 | 0.68 pt rms | 0.2 / 0.95 (M-SWIPE.snap) |
 | Sheet closes (home indicator on the sheet's bottom tracked, 4 quick closes, from the release with its velocity) | NC recording 11.84 / 14.32 / 16.04 / 18.04 s, ≈ 4000 pt/s | 0.37 / 0.96 (single 0.34–0.37 / 0.95–1.0) | 1.06 pt rms | 0.38 / 0.95 (1.9 pt) |
 
-Not fittable from the recordings: the open / fall-back thresholds (M-NC.commit / flick — every pull in the recordings
-is either a quick flick or finger-driven to the end, none falls back on its own), swipe left / snap back
+Not fittable from the recordings: the flick velocity threshold (M-NC.flick); the card settling INTO the Options / Clear
+position (its text leaves the screen)
 (finger-driven the whole time in 12-01 00:12 14–21 s — needs a recording with a quick release).
 
 ### Home screen — per-frame fits (2026-12-01)

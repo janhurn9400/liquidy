@@ -93,7 +93,7 @@ fun NcSwipe(
                 onClear()
             }
         }
-        fun close() { scope.launch { offset.animateTo(0f, Motion.swipeSnap.spec()) }; scope.launch { full.animateTo(0f, Motion.swipeSnap.spec()) } }
+        fun close() { scope.launch { offset.animateTo(0f, Motion.ncSwipeBack.spec()) }; scope.launch { full.animateTo(0f, Motion.swipeSnap.spec()) } }
 
         // ── buttons behind the card (right-aligned to the card's resting right edge) ──
         val room = { (-offset.value - cardGap).coerceAtLeast(0f) }
@@ -163,7 +163,7 @@ fun NcSwipe(
                 when {
                     armed -> clear()
                     -offset.value > openShift / 2 || v < -SWIPE_FLING -> offset.animateTo(-openShift, Motion.swipeSnap.spec(), v)
-                    else -> offset.animateTo(0f, Motion.swipeSnap.spec(), v)
+                    else -> offset.animateTo(0f, Motion.ncSwipeBack.spec(), v)
                 }
             })) { content() }
     }
