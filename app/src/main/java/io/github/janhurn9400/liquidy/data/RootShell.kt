@@ -14,8 +14,12 @@ object RootShell {
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "RootShell").apply { isDaemon = true } }
     @Volatile private var proc: Process? = null
 
-    /** Checks root once in the background; [onResult] runs on the shell thread. */
-    fun probe(onResult: (Boolean) -> Unit = {}) = exec.execute { onResult(ensure()) }
+    /**
+     * Checks root in the background; [onResult] runs on the shell thread. Asks `su` again even after a "no": root may
+     * have been allowed in Magisk since (a remembered "no" kept Liquidy from ever asking again until it restarted —
+     * no prompt, switches dead, user 12-01). Magisk answers a remembered decision at once, without a prompt.
+     */
+    fun probe(onResult: (Boolean) -> Unit = {}) = exec.execute { onResult(ensure(retry = true)) }
 
     /** Runs [cmd] as root (fire and forget, output discarded). Does nothing without root. */
     fun run(cmd: String) = exec.execute {
@@ -24,9 +28,9 @@ object RootShell {
             .onFailure { proc = null }
     }
 
-    private fun ensure(): Boolean {
+    private fun ensure(retry: Boolean = false): Boolean {
         proc?.let { if (it.isAlive) return true }
-        if (available.value == false) return false
+        if (available.value == false && !retry) return false
         val ok = runCatching {
             val p = Runtime.getRuntime().exec(arrayOf("su"))
             p.outputStream.write("id -u\n".toByteArray()); p.outputStream.flush()
