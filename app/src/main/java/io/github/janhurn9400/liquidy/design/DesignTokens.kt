@@ -652,8 +652,8 @@ object NcLayout {
     val listTop = tunable("T-NC.listTop", "List: first card below the clock", "Notification Center", 378f, 200f, 600f, "pt") // [ESTIMATED]
     val maxWidth = tunable("T-NC.maxWidth", "List: widest (Duo unfolded)", "Notification Center", 402f, 300f, 700f, "pt")
     // cards [ESTIMATED]
-    val side = tunable("T-NC-CARD.side", "Card: side margin", "Notification Center", 12f, 0f, 30f, "pt")
-    val cardCorner = tunable("T-NC-CARD.corner", "Card: corner radius", "Notification Center", 24f, 8f, 40f, "pt")
+    val side = tunable("T-NC-CARD.side", "Card: side margin", "Notification Center", 15f, 0f, 30f, "pt")
+    val cardCorner = tunable("T-NC-CARD.corner", "Card: corner radius", "Notification Center", 20f, 8f, 40f, "pt")
     val padH = tunable("T-NC-CARD.padH", "Card: padding across", "Notification Center", 14f, 6f, 24f, "pt")
     val padV = tunable("T-NC-CARD.padV", "Card: padding down", "Notification Center", 12f, 6f, 24f, "pt")
     val icon = tunable("T-NC-CARD.icon", "Card: app icon", "Notification Center", 38f, 20f, 50f, "pt")
@@ -663,17 +663,19 @@ object NcLayout {
     val time = tunable("T-NC-CARD.time", "Card: time size", "Notification Center", 13f, 10f, 18f, "sp")
     val peek = tunable("T-NC-CARD.peek", "Stack: visible edge of each card behind", "Notification Center", 9f, 3f, 20f, "pt")
     val peekInset = tunable("T-NC-CARD.peekInset", "Stack: each card behind narrower by (per side)", "Notification Center", 10f, 0f, 30f, "pt")
-    val blur = tunable("T-NC-CARD.blur", "Card: glass blur", "Notification Center", 30f, 0f, 60f, "pt")
+    val blur = tunable("T-NC-CARD.blur", "Card: glass blur", "Notification Center", 3f, 0f, 60f, "pt") // clear Liquid Glass: the wallpaper's lines stay readable [user's screenshot 12-01]
     val tint = tunable("T-NC-CARD.tint", "Card: dark tint", "Notification Center", 0.28f, 0f, 0.8f)
-    val whiteTint = tunable("T-NC-CARD.white", "Card: white tint", "Notification Center", 0.06f, 0f, 0.5f)
+    // notifications are clear Liquid Glass with white text in both modes; light mode lightens the glass more [user 12-01]
+    val lightWhite = tunable("T-NC-CARD.lightWhite", "Card (light mode): white tint", "Notification Center", 0.16f, 0f, 0.9f) // [MEASURED] 85 → 113 inside, screenshot 12-01
+    val whiteTint = tunable("T-NC-CARD.white", "Card: white tint (dark mode)", "Notification Center", 0.05f, 0f, 0.5f) // [MEASURED] 20 → 31 inside, recording 12-01
     // lock-screen editing (RESEARCH "Lock-screen editing") [MEASURED] 28.3 / 50.0 / 79.5 / 133 s, 1 px = 2 pt in the crops
     val listGap = tunable("T-NC.listGap", "List: gap below the clock / widgets", "Notification Center", 26f, 0f, 80f, "pt") // [MEASURED] 352 → 378
     val wideH = tunable("T-NC.wideH", "Wide clock: digit height", "Notification Center", 86f, 40f, 160f, "pt")      // [MEASURED] 133 s: 120–206
     val wideTop = tunable("T-NC.wideTop", "Wide clock: digit top", "Notification Center", 120f, 60f, 200f, "pt")    // [MEASURED]
-    val widgetSmall = tunable("T-NC.widgetSmall", "Lock widget: small size", "Notification Center", 70f, 40f, 100f, "pt") // [ESTIMATED]
+    val widgetSmall = tunable("T-NC.widgetSmall", "Lock widget: small size", "Notification Center", 60f, 40f, 100f, "pt") // [MEASURED] ring 58 pt, recording 12-01 37.6 s
     val widgetGap = tunable("T-NC.widgetGap", "Lock widget: gap", "Notification Center", 12f, 0f, 30f, "pt")       // [ESTIMATED]
     val widgetCorner = tunable("T-NC.widgetCorner", "Lock widget: wide corner", "Notification Center", 22f, 0f, 40f, "pt") // [ESTIMATED]
-    val widgetTop = tunable("T-NC.widgetTop", "Lock widgets: below the clock", "Notification Center", 24f, 0f, 60f, "pt") // [ESTIMATED]
+    val widgetTop = tunable("T-NC.widgetTop", "Lock widgets: below the clock", "Notification Center", 16f, 0f, 60f, "pt") // [MEASURED] recording 12-01 16.5 s: digits end 205, widget 221 pt
     val galleryScale = tunable("T-NC.galleryScale", "Gallery: card scale", "Notification Center", 0.71f, 0.4f, 1f, "×") // [MEASURED] 28.0 s
     val galleryCorner = tunable("T-NC.galleryCorner", "Gallery: card corner (full size)", "Notification Center", 56f, 0f, 90f, "pt") // [ESTIMATED]
     val galleryTitleY = tunable("T-NC.galleryTitleY", "Gallery: title centre", "Notification Center", 96f, 40f, 160f, "pt") // [MEASURED]
@@ -704,7 +706,7 @@ object NcLayout {
     val clockGlassRim = tunable("T-NC.clockGlassRim", "Glass clock: rim light", "Notification Center", 0.6f, 0f, 2f)
     val addNewBlur = tunable("T-NC.addNewBlur", "Add New: gallery blur behind", "Notification Center", 40f, 0f, 60f, "pt") // [MEASURED visually] 37.96 s
     val galleryGap = tunable("T-NC.galleryGap", "Gallery: gap between cards", "Notification Center", 24f, 0f, 60f, "pt") // [MEASURED] 342 → 366
-    val widgetFromBottom = tunable("T-NC.widgetFromBottom", "Widgets under a tall clock: top from the bottom", "Notification Center", 230f, 120f, 400f, "pt") // [MEASURED] 644 / 874
+    val widgetFromBottom = tunable("T-NC.widgetFromBottom", "Widgets at the bottom: top from the bottom", "Notification Center", 192f, 120f, 400f, "pt") // [MEASURED] recording 12-01 37.6 s: widget centre 157 pt above the bottom
     val variantLabelY = tunable("T-NC.variantY", "Editor: variant name from the bottom", "Notification Center", 80f, 30f, 160f, "pt") // [MEASURED] 794 / 874
     val variantDotsY = tunable("T-NC.variantDotsY", "Editor: variant dots from the bottom", "Notification Center", 50f, 20f, 140f, "pt") // [MEASURED] 824 / 874
     val dateBoxTop = tunable("T-NC.dateBoxTop", "Edit: date box top", "Notification Center", 66f, 30f, 120f, "pt") // [MEASURED] 20.2 s
@@ -730,6 +732,21 @@ object NcLayout {
     val clockHandleNarrow = tunable("T-NC.clockNarrow", "Clock handle: width lost at the lowest", "Notification Center", 0.02f, 0f, 0.3f)
     val editDateTop = tunable("T-NC.editDateTop", "Edit: date cap top", "Notification Center", 74f, 40f, 200f, "pt") // [MEASURED] 21.0 vs 50.0 s
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
-    val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 20f, 14f, 30f, "sp")
+    val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 21f, 14f, 30f, "sp")
+    // [MEASURED user's iPhone recording 12-01, 3 px/pt] list header, cards, count badge, swipe buttons
+    val sectionTitle = tunable("T-NC.sectionTitle", "List: 'Notification Center' title size", "Notification Center", 26f, 14f, 32f, "sp") // ink 60 px vs 52 px at 23 sp
+    val headerInset = tunable("T-NC.headerInset", "List: headers' extra inset beyond the cards", "Notification Center", 10f, 0f, 30f, "pt") // text at 25 pt
+    val headerButton = tunable("T-NC.headerButton", "List: × / Show less height", "Notification Center", 33f, 20f, 44f, "pt")
+    val sectionGap = tunable("T-NC.sectionGap", "List: gap below the 'Notification Center' header", "Notification Center", 9f, 0f, 40f, "pt") // centre 757 → card 835 px
+    val groupGap = tunable("T-NC.groupGap", "List: gap above an expanded app's header", "Notification Center", 30f, 0f, 60f, "pt") // centres 64 pt apart
+    val iconGap = tunable("T-NC-CARD.iconGap", "Card: gap icon → text", "Notification Center", 13f, 4f, 24f, "pt")
+    val thumb = tunable("T-NC-CARD.thumb", "Card: thumbnail size", "Notification Center", 31f, 16f, 50f, "pt")
+    val countBadge = tunable("T-NC-CARD.count", "Stack: count badge size", "Notification Center", 18f, 10f, 28f, "pt")
+    val countInset = tunable("T-NC-CARD.countInset", "Stack: count badge centre inside the icon corner", "Notification Center", 5f, -6f, 12f, "pt")
+    val swipeOptions = tunable("T-NC-SWIPE.options", "Swipe: Options button width", "Notification Center", 79f, 40f, 140f, "pt")
+    val swipeClear = tunable("T-NC-SWIPE.clear", "Swipe: Clear button width", "Notification Center", 106f, 50f, 160f, "pt")
+    val swipeGap = tunable("T-NC-SWIPE.gap", "Swipe: gap between the buttons", "Notification Center", 7f, 0f, 20f, "pt")
+    val swipeCardGap = tunable("T-NC-SWIPE.cardGap", "Swipe: gap card → buttons", "Notification Center", 9f, 0f, 20f, "pt")
+    val swipeLabel = tunable("T-NC-SWIPE.label", "Swipe: button label size", "Notification Center", 15f, 11f, 20f, "sp")
     val maxLines = 4
 }

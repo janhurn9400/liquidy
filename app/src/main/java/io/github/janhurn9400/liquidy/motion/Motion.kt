@@ -421,6 +421,18 @@ object Motion {
     val ncNewZoom = iosSpring("M-NC-NEWZOOM", "Featured card zooms into the editor", response = 0.35f, dampingFraction = 1f)
     // the editor's clock, boxes and buttons fade in after the zoom (18.58–18.7 s) [MEASURED visually]
     val ncNewChromeDelay = tunable("M-NC-NEWZOOM.chrome", "Editor chrome after the zoom", "Notification Center", 380f, 0f, 800f, "ms")
+    // M-NC-LIST — the notification list pushed out of view / pulled back in [user's iPhone recording 12-01, 6 fps:
+    // released at ≈ 1.0 s, gone by ≈ 1.5 s; pulled up too little at 5.8 s, sunk again by 7.0 s] [ESTIMATED from those frames]
+    val ncListHide = iosSpring("M-NC-LIST", "Notification list: slide out / in", response = 0.36f, dampingFraction = 1f)
+    val ncListHideAt = tunable("M-NC-LIST.hideAt", "Notification list: pushed down this far hides it", "Notification Center", 70f, 20f, 200f, "pt")
+    val ncListShowAt = tunable("M-NC-LIST.showAt", "Notification list: pulled up this far shows it", "Notification Center", 120f, 30f, 300f, "pt")
+    val ncListFling = tunable("M-NC-LIST.fling", "Notification list: fling that hides / shows at once", "Notification Center", 600f, 100f, 3000f, "pt/s")
+    // cards gather behind the first one as the list is pushed down, and fan out as it comes back in [user's iPhone
+    // recordings 12-01: 0.5–1.3 s / 18.55–19.7 s]; fully gathered after this much drop [ESTIMATED]
+    val ncListGather = tunable("M-NC-LIST.gather", "Notification list: cards gathered after this drop", "Notification Center", 140f, 40f, 400f, "pt")
+    // a stack fans out of its top card / folds back in [recording 12-01, 9.8–10.2 s]
+    val ncStackFan = iosSpring("M-NC-STACK.fan", "Notification stack: cards fan out / in", response = 0.36f, dampingFraction = 0.9f)
+    val ncWidgetSlot = iosSpring("M-NC-WIDGET", "Lock widgets: spring into their place after a drag", response = 0.35f, dampingFraction = 0.86f) // [ESTIMATED] recording 12-01
     val ncStack = iosSpring("M-NC-STACK", "Notification stack expand", response = 0.4f, dampingFraction = 0.86f)
 
     // M-GET — store-style Get button of the plugins (Settings › Plugins, setup): the capsule shrinks into a ring, a short

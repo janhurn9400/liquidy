@@ -588,6 +588,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra("testnotif", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             intent.removeExtra("testnotif"); io.github.janhurn9400.liquidy.data.TestNotifications.post(this)
             io.github.janhurn9400.liquidy.data.TestNotifications.postMore(this)
+            io.github.janhurn9400.liquidy.data.TestNotifications.postApps(this)
         }
         // Test (debug build only): --ez testnc true → open the Notification Center
         // (also in release builds made with -PpluginTestKey, to test the downloaded NC plugin)

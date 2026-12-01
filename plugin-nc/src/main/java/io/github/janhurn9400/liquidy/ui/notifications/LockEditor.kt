@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -199,7 +203,8 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
 
 /** Edit view chrome on the sheet: Cancel / Done, the clock's box (→ Font & Colour), the widget box (→ Add Widgets). */
 @Composable
-fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopPt: Float) {
+fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopPt: Float, otherWidgetSlotPt: Float = widgetsTopPt,
+               /** the bottom slot's top: the clock handle may grow down to it */ lowSlotPt: Float = widgetsTopPt) {
     val context = LocalContext.current
     // Cancel / Done / boxes fade in where they are (M-NC-CHROME); a new face: a sideways swipe changes the variant
     val variants = LockWallpapers.variants(LockStyle.wallpaper)
@@ -232,7 +237,7 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
             val base = NcLayout.clockHeight.value
             // never taller than the room above the widget row (the unfolded screen is only ≈ 670 pt tall)
             val clockTopPt = NcLayout.clockTop.value
-            val room = widgetsTopPt - EDIT_BOX_PAD - CLOCK_WIDGET_GAP - clockTopPt
+            val room = lowSlotPt - EDIT_BOX_PAD - CLOCK_WIDGET_GAP - clockTopPt
             val maxScale = minOf(NcLayout.clockHMaxScale.value, room / base).coerceAtLeast(NcLayout.clockHMinScale.value)
             // the original offers the handle only on the first face; 🍎 Quirks › Stretch Every Clock Face allows all
             if (LockStyle.canStretch(LockStyle.font)) io.github.janhurn9400.liquidy.ui.home.ResizeHandle(Modifier.align(Alignment.BottomEnd).pointerInput(base, maxScale) {
@@ -246,7 +251,8 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         }
         // widget box (when empty: "+ ADD WIDGETS"; with widgets the row itself shows − badges and taps open the sheet too)
         if (LockStyle.widgets.isEmpty()) {
-            Box(Modifier.padding(horizontal = side).offset(y = widgetsTopPt.dp).fillMaxWidth().height(NcLayout.widgetSmall.value.dp)
+            Box(Modifier.padding(horizontal = side).offset { IntOffset(0, ((widgetsTopPt + model.widgetDrag.value) * density).roundToInt()) }
+                .fillMaxWidth().height(NcLayout.widgetSmall.value.dp).widgetDrag(model, widgetsTopPt, otherWidgetSlotPt)
                 .clip(RoundedCornerShape(EDIT_BOX_CORNER.dp)).background(Color.White.copy(alpha = 0.08f))
                 .border(1.5.dp, Color.White.copy(alpha = BOX_LINE), RoundedCornerShape(EDIT_BOX_CORNER.dp))
                 .tap { model.sheet = "widgets" }, contentAlignment = Alignment.Center) {
@@ -256,12 +262,18 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
     }
 }
 
-/** The widgets under the clock; in the edit view each gets a − badge and the row opens Add Widgets. */
+/**
+ * The widgets, under the clock or at the bottom (LockStyle.widgetsLow). In the edit view each gets a − badge, a tap
+ * opens Add Widgets, and the row can be dragged up / down to the other place — it follows the finger and springs into
+ * the nearer slot on release [user's iPhone recording 12-01, 4–14 s]. [scroll] (px) moves it up with the list.
+ */
 @Composable
-fun LockWidgetRow(model: NotificationCenterModel, topPt: Float) {
+fun LockWidgetRow(model: NotificationCenterModel, topPt: Float, scroll: () -> Float = { 0f }, otherSlotPt: Float = topPt) {
     val ids = LockStyle.widgets
     if (ids.isEmpty()) return
-    Row(Modifier.fillMaxWidth().offset(y = topPt.dp).then(if (model.editing) Modifier.tap { model.sheet = "widgets" } else Modifier),
+    Row(Modifier.fillMaxWidth()
+        .offset { IntOffset(0, ((topPt + model.widgetDrag.value) * density - scroll()).roundToInt()) }
+        .then(if (model.editing) Modifier.widgetDrag(model, topPt, otherSlotPt).tap { model.sheet = "widgets" } else Modifier),
         horizontalArrangement = Arrangement.spacedBy(NcLayout.widgetGap.value.dp, Alignment.CenterHorizontally)) {
         ids.forEachIndexed { i, id ->
             Box {
@@ -272,6 +284,24 @@ fun LockWidgetRow(model: NotificationCenterModel, topPt: Float) {
             }
         }
     }
+}
+
+/** Vertical drag of the widget row (or its empty box) between "under the clock" and "at the bottom". */
+fun Modifier.widgetDrag(model: NotificationCenterModel, topPt: Float, otherSlotPt: Float): Modifier = pointerInput(topPt, otherSlotPt) {
+    val scope = model.scope
+    detectVerticalDragGestures(
+        onVerticalDrag = { c, dy -> c.consume(); scope.launch { model.widgetDrag.snapTo(model.widgetDrag.value + dy / density) } },
+        onDragEnd = {
+            val at = topPt + model.widgetDrag.value
+            val toOther = kotlin.math.abs(at - otherSlotPt) < kotlin.math.abs(at - topPt)
+            if (toOther) {
+                // the row is now laid out at the other slot: keep it where the finger left it, then spring in
+                LockStyle.widgetsLow = otherSlotPt > topPt
+                scope.launch { model.widgetDrag.snapTo(at - otherSlotPt); model.widgetDrag.animateTo(0f, io.github.janhurn9400.liquidy.motion.Motion.ncWidgetSlot.spec()) }
+            } else scope.launch { model.widgetDrag.animateTo(0f, io.github.janhurn9400.liquidy.motion.Motion.ncWidgetSlot.spec()) }
+        },
+        onDragCancel = { scope.launch { model.widgetDrag.animateTo(0f, io.github.janhurn9400.liquidy.motion.Motion.ncWidgetSlot.spec()) } },
+    )
 }
 
 @Composable

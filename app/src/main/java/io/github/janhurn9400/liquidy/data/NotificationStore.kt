@@ -114,12 +114,17 @@ object NotificationStore {
             val pi = a.actionIntent ?: return@mapNotNull null
             Action(a.title ?: "", pi, a.remoteInputs?.firstOrNull { it.allowFreeFormInput })
         }
+        // debug test notifications standing for made-up apps (TestNotifications.postApps): own stack, name and icon
+        val testApp = if (sbn.packageName == TESTER_PKG ||
+            (sbn.packageName == c.packageName && (c.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0))
+            x.getString(TestNotifications.EXTRA_APP) else null
         return Item(
-            key = sbn.key, pkg = sbn.packageName, user = sbn.user, appLabel = label,
-            stackKey = NotificationBadges.key(sbn.packageName, sbn.user),
+            key = sbn.key, pkg = sbn.packageName, user = sbn.user, appLabel = testApp ?: label,
+            stackKey = NotificationBadges.key(sbn.packageName, sbn.user) + (testApp?.let { ":$it" } ?: ""),
             title = title, text = if (messages.isNotEmpty()) null else text, picture = picture,
             largeIcon = if (picture == null) large else null,
-            appIcon = runCatching { pm.getApplicationIcon(sbn.packageName).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull(),
+            appIcon = if (testApp != null) testIcon(testApp, x.getInt(TestNotifications.EXTRA_APP_COLOR))
+                else runCatching { pm.getApplicationIcon(sbn.packageName).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull(),
             time = if (n.`when` > 0) n.`when` else sbn.postTime, messages = messages, actions = actions,
             contentIntent = n.contentIntent, autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
             clearable = sbn.isClearable, postTime = sbn.postTime,
@@ -127,6 +132,20 @@ object NotificationStore {
     }
 
     /** MessagingStyle: the last few messages (Notification.EXTRA_MESSAGES holds one bundle per message). */
+    /** A plain coloured app tile with the initial, for the made-up test apps. */
+    private fun testIcon(app: String, color: Int): ImageBitmap {
+        val bm = android.graphics.Bitmap.createBitmap(ICON_PX, ICON_PX, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bm)
+        cv.drawRoundRect(0f, 0f, ICON_PX.toFloat(), ICON_PX.toFloat(), ICON_PX * 0.225f, ICON_PX * 0.225f,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = android.graphics.Color.WHITE; textSize = ICON_PX * 0.5f; textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        cv.drawText(app.take(1), ICON_PX / 2f, ICON_PX / 2f - (p.descent() + p.ascent()) / 2, p)
+        return bm.asImageBitmap()
+    }
+
     private fun readMessages(x: Bundle): List<Message> {
         @Suppress("DEPRECATION")
         val arr = x.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return emptyList()
@@ -180,6 +199,21 @@ object NotificationStore {
         runCatching { service?.cancelNotifications(keys.toTypedArray()) }
     }
 
+    /** Options › Mute: hides the notifications for [ms] (Android brings them back afterwards, like the original's mute). */
+    fun snooze(list: List<Item>, ms: Long) {
+        val keys = list.map { it.key }.toSet()
+        items = items.filter { it.key !in keys }
+        keys.forEach { k -> runCatching { service?.snoozeNotification(k, ms) } }
+    }
+
+    /** Options › View Settings: the app's notification settings in Android. */
+    fun openSettings(c: Context, item: Item) {
+        runCatching {
+            c.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, item.pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
     /** Inline quick reply: fill the action's RemoteInput and send its PendingIntent (the app updates its notification). */
     fun reply(c: Context, action: Action, text: String): Boolean {
         val ri = action.remoteInput ?: return false
@@ -193,6 +227,8 @@ object NotificationStore {
     fun perform(c: Context, action: Action): Boolean =
         runCatching { action.intent.send(c, 0, null, null, null, null, sendOptions()) }.isSuccess
 
+    /** The separate Notification Tester app (module :notiftest): its made-up apps get their own stacks too. */
+    const val TESTER_PKG = "io.github.janhurn9400.liquidy.notiftest"
     private const val LARGE_PX = 128
     private const val ICON_PX = 120
     private const val PICTURE_MAX_PX = 1200

@@ -1,109 +1,99 @@
 # Liquidy
 
-An iOS-inspired home screen launcher for Android (Kotlin + Jetpack Compose), built as a faithful recreation —
-not a theme, not an icon pack. The goal is that it doesn't just *look* like the original, but *moves* like it.
+**An iOS 27–inspired home screen for Android — with Liquid Glass, a lock screen Notification Center and a Control Center.**
 
-> Not affiliated with or endorsed by Apple. No Apple assets: the fonts are [Inter](docs/Inter-OFL.txt), [Playfair Display](docs/PlayfairDisplay-OFL.txt) and
-> [Source Serif 4](docs/SourceSerif4-OFL.txt) (SIL OFL),
-> glyphs, widgets and wallpapers are drawn in code, app icons come from Android or your icon pack.
+Liquidy is a complete launcher, not a theme or an icon pack. It doesn't just look like the original, it *moves* like
+it: every page swipe, folder, menu and pull-down is matched to the real thing — sizes, spacing, glass and spring feel.
 
-## What makes it different
+> Not affiliated with or endorsed by Apple. No Apple assets: the fonts are [Inter](docs/Inter-OFL.txt),
+> [Playfair Display](docs/PlayfairDisplay-OFL.txt) and [Source Serif 4](docs/SourceSerif4-OFL.txt) (SIL OFL); glyphs,
+> widgets and wallpapers are drawn in code; app icons come from Android or your icon pack.
 
-**Matched to the original.** Layout, behaviour and animations are matched to the real thing as closely as
-Android allows — sizes, spacing, colours, timing and spring feel. Measured values are documented in
-[`docs/RESEARCH.md`](docs/RESEARCH.md).
+## What you get
 
-**Motion that behaves.** Everything that moves is an interruptible spring and inherits your finger's velocity:
-paging with rubber-band, folders that morph out of and back into their icon, apps that fly into a folder's free spot,
-icons that wait before moving out of the way, minus badges that shrink and grow instead of popping.
+### 🏠 A home screen that feels right
+- Grid, dock, page dots and widgets exactly where you expect them — drag, drop and rearrange across pages
+- **Edit mode** with jiggling icons, minus badges and smooth reflow; page overview to hide or reorder pages
+- **Folders** that grow out of their icon and morph back into it; create one by holding an app over another
+- **Long-press menus** with your apps' real Android shortcuts
+- **Today view** on the left, **App Library** on the right with smart categories and an A–Z list
+- **Search** for apps, contacts, settings, photos, files and quick calculations — pull down anywhere
 
-**Liquid Glass.** Real refraction, rim light and blur on dock, folders, menus and search, fast enough for mid-range
-phones (see below). Includes the *Clear ↔ Tinted* setting with a preview, matched to the original.
+### 💧 Liquid Glass everywhere
+Dock, folders, menus, search and widgets are real glass: they refract and light up what lies behind them, with the
+same *Clear ↔ Tinted* choice as the original. Tuned to stay smooth on mid-range phones.
 
-**Duo style for foldables and tablets.** Two pages side by side with a vertical dock column, single page when folded,
-scaled so every device keeps the same proportions.
+### 🔔 Notification Center (plugin)
+Pull down from the top left for a full lock screen:
+- A huge glass **clock in six faces** — Sans, Rounded, Stencil, Didone, Serif and Rails — with weight, colour and
+  height you choose
+- **Notifications that behave like the original:** stacked per app, tap to fan them out, swipe left for *Options* and
+  *Clear*, reply right from the card, push the list away for a clean lock screen and pull it back
+- **Widgets** under the clock or at the bottom, flashlight and camera buttons
+- **As many lock screens as you like** — gradients, colours, stripes, your photos — paired with your home screen in
+  one tap
 
-## Tested on a real mid-range phone
+### 🎛️ Control Center (plugin)
+Wi-Fi, Bluetooth, flight mode, Focus, flashlight, brightness, volume and media in one glass panel. Rearrange and
+resize every control, and add Android's Quick Settings tiles. On foldables it unfolds from the status symbols — even
+over other apps.
 
-Liquidy is developed on an emulator, but performance is checked on real hardware — deliberately not a flagship:
-a **Xiaomi Mi 11 Lite 5G** (Snapdragon 780G, 2021, 1080 × 2400, 90 Hz) running **LineageOS 23.2 (Android 16)**,
-release build.
+### 📱 Made for foldables and tablets too
+**Duo style:** two pages side by side with the dock along the edge when unfolded, one page when folded — scaled so
+every device keeps the same proportions.
 
-Janky frames (frames that missed the 11.1 ms budget at 90 Hz, measured with `dumpsys gfxinfo`):
+### 🎨 Make it yours
+Icon packs (ADW/Nova format) and icon styles **Default, Dark, Clear and Tinted** · wallpaper editor with photo,
+colour and gradient · your own fonts · weather, calendar, batteries, photos, reminders and clock widgets — plus any
+Android widget, fitted to the original sizes.
 
-| Interaction | Janky frames |
-|---|---|
-| Swiping between pages, Today view and App Library (full Liquid Glass) | **4 %** |
-| Same, early prototype (live glass backdrop for every element, debug build) | 31 % |
-| Pulling down search and closing it again (keyboard included) | 20 % |
+## Plugins: take only what you want
 
-What made the difference: glass that lies on the wallpaper (dock, search pill, App Library tiles, folders, widgets,
-edit buttons) no longer re-draws everything behind it every frame. One shared shader samples the wallpaper directly,
-and shadows/rim light are rendered once and reused — it looks the same, at a fraction of the cost. Only glass with
-moving content behind it still uses a live backdrop. Details in [`GLASS.md`](docs/GLASS.md).
+The launcher stays lean. **Control Center** and **Notification Center** are optional plugins you add in
+*Settings › Plugins* with one tap — no extra app, no store detour. Every plugin is **signed and checked** before it
+loads and always matches your Liquidy version: when Liquidy updates, your plugins follow automatically.
 
-**Overall:** everyday use — paging, folders, Today view, App Library, edit mode, widgets — feels smooth on this
-phone. Opening search with the keyboard is the heaviest moment and still shows some dropped frames. Stock-ROM
-specifics (e.g. vendor wallpaper handling, app-open animations) can differ between manufacturers; the optional
-Animation Module was not part of this test.
+## Always up to date
 
-## 🍎 Quirks
+*Settings › About* checks GitHub for the newest release, shows what's new and installs it right inside the app —
+your home screen, settings and plugins stay as they are.
 
-The original has rules that can feel restrictive — e.g. 2-row widgets only snap into row pairs, never a single row of
-apps above a widget, and the dock holds four apps. Liquidy keeps these **on by default**, because they are part of why
-the home screen looks the way it does.
+## 🍎 Quirks — the original's rules, your choice
 
-*Launcher Settings › 🍎 Quirks* lets you relax them one by one, each clearly marked as *not like the original*:
-
-- **Widgets in Any Row** — place widgets in any row
-- **More Apps in Dock** (Duo style) — as many apps as fit in the dock column
-
-## Features
-
-- 4×6 grid with free placement, dock, page dots, page overview, edit mode with jiggle, drag & drop across pages
-- Folders: create by holding an app over another, paging inside, reorder, rename, drag apps out
-- Context menus with Android app shortcuts, widget stacks with Smart Rotate
-- Today view, App Library with categories and A–Z list
-- Widgets: calendar, clock, batteries, weather, photos, reminders — plus any Android widget, fitted to iOS sizes
-- Search: apps, calculator, contacts, settings, photos, files, optional web suggestions
-- Icon packs (ADW/Nova format), icon styles Default / Dark / Clear / Tinted
-- Optional own status bar and haptics
+Liquidy keeps the original's rules on by default (widgets in row pairs, four apps in the dock, only the first clock
+face stretches …), because they are part of the look. *Settings › 🍎 Quirks* lets you relax each one:
+**Widgets in Any Row**, **More Apps in Dock**, **Stretch Every Clock Face**.
 
 ## Install
 
 Requires Android 13 or newer.
 
-1. Download the APK from [Releases](../../releases) and install it.
-2. Follow the welcome flow and set it as the default home app.
+1. Download `liquidy-<version>.apk` from [Releases](../../releases/latest) and install it.
+2. Follow the welcome flow, set Liquidy as your home app and pick the plugins you want.
 
-**Optional – Animation Module (root/Magisk).** Android only lets system apps open apps with their own animation.
-The small module in each release (`liquidy-magisk.zip`) adds the installed launcher as a system app — nothing else.
-Install it in Magisk › Modules and reboot. Status and steps: *Launcher Settings › Advanced › Animation Module*.
+**Optional – Animation Module (root/Magisk):** lets Liquidy open apps with its own zoom animation, like the original.
+Install `liquidy-magisk.zip` in Magisk and reboot — *Settings › Advanced › Animation Module* explains it.
 
-## Build
+## Privacy
+
+Everything runs on your device. Network is only used for weather (Open-Meteo), plugin downloads and update checks
+(GitHub) and — if you turn them on — web search suggestions. All permissions are optional and each one is explained
+in *Settings › Permissions*. Problems? *Settings › Advanced › Report a Problem* — nothing is sent without you.
+
+## For developers
 
 ```bash
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Judge performance only with a release build (`./gradlew :app:assembleRelease`) — debug builds run largely
-interpreted and stutter on real phones.
+Judge performance only with a release build (`./gradlew :app:assembleRelease`). A small **Notification Tester** app
+(`./gradlew :notiftest:installDebug`) posts all kinds of notifications to try the Notification Center.
+Docs: [`ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`PLUGINS.md`](docs/PLUGINS.md), measured values in
+[`RESEARCH.md`](docs/RESEARCH.md), glass rendering and performance in [`GLASS.md`](docs/GLASS.md).
 
-Docs: [`ARCHITECTURE.md`](docs/ARCHITECTURE.md), measured values in [`RESEARCH.md`](docs/RESEARCH.md),
-glass rendering in [`GLASS.md`](docs/GLASS.md).
-
-## Privacy
-
-Everything runs on the device. Network is only used for weather (Open-Meteo) and, if enabled, web search suggestions.
-All permissions are optional and explained in the settings. Bug reports: *Settings › Advanced › Copy Diagnostics*
-(technical info only, nothing is sent).
-
-## How it was made
-
-Built by [janhurn9400](https://github.com/janhurn9400) with AI pair programming (Claude).
-
-Early preview (0.x) — expect rough edges.
+Built by [janhurn9400](https://github.com/janhurn9400) with AI pair programming (Claude). Early preview (0.x) —
+expect rough edges, and please report what you find.
 
 ## License
 

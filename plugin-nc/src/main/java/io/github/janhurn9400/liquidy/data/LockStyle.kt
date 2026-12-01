@@ -26,6 +26,8 @@ object LockStyle {
     var solid by mutableStateOf(false)
     /** Clock height relative to the default (the edit view's handle, 50.5–56.5 s): the digits keep their width. */
     var height by mutableFloatStateOf(1f)
+    /** Widgets at the bottom above the buttons (true) or right under the clock (false); dragged in the edit view. */
+    var widgetsLow by mutableStateOf(false)
     /** Widget ids in order (see LockWidgets): small ones take one unit, wide ones two; at most 4 units. */
     var widgets by mutableStateOf<List<String>>(emptyList())
     /** The Notification Center's own wallpaper (ui.notifications.LockWallpapers): "home" = same as the home screen. */
@@ -60,24 +62,27 @@ object LockStyle {
 
     class Snapshot(val font: Int, val weight: Float, val colour: Int, val tone: Float, val solid: Boolean,
                    val widgets: List<String>, val left: String, val right: String, val wallpaper: String, val variant: Int,
-                   val height: Float = 1f) {
+                   val height: Float = 1f, val widgetsLow: Boolean = false) {
         fun toJson() = org.json.JSONObject().put("face", font).put("weight", weight.toDouble()).put("colour", colour)
             .put("tone", tone.toDouble()).put("solid", solid).put("widgets", widgets.joinToString(",")).put("left", left)
-            .put("right", right).put("wallpaper", wallpaper).put("variant", variant).put("height", height.toDouble())
+            .put("right", right).put("wallpaper", wallpaper).put("variant", variant).put("height", height.toDouble()).put("widgetsLow", widgetsLow)
         companion object {
             fun fromJson(o: org.json.JSONObject) = Snapshot(if (o.has("face")) o.optInt("face").coerceIn(0, FONTS - 1) else oldFace(o.optInt("font")), o.optDouble("weight", 0.5).toFloat(),
                 o.optInt("colour").coerceIn(0, PALETTE.lastIndex), o.optDouble("tone", 0.6).toFloat(), o.optBoolean("solid"),
                 o.optString("widgets").split(',').filter { it.isNotBlank() }, o.optString("left", "torch"), o.optString("right", "camera"),
-                o.optString("wallpaper", "home"), o.optInt("variant"), o.optDouble("height", 1.0).toFloat())
+                o.optString("wallpaper", "home"), o.optInt("variant"), o.optDouble("height", 1.0).toFloat(),
+                // faces before 0.12.3 always had their widgets at the bottom
+                o.optBoolean("widgetsLow", true))
             /** A fresh face with the default look on [wallpaper]. */
             fun fresh(wallpaper: String, variant: Int = 0) = Snapshot(0, DEFAULT_WEIGHT, 0, 0.6f, false, emptyList(), "torch", "camera", wallpaper, variant)
         }
     }
 
-    fun snapshot() = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper, variant, height)
+    fun snapshot() = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper, variant, height, widgetsLow)
     fun restore(s: Snapshot) {
         font = s.font; weight = s.weight; colour = s.colour; tone = s.tone; solid = s.solid
         widgets = s.widgets; left = s.left; right = s.right; wallpaper = s.wallpaper; variant = s.variant; height = s.height
+        widgetsLow = s.widgetsLow
     }
 
     private fun commitCurrent() {
@@ -140,6 +145,7 @@ object LockStyle {
         left = p.getString("left", "torch")!!
         right = p.getString("right", "camera")!!
         wallpaper = p.getString("wallpaper", "home")!!
+        widgetsLow = true // the first version always had its widgets at the bottom
         faces = listOf(snapshot()); current = 0
     }
 

@@ -17,6 +17,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -45,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,7 +97,6 @@ import io.github.janhurn9400.liquidy.glass.glassPull
 import io.github.janhurn9400.liquidy.glass.glassPullContent
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
-import io.github.janhurn9400.liquidy.ui.common.SwipeToDelete
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -106,7 +109,7 @@ import kotlin.math.abs
  * height: 0 = gone above the screen, 1 = down. Pulled from the home screen the edge follows the finger 1:1; released it
  * springs (M-NC / M-NC-CLOSE) with the finger's velocity.
  */
-class NotificationCenterModel(private val scope: CoroutineScope) : io.github.janhurn9400.liquidy.plugins.NcModel {
+class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.janhurn9400.liquidy.plugins.NcModel {
     val progress = Animatable(0f)
     override var open by mutableStateOf(false)
         private set
@@ -126,12 +129,36 @@ class NotificationCenterModel(private val scope: CoroutineScope) : io.github.jan
 
     /** Expanded stack (its stackKey), card showing its actions, card with the reply field. */
     var expanded by mutableStateOf<String?>(null)
+    /** Stack fanning out (1 = cards still behind the top card → 0 = in place) and whose (M-NC-STACK.fan). */
+    val fan = Animatable(0f)
+    var fanKey by mutableStateOf<String?>(null)
+    fun expand(key: String) {
+        fanKey = key
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { fan.snapTo(1f); fan.animateTo(0f, Motion.ncStackFan.spec()) }
+        expanded = key
+    }
+    /** Show less: the cards fold back behind the top card, then the stack closes. */
+    fun collapse() {
+        val key = expanded ?: return
+        fanKey = key
+        scope.launch {
+            fan.animateTo(1f, Motion.ncStackFan.spec())
+            if (expanded == key) expanded = null
+            fan.snapTo(0f)
+            kotlinx.coroutines.delay(FAN_SETTLE_MS); if (expanded == null) fanKey = null
+        }
+    }
     var actionsKey by mutableStateOf<String?>(null)
     var replyKey by mutableStateOf<String?>(null)
 
     // ── lock-screen editing (RESEARCH "Lock-screen editing") ──
     /** 0 = full face, 1 = shrunk into the gallery card (M-NC-GALLERY). */
     val gallery = Animatable(0f)
+    /** The notification list pushed down (pt, 0 = in place) — swiped out of view and back like the original (M-NC-LIST). */
+    val listDrop = Animatable(0f)
+    /** Edit view: the widget row dragged up / down (pt) between its two places. */
+    val widgetDrag = Animatable(0f)
+    var listHidden by mutableStateOf(false)
     /** The Customise view (Cancel / Done, boxes around clock and widgets). */
     var editing by mutableStateOf(false)
         private set
@@ -380,19 +407,39 @@ fun NotificationCenter(
     // where the clock ends and the widgets / list start (pt)
     // every face is one clock whose height the edit handle sets (ClockFaces; the old short "wide" face is gone)
     val clockBottomPt = NcLayout.clockTop.value + NcLayout.clockHeight.value * style.heightFor(style.font, style.height)
-    // widgets: right below the short wide clock, but near the bottom under the tall ones (lock-wallpaper-editor 20.2 s:
-    // box 644–730 pt of 874, i.e. 230 pt from the bottom)
-    val tallFace = true
-    val widgetsTopPt = if (tallFace) screenPt - NcLayout.widgetFromBottom.value else clockBottomPt + NcLayout.widgetTop.value
+    // widgets: right under the clock, or at the bottom above the buttons — the user drags them in the edit view
+    // [user's iPhone recording 12-01: 16.5 s under the clock, 37.6 s at the bottom]
+    val widgetsHighPt = clockBottomPt + NcLayout.widgetTop.value
+    // at the bottom: above the flashlight / camera on a phone [MEASURED]; on wide screens the row fits between them, so it
+    // sits on their line and leaves the notifications more room (user 12-01: "too high, you see too little of the list")
+    val rowW = io.github.janhurn9400.liquidy.ui.notifications.LockWidgets.units(style.widgets).coerceAtLeast(2) *
+        (NcLayout.widgetSmall.value + NcLayout.widgetGap.value)
+    val besideButtons = rowW + 2 * (NcLayout.buttonX.value + NcLayout.button.value) < screenW / density
+    val widgetsLowPt = if (besideButtons) screenPt - NcLayout.buttonY.value - NcLayout.widgetSmall.value / 2
+        else screenPt - NcLayout.widgetFromBottom.value
+    val low = style.widgetsLow
+    val widgetsTopPt = if (low) widgetsLowPt else widgetsHighPt
     val hasWidgetRow = style.widgets.isNotEmpty() || model.editing
-    val listTopPt = (if (hasWidgetRow && !tallFace) widgetsTopPt + NcLayout.widgetSmall.value else clockBottomPt) + NcLayout.listGap.value
-    val listBottomPt = if (hasWidgetRow && tallFace) NcLayout.widgetFromBottom.value + NcLayout.listGap.value else null
+    // under the clock the list starts below the widgets; at the bottom it ends above them (they stay put while it scrolls)
+    val listTopPt = (if (hasWidgetRow && !low) widgetsTopPt + NcLayout.widgetSmall.value else clockBottomPt) + NcLayout.listGap.value
+    val listBottomPt = if (hasWidgetRow && low) screenPt - widgetsLowPt + NcLayout.listGap.value else null
     val g = { model.gallery.value }
     val galleryCorner = NcLayout.galleryCorner.value * density
     // card pitch in the gallery: card (0.71 of the screen) + gap [MEASURED] 282 + 24 = 306 pt on 402
     val galleryScale = galleryScaleFor(sheetHeightPt = screenH / density)
     val galleryPitch = screenW * galleryScale + NcLayout.galleryGap.value * density
     val listState = rememberLazyListState()
+    // how far the list has scrolled up from its start (px): item sizes are remembered as they pass, so the clock keeps
+    // moving up correctly even once the header item has left the list's viewport
+    val itemSizes = remember { HashMap<Int, Int>() }
+    fun listScrollPx(): Float {
+        if (model.editing) return 0f
+        val idx = listState.firstVisibleItemIndex
+        listState.layoutInfo.visibleItemsInfo.forEach { itemSizes[it.index] = it.size }
+        var sum = 0f
+        for (i in 0 until idx) sum += (itemSizes[i] ?: 0) + NcLayout.gap.value * density
+        return sum + listState.firstVisibleItemScrollOffset
+    }
     val p = { model.progress.value }
     // how far the NC's own wallpaper covers the sheet (M-NC.cover): 0 while it is clear glass, 1 once arrived
     val sheetCover = { if (model.covered) 1f else ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f) }
@@ -462,7 +509,7 @@ fun NotificationCenter(
                         val d = c.position - down.position
                         if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                             val fromBottom = down.position.y > size.height - NcLayout.edgeZone.value * density
-                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || !listState.canScrollForward)) {
+                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!model.listHidden && !listState.canScrollForward))) {
                                 taking = true
                                 model.beginClose()
                             } else break // the list / a card handles it
@@ -554,16 +601,17 @@ fun NotificationCenter(
                         val cv = sheetCover()
                         if (cv > 0f) drawImage(wallpaper, alpha = cv)
                     }
-                })) {
+                }), scroll = ::listScrollPx) {
                 // fades with the sheet: in from ≈ ⅓ of the pull, full at ≈ ¾ (M-NC.clockFrom / clockTo)
                 val pull = ((p() - Motion.ncClockFrom.value) / (Motion.ncClockTo.value - Motion.ncClockFrom.value)).coerceIn(0f, 1f)
-                if (model.editing) 1f
-                else if (listState.firstVisibleItemIndex > 0) 0f
-                else (1f - listState.firstVisibleItemScrollOffset / (CLOCK_FADE * density)).coerceIn(0f, 1f) * pull
+                if (model.editing) 1f else pull
             }
-            LockWidgetRow(model, widgetsTopPt)
+            // under the clock the widgets scroll away with it; at the bottom they stay put
+            if (!model.editing) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {
-                NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt)
+                androidx.compose.runtime.CompositionLocalProvider(LocalCardsOverLive provides !model.covered) {
+                    NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt)
+                }
             }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * g()).coerceIn(0f, 1f) }) { BottomButtons(model, density) }
             // home indicator on the sheet: rides with it while it moves (original 11.6 s); at rest Android's own gesture
@@ -575,7 +623,12 @@ fun NotificationCenter(
                 drawRoundRect(Color.White, Offset((size.width - bw) / 2, size.height - (NcLayout.barBottom.value + NcLayout.barH.value) * density),
                     Size(bw, bh), CornerRadius(bh / 2))
             }
-            if (model.editing) EditChrome(model, clockBottomPt, widgetsTopPt)
+            if (model.editing) {
+                EditChrome(model, clockBottomPt, widgetsTopPt, otherWidgetSlotPt = if (low) widgetsHighPt else widgetsLowPt,
+                    lowSlotPt = widgetsLowPt)
+                // above the edit chrome (its full-screen gestures took the touches): drag between the two places
+                LockWidgetRow(model, widgetsTopPt, otherSlotPt = if (low) widgetsHighPt else widgetsLowPt)
+            }
         }
     }
     // gallery (outside the card's transform, below the chrome): a tap on the card goes back to the face (or, on the ADD NEW card, opens Add New); a sideways drag pages
@@ -638,7 +691,9 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
                          /** 0 … 1 = how far the edit view is in: the date moves up into its box (T-NC.editDateTop) */
                          edit: () -> Float = { 0f },
                          /** draws what really lies behind the clock (sheet coordinates); null = the wallpaper only */
-                         behind: (DrawScope.() -> Unit)? = null, alpha: () -> Float) {
+                         behind: (DrawScope.() -> Unit)? = null,
+                         /** px the notification list has scrolled up: clock + date move up with it (recording 12-01, 20.2 s) */
+                         scroll: () -> Float = { 0f }, alpha: () -> Float) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000L - now % 1000L) } }
     val context = LocalContext.current
@@ -663,7 +718,7 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
         }
     }
     val glassShader = remember { GlassClockShader() }
-    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha(); translationY = -scroll() }) {
         // date: cap top at T-NC.dateTop
         val dl = measurer.measure(date, dateStyle)
         val dateCapTop = dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
@@ -672,15 +727,16 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
                 (NcLayout.dateTop.value + (NcLayout.editDateTop.value - NcLayout.dateTop.value) * edit()) * density - dateCapTop))
         // clock in the chosen face: Liquid Glass refracting the wallpaper, or solid colour (LockStyle)
         val m = glassMask
-        if (m != null) { if (behind == null) with(glassShader) { drawGlassClockShader(m, wallpaper, wallTop(), style.tone, style.clockColour, density) } }
+        if (m != null) { if (behind == null) with(glassShader) { drawGlassClockShader(m, wallpaper, wallTop() + scroll(), style.tone, style.clockColour, density) } }
         else drawLockClock(time, measurer, density, size.width / 2, clockTop, NcLayout.clockHeight.value * density, avail)
     }
     // glass clock over what really lies behind: a layer drawing it, refracted through the digits (RenderEffect)
     val m = glassMask
     if (m != null && behind != null) Canvas(Modifier.fillMaxSize().graphicsLayer {
         this.alpha = alpha()
+        translationY = -scroll() // the digits move up; what lies behind is drawn back where it really is
         renderEffect = with(glassShader) { effect(m, style.tone, style.clockColour, density) }.asComposeRenderEffect()
-    }) { behind() }
+    }) { translate(0f, scroll()) { behind() } }
 }
 
 @Composable
@@ -698,7 +754,29 @@ private fun NotificationList(
     val view = androidx.compose.ui.platform.LocalView.current
     val items = NotificationStore.items
     val stacks = remember(items) { items.groupBy { it.stackKey } }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // nothing left: no hidden list to bring back
+    androidx.compose.runtime.LaunchedEffect(items.isEmpty()) { if (items.isEmpty()) { model.listHidden = false; model.listDrop.snapTo(0f) } }
     val maxW = NcLayout.maxWidth.value.dp
+    // the list ends above the widgets and the bottom buttons and is cut off there — it never draws over them
+    val listBottom = maxOf(NcLayout.buttonY.value + NcLayout.button.value, listBottomPt ?: 0f)
+    var options by remember { androidx.compose.runtime.mutableStateOf<List<NotificationStore.Item>?>(null) }
+    // the list coming in / going out: no gathering — the cards come up out of the list's lower edge one after another
+    // (tuck) while the list grows from slightly smaller [recording 12-01 #2, 18.53–19.12 s]
+    fun listGather() = 0f
+    /** How far (edge steps) the list's first card is past the lower edge — see [tuck]. */
+    fun firstCardEdge(): Float {
+        val info = listState.layoutInfo
+        val first = info.visibleItemsInfo.firstOrNull { it.key != "section" && (it.key as? String)?.startsWith("h:") != true } ?: return 0f
+        val limit = info.viewportSize.height + info.viewportStartOffset - listBottom * density - model.listDrop.value * density
+        return ((first.offset + first.size - limit) / (EDGE_STEP * density)).coerceAtLeast(0f)
+    }
+    /** Collapsed stacks show up to two cards peeking out under their top card. */
+    fun peeksOf(itemKey: Any): Int {
+        val entry = stacks.entries.firstOrNull { it.value.first().key == itemKey } ?: return 0
+        return if (model.expanded == entry.key) 0 else (entry.value.size - 1).coerceIn(0, 2)
+    }
+    fun listShrink() = (model.listDrop.value / Motion.ncListGather.value).coerceIn(0f, 1f)
     Box(Modifier.fillMaxSize()
         // long press on an empty spot (no card took the touch) → the gallery, like the original
         .pointerInput(Unit) {
@@ -718,36 +796,128 @@ private fun NotificationList(
                     model.enterGallery()
                 }
             }
+        }
+        // push the list down / pull it back up like the original [recording 12-01, 0.3–9 s]: at its top, a drag down moves
+        // the whole list with the finger and, released far enough, slides it out of view; hidden, a drag up brings it back
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (!model.open || model.editing || model.gallery.value > 0f || items.isEmpty()) return@awaitEachGesture
+                val hidden = model.listHidden
+                val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                // the bottom edge belongs to closing the sheet
+                if (hidden && down.position.y > size.height - NcLayout.edgeZone.value * density) return@awaitEachGesture
+                // hidden = the list's top at its lower edge: it has slid out of view there (cut by tuck), and pulling up
+                // brings it back from that edge at once (3.8 s)
+                // … plus the edge's pile: every card has faded out there (EDGE_GONE), the sheet is clean
+                val hiddenDrop = size.height / density - listBottom - listTopPt + NcLayout.gap.value + EDGE_GONE * EDGE_STEP
+                val tracker = VelocityTracker(); tracker.addPosition(down.uptimeMillis, down.position)
+                var taking = false
+                val slop = viewConfiguration.touchSlop
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    tracker.addPosition(c.uptimeMillis, c.position)
+                    val d = c.position - down.position
+                    if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
+                        if (abs(d.y) > abs(d.x) && ((!hidden && atTop && d.y > 0) || (hidden && d.y < 0))) taking = true else break
+                    }
+                    if (taking) {
+                        c.consume()
+                        val drop = if (!hidden) (d.y - slop).coerceAtLeast(0f) / density
+                            else (hiddenDrop - (-(d.y + slop)).coerceAtLeast(0f) / density).coerceAtLeast(0f)
+                        scope.launch { model.listDrop.snapTo(drop) }
+                    }
+                    if (!c.pressed) break
+                }
+                if (!taking) return@awaitEachGesture
+                val v = tracker.calculateVelocity().y / density
+                val drop = model.listDrop.value
+                val hide = if (!hidden) drop > Motion.ncListHideAt.value || v > Motion.ncListFling.value
+                    else !(hiddenDrop - drop > Motion.ncListShowAt.value || v < -Motion.ncListFling.value)
+                model.listHidden = hide
+                scope.launch { model.listDrop.animateTo(if (hide) hiddenDrop else 0f, Motion.ncListHide.spec(), v) }
+            }
         }, contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.widthIn(max = maxW).fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(top = listTopPt.dp,
-                bottom = maxOf(NcLayout.buttonY.value + NcLayout.button.value, listBottomPt ?: 0f).dp),
+            modifier = Modifier.widthIn(max = maxW).fillMaxSize().imePadding()
+                .graphicsLayer {
+                    translationY = model.listDrop.value * density
+                    val sc = 1f - (1f - LIST_IN_SCALE) * listShrink()
+                    scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                },
+            contentPadding = PaddingValues(top = listTopPt.dp, bottom = (listBottom + NcLayout.gap.value).dp),
             verticalArrangement = Arrangement.spacedBy(NcLayout.gap.value.dp),
         ) {
+            // "Notification Center" with × (→ Clear → clears all), like the original's lock screen [recording 12-01]
+            if (stacks.isNotEmpty()) item(key = "section") {
+                // pushed down, the header goes soft and fades (4.2–5.2 s)
+                SectionHeader(Modifier.animateItem(placementSpec = Motion.ncStack.spec())
+                    .tuck(listState, "section", density, listBottom, peeksOf = ::peeksOf) { model.listDrop.value * density }.graphicsLayer {
+                    // the header stays sharp while the list moves and goes blurry + clear only as its first card reaches the
+                    // lower edge — gone before that card is [recording 12-01, 1.05–1.3 s; coming in 18.55–18.87 s]
+                    val k = (firstCardEdge() / HEADER_FADE_DEPTH).coerceIn(0f, 1f)
+                    val b = k * HEADER_BLUR * density
+                    renderEffect = if (b > 0.5f) androidx.compose.ui.graphics.BlurEffect(b, b) else null
+                    alpha = 1f - k
+                }) {
+                    model.expanded = null; NotificationStore.dismissAll(items.filter { it.clearable })
+                }
+            }
+            // the list's first card: everything gathers behind it while the list is pushed out / pulled in
+            val firstCardKey = stacks.values.firstOrNull()?.firstOrNull()?.key
+            var z = 0f
             stacks.forEach { (key, list) ->
                 val isOpen = model.expanded == key && list.size > 1
+                val stackFirst = list.first().key
                 if (isOpen) {
+                    // while fanning: the top card stays where the collapsed stack was (it reaches its place below the
+                    // header with the fan), the header fades in above it [recording 12-01, 9.8–10.2 s]
+                    val fanning = model.fanKey == key
+                    val headerShift = {
+                        if (model.fanKey != key) 0f else {
+                            val h = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "h:$key" }?.size ?: 0
+                            (h + NcLayout.gap.value * density) * model.fan.value
+                        }
+                    }
                     item(key = "h:$key") {
-                        StackHeader(list.first().appLabel, Modifier.animateItem(placementSpec = Motion.ncStack.spec()),
-                            onLess = { model.expanded = null },
+                        StackHeader(list.first().appLabel, Modifier.animateItem(placementSpec = Motion.ncStack.spec())
+                            .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf) { model.listDrop.value * density }
+                            .graphicsLayer { if (model.fanKey == key) alpha = 1f - model.fan.value }
+                            .gather(listState, "h:$key", firstCardKey, density, { listGather() }),
+                            onLess = { model.collapse() },
                             onClear = { model.expanded = null; NotificationStore.dismissAll(list) })
                     }
-                    items(list, key = { it.key }) { n ->
-                        Box(Modifier.animateItem(placementSpec = Motion.ncStack.spec())) {
-                            SwipeToDelete(onDelete = { NotificationStore.dismiss(n) }, rowColor = Color.Transparent, highlight = Color.Transparent) {
-                                Card(model, n, iconFor, wallpaper, onTap = { openItem(context, model, n) })
+                    list.forEach { n ->
+                        val zi = z; z -= 1f
+                        // the stack's top card keeps its key collapsed / expanded, so it glides; the others fan out of it
+                        val isTop = n.key == stackFirst
+                        item(key = n.key) {
+                            Box(Modifier.zIndex(zi)
+                                .animateItem(placementSpec = if (fanning && isTop) null else Motion.ncStack.spec(), fadeInSpec = null, fadeOutSpec = null)
+                                .tuck(listState, n.key, density, listBottom, peeksOf = ::peeksOf) { model.listDrop.value * density }
+                                .graphicsLayer { if (isTop) translationY = -headerShift() }
+                                .gather(listState, n.key, firstCardKey, density, { listGather() })
+                                .gather(listState, n.key, stackFirst, density, { if (model.fanKey == key) model.fan.value else 0f }, headerShift)) {
+                                NcSwipe(wallpaper, "Clear", onClear = { NotificationStore.dismiss(n) }, onOptions = { options = listOf(n) }) {
+                                    Card(model, n, iconFor, wallpaper, onTap = { openItem(context, model, n) })
+                                }
                             }
                         }
                     }
                 } else {
-                    item(key = "s:$key") {
-                        Box(Modifier.animateItem(placementSpec = Motion.ncStack.spec())) {
-                            // a collapsed stack swipes away as a whole (clears the app's notifications)
-                            SwipeToDelete(onDelete = { NotificationStore.dismissAll(list) }, rowColor = Color.Transparent, highlight = Color.Transparent) {
+                    val zi = z; z -= 1f
+                    item(key = stackFirst) {
+                        Box(Modifier.zIndex(zi).animateItem(placementSpec = if (model.fanKey == key) null else Motion.ncStack.spec(), fadeInSpec = null)
+                            .tuck(listState, stackFirst, density, listBottom, peeksOf = ::peeksOf) { model.listDrop.value * density }
+                            .gather(listState, stackFirst, firstCardKey, density, { listGather() })) {
+                            // a collapsed stack swipes as a whole: Clear All removes the app's notifications
+                            val behind = (list.size - 1).coerceAtMost(2)
+                            NcSwipe(wallpaper, if (list.size > 1) "Clear All" else "Clear", onClear = { NotificationStore.dismissAll(list) },
+                                onOptions = { options = list }, bottomInset = (NcLayout.peek.value * behind).dp) {
                                 Stack(model, list, iconFor, wallpaper) {
-                                    if (list.size > 1) model.expanded = key else openItem(context, model, list.first())
+                                    if (list.size > 1) model.expand(key) else openItem(context, model, list.first())
                                 }
                             }
                         }
@@ -755,6 +925,7 @@ private fun NotificationList(
                 }
             }
         }
+        options?.let { list -> OptionsMenu(list, wallpaper, onDismiss = { options = null }) }
     }
 }
 
@@ -762,25 +933,224 @@ private fun openItem(context: android.content.Context, model: NotificationCenter
     if (NotificationStore.open(context, n)) model.hide(unlock = false)
 }
 
+/**
+ * Moves an item of the list behind the card [toKey] by [amount] (0 = in place, 1 = gathered): its bottom sits one peek
+ * below that card's bottom (two at most, the rest hidden), narrower like a stack's peeking cards, and only the part below
+ * the card above shows (glass is translucent). Reads the list's layout per frame (graphicsLayer, no recomposition).
+ */
+private fun Modifier.gather(state: androidx.compose.foundation.lazy.LazyListState, key: String, toKey: String?, density: Float,
+                            amount: () -> Float,
+                            /** px the [toKey] card is drawn above its laid-out place (the expanding stack's top card) */
+                            toShift: () -> Float = { 0f }): Modifier = graphicsLayer {
+    val a = amount()
+    if (a <= 0f || toKey == null || toKey == key) return@graphicsLayer
+    val info = state.layoutInfo.visibleItemsInfo
+    val me = info.firstOrNull { it.key == key } ?: return@graphicsLayer
+    val first = info.firstOrNull { it.key == toKey } ?: return@graphicsLayer
+    if (me.index < first.index) return@graphicsLayer
+    val rank = me.index - first.index
+    val peeks = rank.coerceAtMost(2)
+    val peekPx = NcLayout.peek.value * density * peeks
+    val firstTop = first.offset - toShift()
+    val target = (firstTop + first.size + peekPx) - (me.offset + me.size)
+    translationY = target * a
+    scaleX = 1f - a * (2f * NcLayout.peekInset.value * density * peeks / size.width.coerceAtLeast(1f))
+    alpha = if (rank > 2) 1f - a else 1f
+    // what lies under the card above stays hidden (it would shine through the glass)
+    val overlap = ((firstTop + first.size) - (me.offset + translationY)).coerceIn(0f, size.height)
+    if (overlap > 0.5f) { clip = true; shape = PeekShape(size.height - overlap, NcLayout.cardCorner.value * density) }
+}
+
+/**
+ * Notification glass: clear Liquid Glass (refracting edge, light rim, a little blur) with white text — the original's
+ * look in light and dark mode; light mode only lightens it more [MEASURED user's screenshot / recording 12-01].
+ */
+internal class CardLook(val tint: Float, val white: Float, val ink: Color, val peekDarker: Float)
+
+@Composable
+internal fun cardLook(): CardLook = if (androidx.compose.foundation.isSystemInDarkTheme())
+    CardLook(0f, NcLayout.whiteTint.value, Color.White, PEEK_DARKER)
+    else CardLook(0f, NcLayout.lightWhite.value, Color.White, PEEK_DARKER)
+
+/** true while the sheet is being pulled / hasn't covered yet: what lies behind is the home or an app, not the wallpaper. */
+internal val LocalCardsOverLive = androidx.compose.runtime.compositionLocalOf { false }
+
+/**
+ * One notification-glass surface: refracts the Notification Center's own wallpaper (WallpaperGlass via LiquidGlass) once
+ * the sheet has covered; while it is pulled, clear glass (tint + light rim) over what really lies behind — sampling the
+ * wallpaper there showed its colours instead of the home / app behind (user 12-01).
+ */
+@Composable
+internal fun CardGlass(modifier: Modifier, white: Float, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}) {
+    val shape = io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.cardCorner.value.dp)
+    if (LocalCardsOverLive.current) {
+        androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop provides null,
+            io.github.janhurn9400.liquidy.ui.home.LocalWallpaper provides null) {
+            io.github.janhurn9400.liquidy.glass.LiquidGlass(shape, modifier.background(Color.White.copy(alpha = white), shape),
+                content = content)
+        }
+    } else io.github.janhurn9400.liquidy.glass.LiquidGlass(shape, modifier,
+        blur = NcLayout.blur.value.dp, whiteTint = white, blackTint = 0f, onWallpaper = true, content = content)
+}
+
+/**
+ * The list's lower edge (above the widgets / buttons) is no hard cut: cards reaching it pile up there like a stack
+ * [user's iPhone recording 12-01 #2, 21.35–21.8 s, 60 fps]: a card passing the edge slides up under the one above and
+ * stays as a narrower card peeking out below it; the next one becomes the next, narrower peek, and only past the third
+ * it fades away — continuously, nothing pops in or out. [bottomPt] = room kept free below the list.
+ */
+private fun Modifier.tuck(state: androidx.compose.foundation.lazy.LazyListState, key: String, density: Float, bottomPt: Float,
+                          /** cards peeking out under an item (a collapsed stack: 1–2) */ peeksOf: (Any) -> Int = { 0 },
+                          /** px the whole list is pushed down (it moves; the edge stays) */ drop: () -> Float = { 0f }): Modifier =
+    graphicsLayer {
+        val info = state.layoutInfo
+        val items = info.visibleItemsInfo
+        val me = items.firstOrNull { it.key == key } ?: return@graphicsLayer
+        // item offsets count from below the top content padding (viewportStartOffset = −that padding)
+        val limit = info.viewportSize.height + info.viewportStartOffset - bottomPt * density - drop()
+        val peekPx = NcLayout.peek.value * density
+        val gapPx = NcLayout.gap.value * density
+        // one fixed scale for every card (its own height made a short card after a tall one jump between peek levels):
+        // depth = how far its bottom is past the edge, in steps of EDGE_STEP. Bottoms only grow down the list, so the
+        // peeks keep their order; a card has faded out (EDGE_GONE) before the list drops it at its padding's end.
+        val step = EDGE_STEP * density
+        /** how many peek steps past the edge an item is (0 = not past it), continuous */
+        fun depth(it: androidx.compose.foundation.lazy.LazyListItemInfo): Float =
+            ((it.offset + it.size - limit) / step).coerceAtLeast(0f)
+        /** where an item's bottom is drawn */
+        fun shownBottom(it: androidx.compose.foundation.lazy.LazyListItemInfo): Float {
+            val d = depth(it)
+            return if (d <= 0f) (it.offset + it.size).toFloat() else limit + peekPx * minOf(d, EDGE_PEEKS)
+        }
+        val d = depth(me)
+        if (d <= 0f) return@graphicsLayer
+        val bottom = shownBottom(me)
+        translationY = bottom - (me.offset + me.size)
+        val sidePx = NcLayout.side.value * density
+        val inset = NcLayout.peekInset.value * density * minOf(d, EDGE_PEEKS)
+        scaleX = 1f - 2f * inset / (size.width - 2f * sidePx).coerceAtLeast(1f)
+        alpha = ((EDGE_GONE - d) / (EDGE_GONE - EDGE_PEEKS)).coerceIn(0f, 1f)
+        // only what shows below the card drawn above it (glass is translucent)
+        val prev = items.lastOrNull { it.index < me.index }
+            ?.takeIf { it.key != "section" && (it.key as? String)?.startsWith("h:") != true }
+        val above = prev?.let {
+            val pb = shownBottom(it) - (bottom - me.size)          // its drawn bottom, in my local coordinates
+            val b = if (depth(it) > 0f) 0 else peeksOf(it.key)
+            val pInset = NcLayout.peekInset.value * density
+            val cardBottom = pb - peekPx * b
+            (0..b).map { i -> androidx.compose.ui.geometry.Rect(sidePx + pInset * i, cardBottom + peekPx * i - it.size, size.width - sidePx - pInset * i, cardBottom + peekPx * i) }
+        }
+        // never above the card it hides under (a tall card pushed up reached over the header)
+        val fromTop = above?.minOfOrNull { it.top }?.coerceAtLeast(0f) ?: (bottom - me.size - (bottom - me.size))
+        clip = true; shape = BandShape(above, size.height, NcLayout.cardCorner.value * density, sidePx, fromTop)
+    }
+
+/**
+ * The card's rounded shape (inset by [side] like the glass) down to [bottom] (px, local), minus the rounded outline
+ * of the card above ([above], local) that covers it.
+ */
+private class BandShape(private val above: List<androidx.compose.ui.geometry.Rect>?, private val bottom: Float, private val corner: Float,
+                        private val side: Float, private val top: Float = 0f) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                               density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val r = androidx.compose.ui.geometry.CornerRadius(corner)
+        // the whole item (swipe buttons run beside the card) down to the edge
+        var p = androidx.compose.ui.graphics.Path().apply { addRect(androidx.compose.ui.geometry.Rect(-size.width, top, size.width * 2, bottom)) }
+        if (bottom < size.height) p = androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Intersect, p,
+            androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(-size.width, 0f, size.width * 2, bottom, r)) })
+        above?.forEach { a -> p = androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, p,
+            androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(a, r)) }) }
+        return androidx.compose.ui.graphics.Outline.Generic(p)
+    }
+}
+
+/** × that turns into a "Clear" capsule on the first tap and clears on the second (the original's list headers). */
+@Composable
+private fun ClearButton(onClear: () -> Unit) {
+    var armed by remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(CLEAR_ARM_MS); armed = false } }
+    val h = NcLayout.headerButton.value.dp
+    Box(Modifier.height(h).widthIn(min = h).clip(CircleShape).background(Color.White.copy(alpha = HEADER_FILL)).border(1.dp, Color.White.copy(alpha = HEADER_RIM), CircleShape)
+        .animateContentSize(Motion.ncStack.spec<androidx.compose.ui.unit.IntSize>())
+        .pointerInput(Unit) { detectTapGestures { if (armed) { armed = false; onClear() } else armed = true } },
+        contentAlignment = Alignment.Center) {
+        if (armed) androidx.compose.foundation.text.BasicText("Clear", Modifier.padding(horizontal = 16.dp),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color.White))
+        else Canvas(Modifier.size(h)) {
+            val c = center; val r = size.minDimension * 0.15f; val w = 2.2f * density
+            drawLine(Color.White, Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r), w, StrokeCap.Round)
+            drawLine(Color.White, Offset(c.x + r, c.y - r), Offset(c.x - r, c.y + r), w, StrokeCap.Round)
+        }
+    }
+}
+
+/** "Notification Center" above the list [MEASURED recording 12-01: 23 pt, text at 25 pt, × 33 pt flush with the cards]. */
+@Composable
+private fun SectionHeader(modifier: Modifier, onClear: () -> Unit) {
+    Row(modifier.fillMaxWidth().padding(start = (NcLayout.side.value + NcLayout.headerInset.value).dp, end = NcLayout.side.value.dp,
+        bottom = (NcLayout.sectionGap.value - NcLayout.gap.value).coerceAtLeast(0f).dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.text.BasicText("Notification Center", Modifier.weight(1f),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = NcLayout.sectionTitle.value.sp, color = Color.White),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ClearButton(onClear)
+    }
+}
+
+/** An expanded app: its name, "Show less" with a chevron and × [MEASURED recording 12-01, 10.5 s]. */
 @Composable
 private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onClear: () -> Unit) {
-    Row(modifier.fillMaxWidth().padding(horizontal = (NcLayout.side.value + 4f).dp, vertical = 4.dp),
+    val h = NcLayout.headerButton.value.dp
+    Row(modifier.fillMaxWidth().padding(start = (NcLayout.side.value + NcLayout.headerInset.value).dp, end = NcLayout.side.value.dp,
+        top = (NcLayout.groupGap.value - NcLayout.gap.value).coerceAtLeast(0f).dp),
         verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.text.BasicText(app, Modifier.weight(1f),
-            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = NcLayout.header.value.sp, color = Color.White),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = NcLayout.header.value.sp, color = Color.White),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = PILL_FILL))
-            .pointerInput(Unit) { detectTapGestures { onLess() } }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            androidx.compose.foundation.text.BasicText("Show Less",
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White))
+        Row(Modifier.height(h).clip(CircleShape).background(Color.White.copy(alpha = HEADER_FILL)).border(1.dp, Color.White.copy(alpha = HEADER_RIM), CircleShape)
+            .pointerInput(Unit) { detectTapGestures { onLess() } }.padding(start = 12.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(14.dp, 9.dp)) {   // chevron down
+                val w = 2.2f * density
+                drawLine(Color.White, Offset(w, w), Offset(size.width / 2, size.height - w), w, StrokeCap.Round)
+                drawLine(Color.White, Offset(size.width / 2, size.height - w), Offset(size.width - w, w), w, StrokeCap.Round)
+            }
+            Spacer(Modifier.width(10.dp))
+            androidx.compose.foundation.text.BasicText("Show less",   // [MEASURED] text 91 px wide at 3 px/pt
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = SHOW_LESS_SP.sp, color = Color.White))
         }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(alpha = PILL_FILL))
-            .pointerInput(Unit) { detectTapGestures { onClear() } }) {
-            Canvas(Modifier.fillMaxSize()) {
-                val c = center; val r = size.minDimension * 0.18f; val w = 1.8f * density
-                drawLine(Color.White, Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r), w, StrokeCap.Round)
-                drawLine(Color.White, Offset(c.x + r, c.y - r), Offset(c.x - r, c.y + r), w, StrokeCap.Round)
+        Spacer(Modifier.width(9.dp))
+        ClearButton(onClear)
+    }
+}
+
+/**
+ * Options from the swipe [ESTIMATED: the original's menu — mute for an hour / for today, settings]. Mute snoozes the
+ * notifications with Android (they come back afterwards); View Settings opens the app's notification settings.
+ */
+@Composable
+private fun OptionsMenu(list: List<NotificationStore.Item>, wallpaper: ImageBitmap, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val look = cardLook()
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = OPTIONS_DIM)).pointerInput(Unit) { detectTapGestures { onDismiss() } },
+        contentAlignment = Alignment.Center) {
+        CardGlass(Modifier.width(OPTIONS_W.dp), white = look.white) {
+            Column {
+                androidx.compose.foundation.text.BasicText(list.first().appLabel, Modifier.padding(start = 18.dp, top = 14.dp, bottom = 6.dp),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = look.ink.copy(alpha = TIME_ALPHA)))
+                @Composable fun Entry(label: String, act: () -> Unit) {
+                    androidx.compose.foundation.text.BasicText(label, Modifier.fillMaxWidth()
+                        .pointerInput(label) { detectTapGestures { act(); onDismiss() } }.padding(horizontal = 18.dp, vertical = 12.dp),
+                        style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = look.ink))
+                }
+                Entry("Mute for 1 Hour") { NotificationStore.snooze(list, HOUR_MS) }
+                Entry("Mute for Today") {
+                    val end = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 0)
+                        set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }.timeInMillis
+                    NotificationStore.snooze(list, end - System.currentTimeMillis())
+                }
+                Entry("View Settings") { NotificationStore.openSettings(context, list.first()) }
+                Spacer(Modifier.height(6.dp))
             }
         }
     }
@@ -791,15 +1161,30 @@ private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onC
 private fun Stack(model: NotificationCenterModel, list: List<NotificationStore.Item>, iconFor: (String, UserHandle) -> ImageBitmap?,
                   wallpaper: ImageBitmap, onTap: () -> Unit) {
     val behind = (list.size - 1).coerceAtMost(2)
+    val look = cardLook()
     Box(Modifier.fillMaxWidth().padding(bottom = (NcLayout.peek.value * behind).dp)) {
         for (i in behind downTo 1) {
-            GlassSurface(wallpaper, RoundedCornerShape(NcLayout.cardCorner.value.dp),
-                Modifier.matchParentSize()
+            CardGlass(Modifier.matchParentSize()
                     .padding(horizontal = (NcLayout.side.value + NcLayout.peekInset.value * i).dp)
-                    .offset(y = (NcLayout.peek.value * i).dp),
-                blur = NcLayout.blur.value.dp, tint = NcLayout.tint.value + PEEK_DARKER * i, whiteTint = NcLayout.whiteTint.value)
+                    .offset(y = (NcLayout.peek.value * i).dp)
+                    // only the edge below the card above shows (the top card is translucent glass: the whole card behind
+                    // shone through it as a darker rectangle)
+                    .graphicsLayer { clip = true; shape = PeekShape(NcLayout.peek.value * i * density, NcLayout.cardCorner.value * density) },
+                white = look.white)
         }
         Card(model, list.first(), iconFor, wallpaper, onTap = onTap, stackCount = list.size)
+    }
+}
+
+/** The part of a card behind the stack's top card that shows: its bottom [visible] px, with the rounded bottom corners. */
+private class PeekShape(private val visible: Float, private val corner: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                               density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val r = androidx.compose.ui.geometry.CornerRadius(corner)
+        val z = androidx.compose.ui.geometry.CornerRadius.Zero
+        return androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(
+            left = 0f, top = (size.height - visible).coerceAtLeast(0f), right = size.width, bottom = size.height,
+            topLeftCornerRadius = z, topRightCornerRadius = z, bottomRightCornerRadius = r, bottomLeftCornerRadius = r))
     }
 }
 
@@ -809,22 +1194,23 @@ private fun Card(model: NotificationCenterModel, n: NotificationStore.Item, icon
     val context = LocalContext.current
     val showActions = model.actionsKey == n.key
     val replying = model.replyKey == n.key
-    val white = Color.White
+    val look = cardLook()
+    val white = look.ink
     val titleStyle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NcLayout.title.value.sp, color = white)
     val bodyStyle = TextStyle(fontFamily = Inter, fontSize = NcLayout.body.value.sp, color = white.copy(alpha = BODY_ALPHA))
     val timeStyle = TextStyle(fontFamily = Inter, fontSize = NcLayout.time.value.sp, color = white.copy(alpha = TIME_ALPHA))
-    GlassSurface(wallpaper, RoundedCornerShape(NcLayout.cardCorner.value.dp),
-        Modifier.fillMaxWidth().padding(horizontal = NcLayout.side.value.dp)
+    CardGlass(Modifier.fillMaxWidth().padding(horizontal = NcLayout.side.value.dp)
             .pointerInput(n.key) {
                 detectTapGestures(
                     onTap = { if (model.actionsKey != null) { model.actionsKey = null; model.replyKey = null } else onTap() },
                     onLongPress = { model.actionsKey = if (showActions) null else n.key; model.replyKey = null },
                 )
-            },
-        blur = NcLayout.blur.value.dp, tint = NcLayout.tint.value, whiteTint = NcLayout.whiteTint.value) {
+            }, white = look.white) {
         Column(Modifier.padding(horizontal = NcLayout.padH.value.dp, vertical = NcLayout.padV.value.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val icon = iconFor(n.pkg, n.user) ?: n.appIcon
+                // own (debug test) notifications carry their made-up app's icon
+                val icon = (if (n.pkg == context.packageName || n.pkg == NotificationStore.TESTER_PKG) n.appIcon else null)
+                    ?: iconFor(n.pkg, n.user) ?: n.appIcon
                 val iconDp = NcLayout.icon.value.dp
                 Box(Modifier.size(iconDp)) {
                     // conversations: the sender's photo with the app icon as a small badge (like the original)
@@ -836,8 +1222,17 @@ private fun Card(model: NotificationCenterModel, n: NotificationStore.Item, icon
                     } else if (icon != null) {
                         Image(icon, null, Modifier.size(iconDp).clip(RoundedCornerShape(iconDp * ICON_CORNER)))
                     }
+                    // collapsed stack: how many, as a white badge on the icon's top-right corner [recording 12-01, 0.3 s]
+                    if (stackCount > 1) {
+                        val b = NcLayout.countBadge.value.dp; val inset = NcLayout.countInset.value.dp
+                        Box(Modifier.align(Alignment.TopEnd).offset(x = b / 2 - inset, y = -(b / 2 - inset)).size(b)
+                            .clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                            androidx.compose.foundation.text.BasicText("$stackCount", style = TextStyle(fontFamily = Inter,
+                                fontWeight = FontWeight.SemiBold, fontSize = (NcLayout.countBadge.value * COUNT_TEXT).sp, color = COUNT_INK))
+                        }
+                    }
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(NcLayout.iconGap.value.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val title = n.title?.toString()?.takeIf { it.isNotBlank() } ?: n.appLabel
@@ -849,15 +1244,18 @@ private fun Card(model: NotificationCenterModel, n: NotificationStore.Item, icon
                         val shown = if (showActions) n.messages else n.messages.takeLast(1)
                         shown.joinToString("\n") { m -> if (m.sender != null && shown.size > 1) "${m.sender}: ${m.text}" else m.text.toString() }
                     } else n.text?.toString().orEmpty()
-                    if (lines.isNotBlank()) androidx.compose.foundation.text.BasicText(lines, style = bodyStyle,
-                        maxLines = if (showActions) Int.MAX_VALUE else NcLayout.maxLines, overflow = TextOverflow.Ellipsis)
-                    if (stackCount > 1) androidx.compose.foundation.text.BasicText("${stackCount - 1} more notification" + (if (stackCount > 2) "s" else ""),
-                        Modifier.padding(top = 2.dp), style = timeStyle)
-                }
-                val thumb = if (n.messages.isEmpty()) n.largeIcon else null
-                if (thumb != null && n.picture == null) {
-                    Spacer(Modifier.width(10.dp))
-                    Image(thumb, null, Modifier.size(iconDp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                    // the thumbnail sits on the right below the time, beside the text [recording 12-01: 31 pt]
+                    Row(verticalAlignment = Alignment.Top) {
+                        if (lines.isNotBlank()) androidx.compose.foundation.text.BasicText(lines, Modifier.weight(1f), style = bodyStyle,
+                            maxLines = if (showActions) Int.MAX_VALUE else NcLayout.maxLines, overflow = TextOverflow.Ellipsis)
+                        else Spacer(Modifier.weight(1f))
+                        val thumb = if (n.messages.isEmpty()) n.largeIcon else null
+                        if (thumb != null && n.picture == null) {
+                            Spacer(Modifier.width(10.dp))
+                            Image(thumb, null, Modifier.padding(top = 3.dp).size(NcLayout.thumb.value.dp).clip(RoundedCornerShape(THUMB_CORNER.dp)),
+                                contentScale = ContentScale.Crop)
+                        }
+                    }
                 }
             }
             n.picture?.let { pic ->
@@ -1025,7 +1423,6 @@ private const val GALLERY_TURN = 0.25f      // pages dragged that turn a page wi
 private const val ADD_NEW_DIM = 0.85f       // the gallery fades towards black behind the growing sheet [MEASURED visually 37.81–37.96 s]
 internal const val GLASS_BLUR_PT = 14f      // height-field blur ≈ half the digit stroke = the refraction zone
 private const val BAR_HIDE_FROM = 0.97f    // progress from which our sheet bar fades into Android's gesture bar
-private const val CLOCK_FADE = 150f          // pt of scrolling until the clock is gone
 private const val CLOCK_MEASURE_SP = 200f
 internal const val CLOCK_MAX_W = 600f         // pt: keep the clock from getting absurdly wide on unfolded screens
 internal const val CAP_HEIGHT = 0.727f        // Inter: cap (and digit) height in em
@@ -1033,6 +1430,23 @@ internal const val DATE_ALPHA = 0.92f
 private const val BODY_ALPHA = 0.92f
 private const val TIME_ALPHA = 0.6f
 private const val PILL_FILL = 0.18f
+private const val HEADER_FILL = 0.1f    // × / Show less: lighter glass than around it [MEASURED] +20…25 levels (screenshot + recording 12-01)
+private const val HEADER_RIM = 0.16f    // …with a faint light rim
+private const val SHOW_LESS_SP = 13f
+private const val EDGE_STEP = 78f        // pt per peek step at the edge (a card + gap, recording 12-01 #2)
+private const val EDGE_GONE = 2.6f       // steps past the edge where a card has faded out completely
+private const val EDGE_PEEKS = 2f        // cards piled up as peeks at the list's lower edge [recording 12-01 #2, 21.6 s]
+private const val LIST_IN_SCALE = 0.88f  // [MEASURED] card 156 vs 178 px wide at 18.53 s, recording 12-01 #2
+private const val FAN_SETTLE_MS = 50L   // the collapsed stack takes the top card's place before glides return
+private const val HEADER_FADE_DEPTH = 0.5f // edge steps of the first card until the header is gone
+private const val HEADER_BLUR = 8f      // dp
+private const val CLEAR_ARM_MS = 3000L  // "Clear" turns back into × when not confirmed
+private const val OPTIONS_DIM = 0.35f
+private const val OPTIONS_W = 260f
+private const val HOUR_MS = 60L * 60 * 1000
+private const val THUMB_CORNER = 7f
+private const val COUNT_TEXT = 0.72f    // count digits relative to the badge
+private val COUNT_INK = Color(0xFF3A3A3C)
 private const val PEEK_DARKER = 0.08f
 private const val BUTTON_FILL = 0.12f
 private const val BUTTON_PRESS_FILL = 0.18f

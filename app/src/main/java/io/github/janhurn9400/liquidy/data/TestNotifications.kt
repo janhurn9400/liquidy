@@ -51,6 +51,40 @@ class TestNotifications : BroadcastReceiver() {
             nm.notify(ID, n)
         }
 
+        /** Extra key: the made-up app a debug test notification stands for (see [NotificationStore]: own stack, name, icon). */
+        const val EXTRA_APP = "liquidy.testApp"
+        const val EXTRA_APP_COLOR = "liquidy.testAppColor"
+
+        /**
+         * Notifications "from" several made-up apps (debug builds only): Android doesn't let us post as other apps and
+         * no longer shows the shell's test notifications (Android 17), so these carry the app they stand for and the
+         * Notification Center stacks them per app — to try stacks, expanding and swiping with more than one app.
+         */
+        fun postApps(c: Context) {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Test", NotificationManager.IMPORTANCE_DEFAULT))
+            data class N(val app: String, val color: Int, val title: String, val text: String, val minAgo: Int, val thumb: Int? = null)
+            listOf(
+                N("Parcels", 0xFFFF9500.toInt(), "Package delivered", "Your parcel was left at the front door.", 3),
+                N("Parcels", 0xFFFF9500.toInt(), "Out for delivery", "Your parcel arrives today between 10 and 12.", 95),
+                N("News", 0xFFFF3B30.toInt(), "Morning Briefing", "Storms expected across the north tonight, travel disruption likely.", 12, 0xFF5E8CA8.toInt()),
+                N("News", 0xFFFF3B30.toInt(), "Sport", "Late winner sends the home side top of the table.", 40, 0xFF4E9A5B.toInt()),
+                N("News", 0xFFFF3B30.toInt(), "Tech", "New foldables are thinner and lighter than ever.", 70, 0xFF8A6BBE.toInt()),
+                N("Calendar", 0xFF007AFF.toInt(), "Dentist", "In 30 minutes – Main Street 12", 1),
+                N("Fitness", 0xFF34C759.toInt(), "Close your rings", "You're 20 minutes away from your exercise goal.", 25),
+            ).forEachIndexed { i, n ->
+                val b = Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle(n.title).setContentText(n.text).setStyle(Notification.BigTextStyle().bigText(n.text))
+                    .setWhen(System.currentTimeMillis() - n.minAgo * 60_000L).setShowWhen(true)
+                    .setGroup("test:${n.app}").addExtras(android.os.Bundle().apply { putString(EXTRA_APP, n.app); putInt(EXTRA_APP_COLOR, n.color) })
+                n.thumb?.let { col ->
+                    val bm = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(col) }
+                    b.setLargeIcon(bm)
+                }
+                nm.notify(ID + 10 + i, b.build())
+            }
+        }
+
         /** Two more plain ones from the same app → a stack of three. */
         fun postMore(c: Context) {
             val nm = c.getSystemService(NotificationManager::class.java)
