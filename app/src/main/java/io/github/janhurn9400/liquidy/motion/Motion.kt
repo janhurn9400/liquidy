@@ -70,8 +70,10 @@ object Motion {
     // M-JIGGLE-STOP — settling when leaving. [ESTIMATED]
     val jiggleStop = iosSpring("M-JIGGLE-STOP", "Jiggle fade out", response = 0.2f, dampingFraction = 1.0f)
 
-    // M-BADGE — minus badges / edit buttons appear. [ESTIMATED]
-    val badge = iosSpring("M-BADGE", "Badge appear", response = 0.3f, dampingFraction = 0.8f)
+    // M-BADGE — minus badges / edit buttons appear: fitted on recording1 19.38–19.70 s (badge diameter per frame, 59.5 fps):
+    // grows without overshoot, response 0.33 s critically damped, rms 0.73 pt (its start is hidden below ≈ 3 pt, the
+    // fit is stable for starts 19.26–19.33 s) [MEASURED] — was 0.30 / 0.8 with a small overshoot [ESTIMATED]
+    val badge = iosSpring("M-BADGE", "Badge appear", response = 0.33f, dampingFraction = 1.0f)
     // M-BADGE-DRAG — minus badge of a single icon: pick-up → shrinks away (the original fades out as a ghost meanwhile),
     // drop → grows from the centre as soon as the icon has landed; ≈ 0.1 s each without overshoot [MEASURED user iPhone 10-14,
     // 43.32–43.42 s / 44.89–44.99 s]

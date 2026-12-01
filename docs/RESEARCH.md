@@ -581,8 +581,10 @@ Not fittable from the recordings: closing (tracking too noisy, M-NC-CLOSE 0.38 /
 | App opens: window height / vertical centre / width | recording1 23.69–24.0 s (Photos) | 0.26 / 0.18 / 0.26, critical | ≈ 10 pt (home blurs behind, coarse) | 0.30 / 0.15 / 0.26 |
 | Edit mode reflow (icon back to its slot) | 10-14 19:50 39.52–39.80 s (Watch) | 0.42 / 0.85 | 1.3 pt | 0.40 / 0.90 |
 | Folder open / close | recording1 (earlier fit) | 0.34 / 1.0 | < 1 pt | unchanged |
+| Minus badges appear (edit mode) | recording1 19.38–19.70 s (diameter per frame) | 0.33 / 1.0 | 0.73 pt rms | 0.30 / 0.8 |
+| Home blur + dim on app open / close | recording9 2.77 / 3.34–3.71 s | blur 0.63 / 1.0 (σ 38 pt), dim 0.36 / 1.0 (46 %), open 0.13 | 1.3 pt / 0.014 | 0.45, 12 pt σ, no dim, off |
 
-Not fittable yet: app closing (no recording), picking up / dropping an icon in edit mode (finger covers the icon in
+Not fittable yet: the app window's flight on closing (Android animates it, not us), picking up / dropping an icon in edit mode (finger covers the icon in
 10-14 19:50; needs a recording with a slow, clear drop).
 
 ## App open / close — home blur and dimming (recording9, fitted 2026-12-01)
