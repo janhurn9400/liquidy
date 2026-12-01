@@ -120,17 +120,20 @@ fun SheetLens(modifier: Modifier, density: Float, bandTopY: () -> Float, below: 
               radiusPx: Float = NcLayout.corner.value * density,
               /** 0…1 rim light + lighter bottom band (over an app the original has none: the edge shows only by the
                *  refraction and the dimming behind, user 11-30) */
-              light: Float = 1f, drawBackdrop: DrawScope.() -> Unit) {
+              light: Float = 1f,
+              /** 0…1 how strongly the edge bends (relaxes after the sheet has arrived) */
+              strength: () -> Float = { 1f }, drawBackdrop: DrawScope.() -> Unit) {
     val shader = remember { RuntimeShader(LENS_SHADER) }
     Canvas(modifier.graphicsLayer {
+        val k = strength()
         shader.setFloatUniform("size", size.width, size.height - below)
         shader.setFloatUniform("radius", radiusPx)
         shader.setFloatUniform("band", NcLayout.lensBand.value * density)
-        shader.setFloatUniform("amount", NcLayout.lensAmount.value * density)
+        shader.setFloatUniform("amount", NcLayout.lensAmount.value * density * k)
         shader.setFloatUniform("sideBand", NcLayout.lensSideBand.value * density)
-        shader.setFloatUniform("sideAmount", NcLayout.lensSideAmount.value * density)
-        shader.setFloatUniform("cornerBoost", NcLayout.lensCornerBoost.value * density)
-        shader.setFloatUniform("fringe", NcLayout.lensFringe.value)
+        shader.setFloatUniform("sideAmount", NcLayout.lensSideAmount.value * density * k)
+        shader.setFloatUniform("cornerBoost", NcLayout.lensCornerBoost.value * density * k)
+        shader.setFloatUniform("fringe", NcLayout.lensFringe.value * k)
         shader.setFloatUniform("rim", NcLayout.lensRim.value * light)
         shader.setFloatUniform("lift", light)
         shader.setFloatUniform("rimW", RIM_PX_PT * density)

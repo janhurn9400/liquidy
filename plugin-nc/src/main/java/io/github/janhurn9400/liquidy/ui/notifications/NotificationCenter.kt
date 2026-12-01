@@ -113,6 +113,8 @@ import kotlin.math.roundToInt
  */
 class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.janhurn9400.liquidy.plugins.NcModel {
     val progress = Animatable(0f)
+    /** Edge refraction strength 1 → 0: full while the sheet moves, relaxes once it has covered (M-NC.lensOut). */
+    val lens = Animatable(1f)
     override var open by mutableStateOf(false)
         private set
     var dragging by mutableStateOf(false)
@@ -288,6 +290,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     /** Pull from the home screen: [fingerPt] = finger y in pt. */
     override fun pull(fingerPt: Float, screenPt: Float) {
         dragging = true
+        if (lens.value < 1f) scope.launch { lens.snapTo(1f) }
         val edge = fingerPt + NcLayout.grab.value
         val p = if (edge <= screenPt) edge / screenPt else 1f + Motion.rubberBand(edge - screenPt, screenPt) / screenPt
         scope.launch { progress.snapTo(p.coerceAtLeast(0f)) }
@@ -306,6 +309,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         dragging = true
         closeStart = progress.value
         scope.launch { progress.stop() }
+        scope.launch { lens.snapTo(1f) }
         if (covered) onHideFromOpen()
     }
 
@@ -328,7 +332,14 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         open = true
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         scope.launch {
-            progress.animateTo(1f, Motion.nc.spec(), vp) { if (value >= Motion.ncCover.value) { covered = true; homeHidden = true } }
+            progress.animateTo(1f, Motion.nc.spec(), vp) {
+                if (value >= Motion.ncCover.value && !covered) {
+                    covered = true; homeHidden = true
+                    scope.launch { lens.animateTo(0f, Motion.ncLensOut.spec()) }
+                }
+            }
+            // opened again from a half-closed sheet (already covered): relax now
+            if (lens.value > 0f && !lens.isRunning) lens.animateTo(0f, Motion.ncLensOut.spec())
         }
     }
 
@@ -337,6 +348,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         val fromOpen = covered && unlock
         if (open && fromOpen && !dragging) onHideFromOpen()
         open = false
+        scope.launch { lens.snapTo(1f) }
         actionsKey = null; replyKey = null
         var fired = false
         scope.launch {
@@ -586,9 +598,9 @@ fun NotificationCenter(
             val belowPx = (NcLayout.lensAmount.value + 8f) * density
             // only while the sheet moves: settled, it covers the home and there is nothing to bend
             if (!model.editing) SheetLens(
-                Modifier.graphicsLayer { alpha = if ((model.covered && p() >= SETTLED) || g() > 0f) 0f else 1f }.fillMaxWidth()
+                Modifier.graphicsLayer { alpha = if ((model.covered && model.lens.value <= 0.002f) || g() > 0f) 0f else 1f }.fillMaxWidth()
                     .wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(((sheetH + belowPx) / density).dp),
-                density, bandTopY = { (p() - 1f) * sheetH }, below = belowPx, radiusPx = cornerPx, light = 0f, // no light edge, neither over apps nor on the home (user 11-30)
+                density, bandTopY = { (p() - 1f) * sheetH }, below = belowPx, radiusPx = cornerPx, strength = { model.lens.value }, light = 0f, // no light edge, neither over apps nor on the home (user 11-30)
                 tint = if (overApp) Color.Black.copy(alpha = NcLayout.appVeil.value) else Color.White.copy(alpha = NcLayout.haze.value),
                 // home hidden (closing from open): the edge bends only the wallpaper, not the home's dots / dock
                 drawBackdrop = {
@@ -1448,7 +1460,6 @@ private fun timeLabel(t: Long): String {
 }
 
 // drawing constants (look, not layout) [ESTIMATED]
-private const val SETTLED = 0.995f
 private const val GALLERY_FLICK = 0.35f     // pages/s: faster than this turns a page [ESTIMATED]
 private const val TINT_W = 16                // px: small wallpaper copies are enough for the rim colour
 private const val TINT_H = 32

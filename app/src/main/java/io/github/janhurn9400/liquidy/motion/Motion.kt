@@ -378,7 +378,10 @@ object Motion {
     // "Notification Center"). A clear glass sheet comes down from the top with the finger 1:1 (camera button tracked
     // 9.40–10.10 s at ≈ 330 pt/s); released, it springs to the bottom with a ≈ 10–20 pt overshoot. Clock + date ride the
     // sheet. Closing (swipe up) flings it off the top with almost no bounce, then the home icons zoom in (M-UNLOCK).
-    val nc = iosSpring("M-NC", "Notification Center open", response = 0.32f, dampingFraction = 0.73f) // [MEASURED] 13.35–13.74 s, rms 1.8 pt
+    // user 12-01 on the phone: 0.32 / 0.73 snapped in too fast and abruptly (the cards bounced with it) → calmer, no visible overshoot
+    val nc = iosSpring("M-NC", "Notification Center open", response = 0.40f, dampingFraction = 0.86f) // [MEASURED 0.32/0.73] 13.35–13.74 s, tuned
+    // the edge refraction relaxes once the sheet has covered, instead of stopping on the last frame (user 12-01)
+    val ncLensOut = iosSpring("M-NC.lensOut", "Notification Center: edge refraction fades after arriving", response = 0.45f, dampingFraction = 1f) // [ESTIMATED]
     val ncClose = iosSpring("M-NC-CLOSE", "Notification Center close", response = 0.38f, dampingFraction = 0.95f) // [MEASURED] 11.60–11.76 s, rms 0.4 pt
     val ncFlick = tunable("M-NC.flick", "Opens/closes from velocity", "Notification Center", 300f, 50f, 1500f, "pt/s") // [ESTIMATED]
     val ncCommit = tunable("M-NC.commit", "Opens from progress", "Notification Center", 0.45f, 0.1f, 0.9f) // [ESTIMATED]
