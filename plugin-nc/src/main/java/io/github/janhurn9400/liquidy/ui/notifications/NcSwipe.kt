@@ -37,10 +37,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.design.DesignTokens
 import io.github.janhurn9400.liquidy.design.NcLayout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/**
+ * The one card that is swiped open (Options / Clear showing): a tap anywhere else in the Notification Center closes it
+ * like the original (NotificationCenter's root catches the tap), and starting to swipe another card closes it too.
+ */
+object NcSwipeOpen {
+    internal var owner: Any? = null
+    internal var close: (() -> Unit)? = null
+    /** The open row in window px, null when none is open. */
+    var bounds: androidx.compose.ui.geometry.Rect? = null
+        internal set
+    fun closeOpen() { val c = close; owner = null; close = null; bounds = null; c?.invoke() }
+    internal fun release(me: Any) { if (owner === me) { owner = null; close = null; bounds = null } }
+}
 
 /**
  * Swipe a notification (or a collapsed app stack) to the left, like the original [MEASURED user's iPhone recording 12-01,
@@ -68,6 +84,9 @@ fun NcSwipe(
     var armed by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     val dragJob = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    val me = remember { Any() }
+    val rowBounds = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { NcSwipeOpen.release(me) } }
     val optW = NcLayout.swipeOptions.value * density
     val clearW = NcLayout.swipeClear.value * density
     val gap = NcLayout.swipeGap.value * density
@@ -76,7 +95,9 @@ fun NcSwipe(
     val openShift = optW + gap + clearW + cardGap
 
     // clip only while the row collapses after Clear: always clipped, the card's rounded bottom + glass edge got cut (user 12-01)
-    BoxWithConstraints(Modifier.fillMaxWidth().graphicsLayer { clip = collapse.value < 1f }.layout { m, c ->
+    BoxWithConstraints(Modifier.fillMaxWidth()
+        .onGloballyPositioned { rowBounds[0] = it.boundsInWindow(); if (NcSwipeOpen.owner === me) NcSwipeOpen.bounds = rowBounds[0] }
+        .graphicsLayer { clip = collapse.value < 1f }.layout { m, c ->
         val p = m.measure(c)
         layout(p.width, (p.height * collapse.value).roundToInt()) { p.place(0, 0) }
     }) {
@@ -86,6 +107,7 @@ fun NcSwipe(
         fun clear() {
             if (clearing) return
             clearing = true
+            NcSwipeOpen.release(me)
             scope.launch {
                 full.animateTo(1f, Motion.swipeSnap.spec())
                 offset.animateTo(-rowW, Motion.swipeSnap.spec())
@@ -93,7 +115,7 @@ fun NcSwipe(
                 onClear()
             }
         }
-        fun close() { scope.launch { offset.animateTo(0f, Motion.ncSwipeBack.spec()) }; scope.launch { full.animateTo(0f, Motion.swipeSnap.spec()) } }
+        fun close() { NcSwipeOpen.release(me); scope.launch { offset.animateTo(0f, Motion.ncSwipeBack.spec()) }; scope.launch { full.animateTo(0f, Motion.swipeSnap.spec()) } }
 
         // ── buttons behind the card (right-aligned to the card's resting right edge) ──
         val room = { (-offset.value - cardGap).coerceAtLeast(0f) }
@@ -146,6 +168,7 @@ fun NcSwipe(
             }
             .draggable(rememberDraggableState { dx ->
                 if (clearing) return@rememberDraggableState
+                if (NcSwipeOpen.owner != null && NcSwipeOpen.owner !== me) NcSwipeOpen.closeOpen() // one open card at a time
                 // the finger's moves are applied in order; release waits for the last one (a late snap used to cancel
                 // the spring back, the card stayed where it was let go — user 12-01)
                 dragJob[0] = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
@@ -162,7 +185,10 @@ fun NcSwipe(
                 dragJob[0]?.join()
                 when {
                     armed -> clear()
-                    -offset.value > openShift / 2 || v < -SWIPE_FLING -> offset.animateTo(-openShift, Motion.swipeSnap.spec(), v)
+                    -offset.value > openShift / 2 || v < -SWIPE_FLING -> {
+                        NcSwipeOpen.owner = me; NcSwipeOpen.close = { close() }; NcSwipeOpen.bounds = rowBounds[0]
+                        offset.animateTo(-openShift, Motion.swipeSnap.spec(), v)
+                    }
                     else -> offset.animateTo(0f, Motion.ncSwipeBack.spec(), v)
                 }
             })) { content() }

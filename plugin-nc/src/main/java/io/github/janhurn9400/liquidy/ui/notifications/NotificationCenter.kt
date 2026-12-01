@@ -40,6 +40,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -791,6 +794,8 @@ private fun NotificationList(
     // nothing left: no hidden list to bring back
     androidx.compose.runtime.LaunchedEffect(items.isEmpty()) { if (items.isEmpty()) { model.listHidden = false; model.listDrop.snapTo(0f) } }
     val maxW = NcLayout.maxWidth.value.dp
+    val rootWin = remember { floatArrayOf(0f, 0f) }   // this box in window px (tap-outside test for an open swipe)
+    var listWidthPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // the list ends above the widgets and the bottom buttons and is cut off there — it never draws over them
     val listBottom = maxOf(NcLayout.buttonY.value + NcLayout.button.value, listBottomPt ?: 0f)
     var options by remember { androidx.compose.runtime.mutableStateOf<List<NotificationStore.Item>?>(null) }
@@ -827,6 +832,21 @@ private fun NotificationList(
                 if (longPress && model.gallery.value == 0f && !model.dragging) {
                     io.github.janhurn9400.liquidy.data.Haptics.tick(view)
                     model.enterGallery()
+                }
+            }
+        }
+        // a card swiped open (Options / Clear): a tap anywhere else only closes it, like the original
+        .onGloballyPositioned { val p = it.positionInWindow(); rootWin[0] = p.x; rootWin[1] = p.y }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val b = NcSwipeOpen.bounds ?: return@awaitEachGesture
+                if (b.contains(androidx.compose.ui.geometry.Offset(down.position.x + rootWin[0], down.position.y + rootWin[1]))) return@awaitEachGesture
+                down.consume(); NcSwipeOpen.closeOpen()
+                while (true) { // swallow the rest of this touch
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    ev.changes.forEach { it.consume() }
+                    if (ev.changes.none { it.pressed }) break
                 }
             }
         }
@@ -874,13 +894,18 @@ private fun NotificationList(
         }, contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.widthIn(max = maxW).fillMaxSize().imePadding()
+            // full width, the cards keep maxW through the side padding: a swiped card slides out to the sheet's edge
+            // instead of being cut at the list's own edge (LazyColumn clips to its bounds)
+            modifier = Modifier.fillMaxSize().onSizeChanged { listWidthPx = it.width }.imePadding()
                 .graphicsLayer {
                     translationY = model.listDrop.value * density
                     val sc = 1f - (1f - LIST_IN_SCALE) * listShrink()
                     scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
                 },
-            contentPadding = PaddingValues(top = listTopPt.dp, bottom = (listBottom + NcLayout.gap.value).dp),
+            contentPadding = run {
+                val sidePad = ((listWidthPx / density).dp - maxW).coerceAtLeast(0.dp) / 2
+                PaddingValues(start = sidePad, end = sidePad, top = listTopPt.dp, bottom = (listBottom + NcLayout.gap.value).dp)
+            },
             verticalArrangement = Arrangement.spacedBy(NcLayout.gap.value.dp),
         ) {
             // "Notification Center" with × (→ Clear → clears all), like the original's lock screen [recording 12-01]
