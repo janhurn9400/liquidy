@@ -9,6 +9,16 @@ it: every page swipe, folder, menu and pull-down is matched to the real thing �
 > [Playfair Display](docs/PlayfairDisplay-OFL.txt) and [Source Serif 4](docs/SourceSerif4-OFL.txt) (SIL OFL); glyphs,
 > widgets and wallpapers are drawn in code; app icons come from Android or your icon pack.
 
+## Measured, not guessed
+
+Every motion is rebuilt **frame by frame** from 60 fps screen recordings of the original: the moving edges are
+tracked in every frame, a spring is fitted to them by least squares, and our own model is then checked against the
+video, value for value, before it ships. More than 60 mechanics are done this way — page swipes, folders, edit mode and
+its badges, app open and close (including the home screen blurring and darkening behind the app), the Notification
+Center's sheet, cards and stacks, the Control Center's pull, pages and resize, the volume bar — most of them within
+1–2 pt of the original. Every fit, with its video segment and remaining error, is listed in
+[`RESEARCH.md`](docs/RESEARCH.md); what has no recording yet is marked as estimated there, not passed off as measured.
+
 ## What you get
 
 ### 🏠 A home screen that feels right
@@ -38,6 +48,11 @@ Wi-Fi, Bluetooth, flight mode, Focus, flashlight, brightness, volume and media i
 resize every control, and add Android's Quick Settings tiles. On foldables it unfolds from the status symbols — even
 over other apps.
 
+### 🔊 Volume (plugin)
+Press a volume button and a glass pill grows out of the screen edge right beside it. Keep pressing and it turns into a
+slim bar that stretches at full and at silent; tap it to make it big again and slide to set the volume. You place it
+next to your buttons once.
+
 ### 📱 Made for foldables and tablets too
 **Duo style:** two pages side by side with the dock along the edge when unfolded, one page when folded — scaled so
 every device keeps the same proportions.
@@ -49,7 +64,7 @@ Android widget, fitted to the original sizes.
 
 ## Plugins: take only what you want
 
-The launcher stays lean. **Control Center** and **Notification Center** are optional plugins you add in
+The launcher stays lean. **Control Center**, **Notification Center** and **Volume** are optional plugins you add in
 *Settings › Plugins* with one tap — no extra app, no store detour. Every plugin is **signed and checked** before it
 loads and always matches your Liquidy version: when Liquidy updates, your plugins follow automatically.
 
