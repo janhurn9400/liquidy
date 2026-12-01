@@ -140,33 +140,27 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     /** Stack fanning out (1 = cards still behind the top card → 0 = in place) and whose (M-NC-STACK.fan). */
     val fan = Animatable(0f)
     var fanKey by mutableStateOf<String?>(null)
-    /**
-     * Until this uptime (ms) the list's layout jumps come from a stack opening / closing — the edge pile then follows the
-     * cards' glide (tuck). Only that short window: while a stack merely stays open, scrolling must not lag behind.
-     */
-    var stackMovingUntil = 0L
-    private fun stackMoves() { stackMovingUntil = android.os.SystemClock.uptimeMillis() + STACK_MOVE_MS }
     fun expand(key: String) {
-        stackMoves()
         fanKey = key
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { fan.snapTo(1f); fan.animateTo(0f, Motion.ncStackFan.spec()) }
         expanded = key
     }
-    /** Show less: the cards fold back behind the top card, then the stack closes. */
+    /**
+     * Show less, like the original [recording 12-01 00:12, 11.69 s]: everything below moves up AT ONCE on M-NC-STACK
+     * while the cards fold back behind the top card. So the stack closes right away (the list's gap starts gliding shut
+     * in the same frame) and the collapsed stack draws the folding cards itself ([foldKey] / [fold] 0 → 1).
+     */
+    var foldKey by mutableStateOf<String?>(null)
+    val fold = Animatable(1f)
     fun collapse() {
         val key = expanded ?: return
-        fanKey = key
-        scope.launch {
-            // the original moves the cards below up WHILE the stack folds [recording 12-01 00:12, 11.69 s: 0.55 / 0.88,
-            // 146 pt, rms 1.2 pt — our M-NC-STACK]: close the gap once the cards are mostly behind the top card instead of
-            // waiting for the fold to settle (that took ≈ 0.7 s before anything below moved)
-            var swapped = false
-            fan.animateTo(1f, Motion.ncStackFan.spec()) {
-                if (!swapped && value >= COLLAPSE_SWAP) { swapped = true; stackMoves(); if (expanded == key) expanded = null }
-            }
-            if (!swapped) { stackMoves(); if (expanded == key) expanded = null }
-            fan.snapTo(0f)
-            kotlinx.coroutines.delay(FAN_SETTLE_MS); if (expanded == null) fanKey = null
+        foldKey = key
+        fanKey = null           // the collapsed stack glides to its place (no instant jump)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            fold.snapTo(0f)
+            if (expanded == key) expanded = null
+            fold.animateTo(1f, Motion.ncStackFan.spec())
+            if (foldKey == key) foldKey = null
         }
     }
     var actionsKey by mutableStateOf<String?>(null)
@@ -925,8 +919,8 @@ private fun NotificationList(
             // "Notification Center" with × (→ Clear → clears all), like the original's lock screen [recording 12-01]
             if (stacks.isNotEmpty()) item(key = "section") {
                 // pushed down, the header goes soft and fades (4.2–5.2 s)
-                SectionHeader(Modifier.animateItem(placementSpec = Motion.ncStack.spec())
-                    .tuck(listState, "section", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { android.os.SystemClock.uptimeMillis() < model.stackMovingUntil }).graphicsLayer {
+                SectionHeader(Modifier.animateItem(placementSpec = null)
+                    .tuck(listState, "section", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }).graphicsLayer {
                     // the header stays sharp while the list moves and goes blurry + clear only as its first card reaches the
                     // lower edge — gone before that card is [recording 12-01, 1.05–1.3 s; coming in 18.55–18.87 s]
                     val k = (firstCardEdge() / HEADER_FADE_DEPTH).coerceIn(0f, 1f)
@@ -954,8 +948,8 @@ private fun NotificationList(
                         }
                     }
                     item(key = "h:$key") {
-                        StackHeader(list.first().appLabel, Modifier.animateItem(placementSpec = Motion.ncStack.spec())
-                            .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { android.os.SystemClock.uptimeMillis() < model.stackMovingUntil })
+                        StackHeader(list.first().appLabel, Modifier.animateItem(placementSpec = null)
+                            .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density })
                             .graphicsLayer { if (model.fanKey == key) alpha = 1f - model.fan.value }
                             .gather(listState, "h:$key", firstCardKey, density, { listGather() }),
                             onLess = { model.collapse() },
@@ -967,9 +961,9 @@ private fun NotificationList(
                         val isTop = n.key == stackFirst
                         item(key = n.key) {
                             Box(Modifier.zIndex(zi)
-                                .animateItem(placementSpec = if (fanning && isTop) null else Motion.ncStack.spec(), fadeInSpec = null, fadeOutSpec = null)
+                                .animateItem(placementSpec = null, fadeInSpec = null, fadeOutSpec = null)
                                 .tuck(listState, n.key, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density },
-                                    shift = { if (isTop) headerShift() else 0f }, animating = { android.os.SystemClock.uptimeMillis() < model.stackMovingUntil })
+                                    shift = { if (isTop) headerShift() else 0f }, glide = { !(isTop && model.fanKey == key && model.fan.isRunning) })
                                 .graphicsLayer { if (isTop) translationY = -headerShift() }
                                 .gather(listState, n.key, firstCardKey, density, { listGather() })
                                 .gather(listState, n.key, stackFirst, density, { if (model.fanKey == key) model.fan.value else 0f }, headerShift)) {
@@ -982,8 +976,8 @@ private fun NotificationList(
                 } else {
                     val zi = z; z -= 1f
                     item(key = stackFirst) {
-                        Box(Modifier.zIndex(zi).animateItem(placementSpec = if (model.fanKey == key) null else Motion.ncStack.spec(), fadeInSpec = null)
-                            .tuck(listState, stackFirst, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { android.os.SystemClock.uptimeMillis() < model.stackMovingUntil })
+                        Box(Modifier.zIndex(zi).animateItem(placementSpec = null, fadeInSpec = null)
+                            .tuck(listState, stackFirst, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density })
                             .gather(listState, stackFirst, firstCardKey, density, { listGather() })) {
                             // a collapsed stack swipes as a whole: Clear All removes the app's notifications
                             val behind = (list.size - 1).coerceAtMost(2)
@@ -1091,20 +1085,29 @@ private fun Modifier.tuck(state: androidx.compose.foundation.lazy.LazyListState,
                           /** cards peeking out under an item (a collapsed stack: 1–2) */ peeksOf: (Any) -> Int = { 0 },
                           /** px the whole list is pushed down (it moves; the edge stays) */ drop: () -> Float = { 0f },
                           /** px this item is drawn ABOVE its laid-out place (an expanding stack's top card) */ shift: () -> Float = { 0f },
-                          /** a stack is fanning / folding: layout jumps are animated, not scrolls */ animating: () -> Boolean = { false }): Modifier = composed {
-    // The lazy list reports where an item WILL be, not where animateItem draws it on its way there: expanding a stack
-    // moved the cards below into the edge pile at once while they were still gliding down (they jumped / flashed).
-    // While a stack fans ([animating]), a jump of this item's laid-out place is kept as a lag that springs away on the
-    // list's own spring (M-NC-STACK) — the edge sees the card where it is drawn. Runs outside drawing (no feedback loop).
+                          /** false: this item's jumps are drawn by someone else (the fanning stack's top card) */ glide: () -> Boolean = { true }): Modifier = composed {
+    // ONE mover for the list's cards (animateItem's own glide is off): when this item's laid-out place jumps — a stack
+    // opens / closes, a card is cleared above it — it stays where it was drawn and springs to the new place on the
+    // list's spring (M-NC-STACK, measured on both opening and closing). Scrolling is not a jump: the first visible item
+    // moves with the finger, and whatever all items move together is taken out. The edge pile below sees exactly this
+    // drawn place, so cards glide into / out of it instead of jumping (two movers used to fight: cards flashed, came up
+    // late or from below). Runs outside drawing (no feedback loop).
     val lag = remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(state, key) {
         var last: Int? = null
-        androidx.compose.runtime.snapshotFlow { state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.offset }
-            .collect { off ->
-                val prev = last; last = off
-                if (off == null || prev == null || off == prev || !animating()) return@collect
-                launch { lag.snapTo(lag.value + (prev - off)); lag.animateTo(0f, Motion.ncStack.spec()) }
-            }
+        var anchor: Any? = null
+        var anchorOff = 0
+        androidx.compose.runtime.snapshotFlow {
+            val v = state.layoutInfo.visibleItemsInfo
+            Triple(v.firstOrNull { it.key == key }?.offset, v.firstOrNull()?.key, v.firstOrNull()?.offset ?: 0)
+        }.collect { (off, ak, ao) ->
+            val prev = last; val pAnchor = anchor; val pAnchorOff = anchorOff
+            last = off; anchor = ak; anchorOff = ao
+            if (off == null || prev == null || ak == null || ak != pAnchor || !glide()) return@collect
+            val own = (off - prev) - (ao - pAnchorOff)   // minus what the whole list scrolled
+            if (own == 0) return@collect
+            launch { lag.snapTo(lag.value - own); lag.animateTo(0f, Motion.ncStack.spec()) }
+        }
     }
     graphicsLayer {
         val info = state.layoutInfo
@@ -1128,9 +1131,10 @@ private fun Modifier.tuck(state: androidx.compose.foundation.lazy.LazyListState,
         }
         val sh = shift()
         val d = ((me.offset + lag.value - sh + me.size - limit) / step).coerceAtLeast(0f)
-        if (d <= 0f) return@graphicsLayer
+        if (d <= 0f) { translationY = lag.value; return@graphicsLayer }
         val bottom = limit + peekPx * minOf(d, EDGE_PEEKS)
-        translationY = bottom - (me.offset - sh + me.size)  // relative to its laid-out place (animateItem adds its own glide)
+        // relative to its laid-out place (the header layer takes sh off)
+        translationY = bottom - (me.offset - sh + me.size)
         val sidePx = NcLayout.side.value * density
         val inset = NcLayout.peekInset.value * density * minOf(d, EDGE_PEEKS)
         scaleX = 1f - 2f * inset / (size.width - 2f * sidePx).coerceAtLeast(1f)
@@ -1262,23 +1266,73 @@ private fun OptionsMenu(list: List<NotificationStore.Item>, wallpaper: ImageBitm
     }
 }
 
-/** Collapsed stack: the newest card on top, up to two narrower cards peeking out below (T-NC-CARD.peek). */
+/**
+ * Collapsed stack: the newest card on top, up to two narrower cards peeking out below (T-NC-CARD.peek). Right after
+ * Show less ([NotificationCenterModel.foldKey]) it also draws the other cards folding from their expanded places (one
+ * below the other) back behind the top card while the list below already glides up.
+ */
 @Composable
 private fun Stack(model: NotificationCenterModel, list: List<NotificationStore.Item>, iconFor: (String, UserHandle) -> ImageBitmap?,
                   wallpaper: ImageBitmap, onTap: () -> Unit) {
     val behind = (list.size - 1).coerceAtMost(2)
     val look = cardLook()
-    Box(Modifier.fillMaxWidth().padding(bottom = (NcLayout.peek.value * behind).dp)) {
+    val folding = model.foldKey != null && model.foldKey == list.first().stackKey && list.size > 1
+    androidx.compose.ui.layout.Layout(content = {
+        // folding cards (deepest first so the upper ones lie on top)
+        if (folding) for (i in (list.size - 1) downTo 1) Box(Modifier.zIndex(-i.toFloat())) {
+            Card(model, list[i], iconFor, wallpaper, onTap = {})
+        }
         for (i in behind downTo 1) {
-            CardGlass(Modifier.matchParentSize()
+            CardGlass(Modifier
                     .padding(horizontal = (NcLayout.side.value + NcLayout.peekInset.value * i).dp)
-                    .offset(y = (NcLayout.peek.value * i).dp)
-                    // only the edge below the card above shows (the top card is translucent glass: the whole card behind
-                    // shone through it as a darker rectangle)
-                    .graphicsLayer { clip = true; shape = PeekShape(NcLayout.peek.value * i * density, NcLayout.cardCorner.value * density) },
+                    .graphicsLayer {
+                        // the static peeks take over once the folding cards have arrived
+                        if (folding) alpha = ((model.fold.value - PEEK_TAKEOVER) / (1f - PEEK_TAKEOVER)).coerceIn(0f, 1f)
+                        clip = true; shape = PeekShape(NcLayout.peek.value * i * density, NcLayout.cardCorner.value * density)
+                    },
                 white = look.white)
         }
         Card(model, list.first(), iconFor, wallpaper, onTap = onTap, stackCount = list.size)
+    }) { ms, c ->
+        val nFold = if (folding) list.size - 1 else 0
+        val top = ms.last().measure(c)
+        val peekPx = NcLayout.peek.value * density
+        val gapPx = NcLayout.gap.value * density
+        val h = top.height + (peekPx * behind).roundToInt()
+        val folds = ms.take(nFold).map { it.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)) }
+        val peeks = ms.drop(nFold).dropLast(1).map { it.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, top.height)) }
+        layout(c.maxWidth, h) {
+            // expanded place of card i (1…): below the previous ones; folded place: its bottom at the top card's + its peek
+            if (nFold > 0) {
+                val f = model.fold.value
+                val heights = (1 until list.size).map { idx -> folds[list.size - 1 - idx].height }
+                var y = top.height + gapPx
+                heights.forEachIndexed { k, hk ->
+                    val rank = k + 1
+                    val from = y
+                    val to = top.height + peekPx * minOf(rank, 2) - hk
+                    val p = folds[list.size - 1 - rank]
+                    p.placeWithLayer(0, 0) {
+                        translationY = from + (to - from) * f
+                        val a = if (rank > 2) 1f - f else 1f
+                        alpha = a
+                        // hide what lies under the card above (glass is translucent): only below its drawn bottom shows
+                        val aboveBottom = if (rank == 1) top.height.toFloat() else {
+                            // the card above (rank-1) is drawn at its own interpolated place
+                            var yy = top.height + gapPx; var prevTop = 0f; var prevH = 0
+                            for (q in 0 until rank - 1) { val hq = heights[q]; val fr = yy; val tq = top.height + peekPx * minOf(q + 1, 2) - hq
+                                prevTop = fr + (tq - fr) * f; prevH = hq; yy += hq + gapPx }
+                            prevTop + prevH
+                        }
+                        val overlap = (aboveBottom - translationY).coerceIn(0f, size.height)
+                        if (overlap > 0.5f) { clip = true; shape = PeekShape(size.height - overlap, NcLayout.cardCorner.value * density) }
+                    }
+                    y += hk + gapPx
+                }
+            }
+            peeks.forEachIndexed { idx, p -> val i = behind - idx; p.place(0, (peekPx * i).roundToInt()) }
+            top.place(0, 0)
+        }
     }
 }
 
@@ -1541,8 +1595,7 @@ private const val HEADER_FILL = 0.1f    // × / Show less: lighter glass than ar
 private const val HEADER_RIM = 0.16f    // …with a faint light rim
 private const val SHOW_LESS_SP = 13f
 private const val EDGE_STEP = 78f        // pt per peek step at the edge (a card + gap, recording 12-01 #2)
-private const val COLLAPSE_SWAP = 0.75f // fold progress at which the stack closes and the cards below start up
-private const val STACK_MOVE_MS = 800L // a stack's open / close glide (M-NC-STACK ≈ 0.6 s) plus a little
+private const val PEEK_TAKEOVER = 0.85f // fold progress from which the static peeks fade in under the folding cards
 private const val EDGE_GONE = 2.6f       // steps past the edge where a card has faded out completely
 private const val EDGE_PEEKS = 2f        // cards piled up as peeks at the list's lower edge [recording 12-01 #2, 21.6 s]
 private const val LIST_IN_SCALE = 0.88f  // [MEASURED] card 156 vs 178 px wide at 18.53 s, recording 12-01 #2
