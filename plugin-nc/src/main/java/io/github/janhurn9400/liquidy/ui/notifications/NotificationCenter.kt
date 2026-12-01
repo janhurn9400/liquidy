@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.composed
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -912,7 +913,7 @@ private fun NotificationList(
             if (stacks.isNotEmpty()) item(key = "section") {
                 // pushed down, the header goes soft and fades (4.2–5.2 s)
                 SectionHeader(Modifier.animateItem(placementSpec = Motion.ncStack.spec())
-                    .tuck(listState, "section", density, listBottom, peeksOf = ::peeksOf) { model.listDrop.value * density }.graphicsLayer {
+                    .tuck(listState, "section", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { model.fanKey != null }).graphicsLayer {
                     // the header stays sharp while the list moves and goes blurry + clear only as its first card reaches the
                     // lower edge — gone before that card is [recording 12-01, 1.05–1.3 s; coming in 18.55–18.87 s]
                     val k = (firstCardEdge() / HEADER_FADE_DEPTH).coerceIn(0f, 1f)
@@ -941,7 +942,7 @@ private fun NotificationList(
                     }
                     item(key = "h:$key") {
                         StackHeader(list.first().appLabel, Modifier.animateItem(placementSpec = Motion.ncStack.spec())
-                            .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf) { model.listDrop.value * density }
+                            .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { model.fanKey != null })
                             .graphicsLayer { if (model.fanKey == key) alpha = 1f - model.fan.value }
                             .gather(listState, "h:$key", firstCardKey, density, { listGather() }),
                             onLess = { model.collapse() },
@@ -954,7 +955,8 @@ private fun NotificationList(
                         item(key = n.key) {
                             Box(Modifier.zIndex(zi)
                                 .animateItem(placementSpec = if (fanning && isTop) null else Motion.ncStack.spec(), fadeInSpec = null, fadeOutSpec = null)
-                                .tuck(listState, n.key, density, listBottom, peeksOf = ::peeksOf) { model.listDrop.value * density }
+                                .tuck(listState, n.key, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density },
+                                    shift = { if (isTop) headerShift() else 0f }, animating = { model.fanKey != null })
                                 .graphicsLayer { if (isTop) translationY = -headerShift() }
                                 .gather(listState, n.key, firstCardKey, density, { listGather() })
                                 .gather(listState, n.key, stackFirst, density, { if (model.fanKey == key) model.fan.value else 0f }, headerShift)) {
@@ -968,7 +970,7 @@ private fun NotificationList(
                     val zi = z; z -= 1f
                     item(key = stackFirst) {
                         Box(Modifier.zIndex(zi).animateItem(placementSpec = if (model.fanKey == key) null else Motion.ncStack.spec(), fadeInSpec = null)
-                            .tuck(listState, stackFirst, density, listBottom, peeksOf = ::peeksOf) { model.listDrop.value * density }
+                            .tuck(listState, stackFirst, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { model.fanKey != null })
                             .gather(listState, stackFirst, firstCardKey, density, { listGather() })) {
                             // a collapsed stack swipes as a whole: Clear All removes the app's notifications
                             val behind = (list.size - 1).coerceAtMost(2)
@@ -1074,7 +1076,23 @@ internal fun CardGlass(modifier: Modifier, white: Float, content: @Composable an
  */
 private fun Modifier.tuck(state: androidx.compose.foundation.lazy.LazyListState, key: String, density: Float, bottomPt: Float,
                           /** cards peeking out under an item (a collapsed stack: 1–2) */ peeksOf: (Any) -> Int = { 0 },
-                          /** px the whole list is pushed down (it moves; the edge stays) */ drop: () -> Float = { 0f }): Modifier =
+                          /** px the whole list is pushed down (it moves; the edge stays) */ drop: () -> Float = { 0f },
+                          /** px this item is drawn ABOVE its laid-out place (an expanding stack's top card) */ shift: () -> Float = { 0f },
+                          /** a stack is fanning / folding: layout jumps are animated, not scrolls */ animating: () -> Boolean = { false }): Modifier = composed {
+    // The lazy list reports where an item WILL be, not where animateItem draws it on its way there: expanding a stack
+    // moved the cards below into the edge pile at once while they were still gliding down (they jumped / flashed).
+    // While a stack fans ([animating]), a jump of this item's laid-out place is kept as a lag that springs away on the
+    // list's own spring (M-NC-STACK) — the edge sees the card where it is drawn. Runs outside drawing (no feedback loop).
+    val lag = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(state, key) {
+        var last: Int? = null
+        androidx.compose.runtime.snapshotFlow { state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.offset }
+            .collect { off ->
+                val prev = last; last = off
+                if (off == null || prev == null || off == prev || !animating()) return@collect
+                launch { lag.snapTo(lag.value + (prev - off)); lag.animateTo(0f, Motion.ncStack.spec()) }
+            }
+    }
     graphicsLayer {
         val info = state.layoutInfo
         val items = info.visibleItemsInfo
@@ -1095,10 +1113,11 @@ private fun Modifier.tuck(state: androidx.compose.foundation.lazy.LazyListState,
             val d = depth(it)
             return if (d <= 0f) (it.offset + it.size).toFloat() else limit + peekPx * minOf(d, EDGE_PEEKS)
         }
-        val d = depth(me)
+        val sh = shift()
+        val d = ((me.offset + lag.value - sh + me.size - limit) / step).coerceAtLeast(0f)
         if (d <= 0f) return@graphicsLayer
-        val bottom = shownBottom(me)
-        translationY = bottom - (me.offset + me.size)
+        val bottom = limit + peekPx * minOf(d, EDGE_PEEKS)
+        translationY = bottom - (me.offset - sh + me.size)  // relative to its laid-out place (animateItem adds its own glide)
         val sidePx = NcLayout.side.value * density
         val inset = NcLayout.peekInset.value * density * minOf(d, EDGE_PEEKS)
         scaleX = 1f - 2f * inset / (size.width - 2f * sidePx).coerceAtLeast(1f)
@@ -1117,6 +1136,7 @@ private fun Modifier.tuck(state: androidx.compose.foundation.lazy.LazyListState,
         val fromTop = above?.minOfOrNull { it.top }?.coerceAtLeast(0f) ?: (bottom - me.size - (bottom - me.size))
         clip = true; shape = BandShape(above, size.height, NcLayout.cardCorner.value * density, sidePx, fromTop)
     }
+}
 
 /**
  * The card's rounded shape (inset by [side] like the glass) down to [bottom] (px, local), minus the rounded outline
