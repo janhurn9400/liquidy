@@ -574,6 +574,7 @@ Home-screen paging (recording1, 3 throws) fits M-PAGE 0.37 / 0.90 within 3–4 p
 | Sheet opens (flashlight + camera glyphs tracked) | 12-01 19:51: flicks 9.77 / 12.11 / 15.16 / 17.30 s (3400–4700 pt/s) + from rest 7.29 s | 0.35 / 1.0, **no overshoot** in any | 5.2 pt rms | 0.30 / 0.75 (29.9 pt; overshot 15 pt) |
 | Sheet falls back (released at rest below the threshold) | 12-01 19:51 2.23 s (0.44), 4.77 s (0.47) | 0.35–0.36 / 1.0 = M-NC-CLOSE (0.37 / 0.96: 9.4 / 5.2 pt) | 8.8 / 5.0 pt | — |
 | Open threshold at rest | 12-01 19:51: 0.44, 0.47 fall back, 0.63 opens | 0.55 (midpoint of the bracket) | — | 0.45 |
+| Stack collapse (Show less): cards below move up while it folds | 12-01 00:12 11.69–12.18 s (Instagram card, 146 pt, 120 fps) | 0.55 / 0.88 | 1.2 pt | moved only after the fold settled (≈ 0.7 s later) |
 | Card back from Options / Clear | 12-01 19:51 29.6–29.9 s (text edge per frame, 201 pt) | 0.46 / 0.84 | 0.68 pt rms | 0.2 / 0.95 (M-SWIPE.snap) |
 | Sheet closes (home indicator on the sheet's bottom tracked, 4 quick closes, from the release with its velocity) | NC recording 11.84 / 14.32 / 16.04 / 18.04 s, ≈ 4000 pt/s | 0.37 / 0.96 (single 0.34–0.37 / 0.95–1.0) | 1.06 pt rms | 0.38 / 0.95 (1.9 pt) |
 

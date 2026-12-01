@@ -157,9 +157,14 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         val key = expanded ?: return
         fanKey = key
         scope.launch {
-            fan.animateTo(1f, Motion.ncStackFan.spec())
-            stackMoves()
-            if (expanded == key) expanded = null
+            // the original moves the cards below up WHILE the stack folds [recording 12-01 00:12, 11.69 s: 0.55 / 0.88,
+            // 146 pt, rms 1.2 pt — our M-NC-STACK]: close the gap once the cards are mostly behind the top card instead of
+            // waiting for the fold to settle (that took ≈ 0.7 s before anything below moved)
+            var swapped = false
+            fan.animateTo(1f, Motion.ncStackFan.spec()) {
+                if (!swapped && value >= COLLAPSE_SWAP) { swapped = true; stackMoves(); if (expanded == key) expanded = null }
+            }
+            if (!swapped) { stackMoves(); if (expanded == key) expanded = null }
             fan.snapTo(0f)
             kotlinx.coroutines.delay(FAN_SETTLE_MS); if (expanded == null) fanKey = null
         }
@@ -1536,6 +1541,7 @@ private const val HEADER_FILL = 0.1f    // × / Show less: lighter glass than ar
 private const val HEADER_RIM = 0.16f    // …with a faint light rim
 private const val SHOW_LESS_SP = 13f
 private const val EDGE_STEP = 78f        // pt per peek step at the edge (a card + gap, recording 12-01 #2)
+private const val COLLAPSE_SWAP = 0.75f // fold progress at which the stack closes and the cards below start up
 private const val STACK_MOVE_MS = 800L // a stack's open / close glide (M-NC-STACK ≈ 0.6 s) plus a little
 private const val EDGE_GONE = 2.6f       // steps past the edge where a card has faded out completely
 private const val EDGE_PEEKS = 2f        // cards piled up as peeks at the list's lower edge [recording 12-01 #2, 21.6 s]
