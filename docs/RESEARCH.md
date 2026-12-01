@@ -582,6 +582,9 @@ Not fittable from the recordings: closing (tracking too noisy, M-NC-CLOSE 0.38 /
 | Edit mode reflow (icon back to its slot) | 10-14 19:50 39.52–39.80 s (Watch) | 0.42 / 0.85 | 1.3 pt | 0.40 / 0.90 |
 | Folder open / close | recording1 (earlier fit) | 0.34 / 1.0 | < 1 pt | unchanged |
 | Minus badges appear (edit mode) | recording1 19.38–19.70 s (diameter per frame) | 0.33 / 1.0 | 0.73 pt rms | 0.30 / 0.8 |
+| Minus badges disappear (leaving edit mode) | recording1 22.96–23.17 s | same as appear (0.34 / 1.0) | 0.085 of the size | unchanged (0.33 / 1.0) |
+| Lock flashlight / camera grow while held | NC recording 20.77–21.4 s (width per frame) | 0.31 / 0.56, rest 93.3 pt (×1.59), peak 97.3 | 1.0 pt | 0.3 / 0.7, ×1.65 |
+| Lock flashlight / camera release | NC recording 21.81–22.4 s | 0.26 / 0.48 (undershoot to 53 pt) | 1.0 pt | same spring as grow |
 | Home blur + dim on app open / close | recording9 2.77 / 3.34–3.71 s | blur 0.63 / 1.0 (σ 38 pt), dim 0.36 / 1.0 (46 %), open 0.13 | 1.3 pt / 0.014 | 0.45, 12 pt σ, no dim, off |
 
 Not fittable yet: the app window's flight on closing (Android animates it, not us), picking up / dropping an icon in edit mode (finger covers the icon in

@@ -1436,7 +1436,7 @@ private fun LockButton(modifier: Modifier, on: Boolean, editing: Boolean = false
                 }
                 long.cancel()
                 pull.release()
-                scope.launch { press.animateTo(0f, Motion.ncButton.spec()) }
+                scope.launch { press.animateTo(0f, Motion.ncButtonRelease.spec()) }
             }
         }
         .drawBehind {

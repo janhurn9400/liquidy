@@ -70,7 +70,8 @@ object Motion {
     // M-JIGGLE-STOP — settling when leaving. [ESTIMATED]
     val jiggleStop = iosSpring("M-JIGGLE-STOP", "Jiggle fade out", response = 0.2f, dampingFraction = 1.0f)
 
-    // M-BADGE — minus badges / edit buttons appear: fitted on recording1 19.38–19.70 s (badge diameter per frame, 59.5 fps):
+    // M-BADGE — minus badges / edit buttons appear (and disappear: recording1 22.96–23.17 s, same spring fits with
+    // 0.34 s / 1.0, rms 0.085 of the size, so one spring for both ways): fitted on recording1 19.38–19.70 s (badge diameter per frame, 59.5 fps):
     // grows without overshoot, response 0.33 s critically damped, rms 0.73 pt (its start is hidden below ≈ 3 pt, the
     // fit is stable for starts 19.26–19.33 s) [MEASURED] — was 0.30 / 0.8 with a small overshoot [ESTIMATED]
     val badge = iosSpring("M-BADGE", "Badge appear", response = 0.33f, dampingFraction = 1.0f)
@@ -405,8 +406,11 @@ object Motion {
     // closing: below the rising sheet only the wallpaper; the icons zoom in once it has left (11.77 → 11.9 s)
     val ncUnlockAt = tunable("M-NC.unlockAt", "Home icons zoom in below progress", "Notification Center", 0.12f, 0f, 0.6f) // [MEASURED]
     // stacks expanding / collapsing — not in the recording (no notifications were shown) [ESTIMATED]
-    // flashlight/camera grow while held (58 → 97 pt at 21.0 s) [ESTIMATED timing]
-    val ncButton = iosSpring("M-NC-BUTTON", "Lock button grows while held", response = 0.3f, dampingFraction = 0.7f)
+    // flashlight/camera grow while held: 58.7 → peak 97.3 → rest 93.3 pt, fitted on the NC recording 20.77–21.4 s (button
+    // width per frame, 60 fps): response 0.31 s, damping 0.56, rms 1.0 pt [MEASURED] — was 0.3 / 0.7 [ESTIMATED]
+    val ncButton = iosSpring("M-NC-BUTTON", "Lock button grows while held", response = 0.31f, dampingFraction = 0.56f)
+    // released: 93.3 → undershoot 53 → rest 58.7 pt, 21.81–22.4 s: response 0.26 s, damping 0.48, rms 1.0 pt [MEASURED]
+    val ncButtonRelease = iosSpring("M-NC-BUTTON.release", "Lock button shrinks on release", response = 0.26f, dampingFraction = 0.48f)
     // long press → the face shrinks into the gallery card (0.71×, about the screen centre) [MEASURED] 27.79–28.2 s, rms 0.3 %
     val ncGallery = iosSpring("M-NC-GALLERY", "Lock gallery: shrink", response = 0.33f, dampingFraction = 0.83f)
     // tap on the card → back to full size [MEASURED] 29.18–29.6 s, rms 0.35 %

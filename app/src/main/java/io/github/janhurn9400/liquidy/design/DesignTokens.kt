@@ -607,7 +607,7 @@ object NcLayout {
     val clockAlpha = tunable("T-NC.clockAlpha", "Clock: opacity (glass)", "Notification Center", 0.82f, 0.3f, 1f) // [ESTIMATED]
     val button = tunable("T-NC.button", "Flashlight/camera: diameter", "Notification Center", 58f, 30f, 80f, "pt") // [MEASURED] 176 px at 9.95 s
     val buttonX = tunable("T-NC.buttonX", "Flashlight/camera: centre from the side", "Notification Center", 75f, 30f, 120f, "pt") // [MEASURED] 224 / 226 px
-    val buttonPress = tunable("T-NC.buttonPress", "Flashlight/camera: grows while held", "Notification Center", 1.65f, 1f, 2f, "×") // [MEASURED] 97 / 58 pt at 21.0 s
+    val buttonPress = tunable("T-NC.buttonPress", "Flashlight/camera: grows while held", "Notification Center", 1.59f, 1f, 2f, "×") // [MEASURED] rest 93.3 / 58.7 pt (97 at 21.0 s is the overshoot, M-NC-BUTTON)
     val glyph = tunable("T-NC.glyph", "Flashlight/camera: symbol height", "Notification Center", 25f, 10f, 40f, "pt") // [MEASURED] ≈ 24–26 pt
     // clock digits: rounded, very condensed strokes [MEASURED] 21.0 s ("0" 76 pt wide, stroke ≈ 22 pt, gap 10 pt, colon dots 20 pt)
     val digitW = tunable("T-NC.digitW", "Clock: digit width / height", "Notification Center", 0.32f, 0.2f, 0.6f)
