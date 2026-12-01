@@ -439,6 +439,7 @@ class MainActivity : ComponentActivity() {
         // after an app update Android may leave our notification listener unbound until asked (badges + Notification Center)
         io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeVisible(true)
+        io.github.janhurn9400.liquidy.data.SecureSettings.ensure(this) // root / Shizuku there: "unlock once" for good
         io.github.janhurn9400.liquidy.data.PowerButtonService.keepEnabled(this) // root / Shizuku: back on if Android dropped it
         io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown() // swiped home with the NC open over an app
         resumedAt = android.os.SystemClock.uptimeMillis()

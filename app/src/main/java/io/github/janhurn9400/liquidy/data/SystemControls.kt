@@ -192,10 +192,18 @@ object SystemControls {
     fun toggleAirplane(c: Context) = flip(c, airplane, Settings.ACTION_AIRPLANE_MODE_SETTINGS) { "cmd connectivity airplane-mode ${if (it) "enable" else "disable"}" }
     fun toggleDarkMode(c: Context) = flip(c, darkMode, ACTION_DARK_THEME) { "cmd uimode night ${if (it) "yes" else "no"}" }
     fun toggleBatterySaver(c: Context) = flip(c, batterySaver, Settings.ACTION_BATTERY_SAVER_SETTINGS) { "cmd power set-mode ${if (it) 1 else 0}" }
-    fun toggleLocation(c: Context) = flip(c, location, Settings.ACTION_LOCATION_SOURCE_SETTINGS) { "cmd location set-location-enabled $it" }
+    // "Unlock once" (SecureSettings) switches these two directly, without root / Shizuku running
+    fun toggleLocation(c: Context) {
+        if (SecureSettings.setLocation(c, !location.value)) { location.value = !location.value; recheck(c); return }
+        flip(c, location, Settings.ACTION_LOCATION_SOURCE_SETTINGS) { "cmd location set-location-enabled $it" }
+    }
     fun toggleNfc(c: Context) { if (hasNfc.value) flip(c, nfc, Settings.Panel.ACTION_NFC) { "svc nfc ${if (it) "enable" else "disable"}" } }
     fun toggleDataSaver(c: Context) = flip(c, dataSaver, ACTION_DATA_SAVER) { "cmd netpolicy set restrict-background $it" }
-    fun toggleNightLight(c: Context) = flip(c, nightLight, ACTION_NIGHT_LIGHT) { "settings put secure night_display_activated ${if (it) 1 else 0}" }
+    fun toggleNightLight(c: Context) {
+        val on = !nightLight.value
+        if (SecureSettings.putInt(c, "night_display_activated", if (on) 1 else 0)) { nightLight.value = on; recheck(c); return }
+        flip(c, nightLight, ACTION_NIGHT_LIGHT) { "settings put secure night_display_activated ${if (it) 1 else 0}" }
+    }
 
     /** DND: public API with "Do Not Disturb" access (the user grants it once); else root/Shizuku; else that settings page. */
     fun toggleDnd(c: Context) {

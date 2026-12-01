@@ -542,4 +542,18 @@
     <string name="settings_sec_clock">Uhr</string>
     <string name="settings_stretch_clocks">Alle Uhr-Stile strecken</string>
     <string name="settings_stretch_clocks_footer">Im Original lässt sich beim Bearbeiten nur der erste Uhr-Stil mit dem Griff höher ziehen. Mit dieser Option geht das bei jedem Stil.</string>
+    <string name="plugin_extra_shizuku">Shizuku</string>
+    <string name="plugin_extra_root">Root</string>
+    <string name="tip_title_shizuku">Noch besser mit Shizuku</string>
+    <string name="tip_title_root">Noch besser mit Root</string>
+    <string name="tip_active">Auf diesem Gerät aktiv</string>
+    <string name="tip_cc">Ohne Shizuku oder Root öffnen WLAN, Bluetooth, mobile Daten und Flugmodus Androids eigene Schalter – Android lässt keine App sie umlegen. Mit einem von beiden schaltet das Kontrollzentrum sie sofort und öffnet das Ausschaltmenü.</string>
+    <string name="tip_nc">Funktioniert ohne voll. Damit verschwinden Androids Statussymbole, solange die Mitteilungszentrale über anderen Apps offen ist – nur ihre eigenen bleiben.</string>
+    <string name="tip_vol">Funktioniert ohne voll. Android schaltet Bedienungshilfen nach Updates manchmal ab – damit schaltet Liquidy seinen Dienst sofort wieder ein, und Androids Lautstärkeleiste kommt nie zurück.</string>
+    <string name="tip_shizuku_how">Shizuku ist eine kostenlose App, die du einmal über kabelloses Debugging einrichtest – ganz ohne Root. Nach einem Neustart startest du sie in Shizuku kurz neu. Nachtmodus, Standort und der Bedienungshilfe-Dienst laufen sogar ohne: Liquidy schaltet sie einmal dauerhaft frei.</string>
+    <string name="tip_root_how">Kann dasselbe wie Shizuku und läuft nach jedem Neustart von selbst weiter. Mit Magisk erlaubst du Liquidy einmal, wenn es fragt.</string>
+    <string name="tip_setup">Einrichten</string>
+    <string name="settings_secure">Einmal freischalten</string>
+    <string name="settings_secure_why">Damit schaltet Liquidy Nachtmodus und Standort selbst und hält seinen Bedienungshilfe-Dienst an – dauerhaft, auch nach einem Neustart. Passiert mit Root oder Shizuku von selbst; ohne beides einmal am Computer ausführen (tippen zum Kopieren):\n%1$s</string>
+    <string name="settings_secure_copied">Befehl kopiert</string>
 </resources>

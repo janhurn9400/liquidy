@@ -542,4 +542,18 @@
     <string name="settings_sec_clock">Clock</string>
     <string name="settings_stretch_clocks">Stretch Every Clock Face</string>
     <string name="settings_stretch_clocks_footer">The original lets you stretch only the first clock face taller with the handle when editing. With this on, every face can be stretched.</string>
+    <string name="plugin_extra_shizuku">Shizuku</string>
+    <string name="plugin_extra_root">Root</string>
+    <string name="tip_title_shizuku">Even Better with Shizuku</string>
+    <string name="tip_title_root">Even Better with Root</string>
+    <string name="tip_active">Active on this device</string>
+    <string name="tip_cc">Without Shizuku or root, Wi‑Fi, Bluetooth, mobile data and flight mode open Android’s own switches — Android lets no app flip them. With either one, the Control Center flips them right away and opens the power menu.</string>
+    <string name="tip_nc">Works fully without it. With it, Android’s status icons hide while the Notification Center is open over other apps, so only its own show.</string>
+    <string name="tip_vol">Works fully without it. Android sometimes switches accessibility services off after an update — with it, Liquidy turns its service straight back on, so Android’s volume panel never comes back.</string>
+    <string name="tip_shizuku_how">Shizuku is a free app you set up once over Wireless debugging — no root needed. After a restart, start it again in Shizuku. Night Light, Location and the accessibility service even keep working without it: Liquidy unlocks them once for good.</string>
+    <string name="tip_root_how">Does the same as Shizuku, and keeps working after every restart by itself. With Magisk, allow Liquidy once when it asks.</string>
+    <string name="tip_setup">Set Up</string>
+    <string name="settings_secure">Unlock Once</string>
+    <string name="settings_secure_why">Lets Liquidy switch Night Light and Location itself and keep its accessibility service on — for good, even after a restart. Happens by itself with root or Shizuku; without them, run this once on a computer (tap to copy):\n%1$s</string>
+    <string name="settings_secure_copied">Command copied</string>
 </resources>

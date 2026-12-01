@@ -783,3 +783,29 @@ object VolLayout {
     /** Thin bar's centre along its edge when nothing is set and the device is unknown (0 = top / left). */
     val defaultAlong = tunable("T-VOL.along", "Volume bar: default position along the edge", "Volume", 0.365f, 0f, 1f) // [MEASURED] iPhone 319 / 874 pt
 }
+
+/**
+ * Plugin extras (T-TIP): the small "+ Shizuku" / "+ Root" chips on a plugin's card and the milky Liquid Glass tip
+ * bubble that explains them. [DERIVED] from the settings rows (13 pt secondary text) and the context menu's glass.
+ */
+object PluginTipLayout {
+    const val chipH = 22f          // chip height, pt
+    const val chipPadX = 8f        // inner horizontal padding, pt
+    const val chipGap = 6f         // between chips, pt
+    const val chipGlyph = 12f      // check / plus circle, pt
+    const val chipText = 12f       // sp
+    const val bubbleMaxW = 300f    // pt
+    const val bubbleMargin = 16f   // distance to the screen edges, pt
+    const val bubbleCorner = 30f   // pt (round like the original's popovers)
+    const val bubblePad = 16f      // pt
+    const val arrowW = 18f         // tail base, pt
+    const val arrowH = 9f          // tail height, pt
+    const val gap = 4f             // tail tip ↔ chip, pt
+    const val milk = 0.55f         // white veil inside the glass (milky, text stays readable)
+    const val glassWhite = 0.45f   // the glass's own white tint (on top of its blur)
+    const val glassBlur = 28f      // dp, stronger than the dock's so the backdrop turns milky
+    const val tailAlpha = 0.94f    // the tail is a plain milky fill under the glass edge
+    const val tailEdge = 0.10f     // hairline on the tail so it shows on white cards
+    const val title = 15f          // sp
+    const val body = 14f           // sp
+}

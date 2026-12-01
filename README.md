@@ -68,6 +68,11 @@ The launcher stays lean. **Control Center**, **Notification Center** and **Volum
 *Settings › Plugins* with one tap — no extra app, no store detour. Every plugin is **signed and checked** before it
 loads and always matches your Liquidy version: when Liquidy updates, your plugins follow automatically.
 
+Every plugin works **without root**. Small *+ Shizuku* / *+ Root* tags on each plugin show what they add — tap one
+for a short explanation. With Shizuku or root, Liquidy also **unlocks itself once** (Android's secure-settings
+permission): Night Light, Location and the volume bar's service then keep working after every restart, even when
+Shizuku isn't running. Without either, one `adb` command from *Settings › Permissions › Unlock Once* does the same.
+
 ## Always up to date
 
 *Settings › About* checks GitHub for the newest release, shows what's new and installs it right inside the app —

@@ -388,6 +388,9 @@ object Motion {
     // collapses in ≈ 3 frames (148 → 100 → 40 → 0 px)
     val swipeSnap = iosSpring("M-SWIPE.snap", "Swipe: snap to full width", response = 0.2f, dampingFraction = 0.95f)
     val swipeSettle = iosSpring("M-SWIPE.settle", "Swipe: open / close", response = 0.35f, dampingFraction = 0.9f)
+    // M-TIP — plugin tip bubble grows out of its chip (tail tip) and shrinks back into it. [ESTIMATED] like the
+    // context menu growing out of its icon; no recording of the original's tips yet
+    val tip = iosSpring("M-TIP", "Plugin tip bubble", response = 0.35f, dampingFraction = 0.82f)
     val swipeCollapse = iosSpring("M-SWIPE.collapse", "Swipe: deleted row collapses", response = 0.22f, dampingFraction = 1f)
     // Notification card back from its Options / Clear position: card text tracked per frame (user's recording 12-01
     // 19:51, 29.6–29.9 s, 201 pt back): 0.46 / 0.84, rms 0.68 pt [MEASURED] — was M-SWIPE.snap 0.2 / 0.95 (far too quick)

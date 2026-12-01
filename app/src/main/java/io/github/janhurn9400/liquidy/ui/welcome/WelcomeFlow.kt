@@ -290,6 +290,7 @@ fun WelcomeFlow(isDefaultHome: () -> Boolean, hasRemoteAnimation: Boolean, sampl
                 }
                 }
             }
+            io.github.janhurn9400.liquidy.plugins.PluginTipBubble(onSetup = null) // plugin chips' tip (plugins page)
         }
     }
 }

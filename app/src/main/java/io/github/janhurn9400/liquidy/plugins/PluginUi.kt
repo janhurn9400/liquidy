@@ -269,6 +269,8 @@ fun PluginShowcase(id: String, cardColor: Color, compact: Boolean = false, onAct
                 val size = PluginRepo.available[id]?.size?.takeIf { it > 0 }
                 if (size != null && id !in PluginInstaller.bundled) BasicText(android.text.format.Formatter.formatShortFileSize(LocalContext.current, size),
                     Modifier.padding(top = 2.dp), style = TextStyle(fontFamily = Inter, fontSize = 12.sp, color = GREY))
+                // what root / Shizuku add (tap → glass tip bubble, PluginTipBubble)
+                PluginExtraChips(id, Modifier.padding(top = 8.dp))
             }
             // built in (debug / Play): on/off switch; otherwise the animated store button
             if (id in PluginInstaller.bundled) PluginAction(id) else GetButton(id, onActivated)

@@ -162,6 +162,7 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
             }
             // Duo: status symbols + round glass button in the right column; otherwise button top right
             CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+                io.github.janhurn9400.liquidy.plugins.PluginTipBubble(onSetup = { selected = Category.Permissions })
                 if (duo && OwnStatusBar.enabled) {
                     val info by io.github.janhurn9400.liquidy.data.rememberStatusInfo()
                     // the Control Center takes over this status column while it is visible (one set of symbols, black → white)
@@ -483,6 +484,17 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     Divider()
                     PermissionRow(stringResource(R.string.settings_power_button), power, stringResource(R.string.settings_power_button_why)) {
                         open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    }
+                    Divider()
+                    // "Unlock once" (data/SecureSettings): root / Shizuku grant it, else the adb command is copied
+                    val secure = remember(tick) { io.github.janhurn9400.liquidy.data.SecureSettings.granted(context) }
+                    val cmd = io.github.janhurn9400.liquidy.data.SecureSettings.adbCommand(context)
+                    PermissionRow(stringResource(R.string.settings_secure), secure, stringResource(R.string.settings_secure_why, cmd)) {
+                        if (via == io.github.janhurn9400.liquidy.data.Privileged.Via.None || !io.github.janhurn9400.liquidy.data.SecureSettings.grant(context)) {
+                            context.getSystemService(android.content.ClipboardManager::class.java)
+                                ?.setPrimaryClip(android.content.ClipData.newPlainText("adb", cmd))
+                            android.widget.Toast.makeText(context, R.string.settings_secure_copied, android.widget.Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
 }

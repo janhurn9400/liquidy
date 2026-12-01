@@ -72,12 +72,17 @@ class PowerButtonService : AccessibilityService() {
                 val list = android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
                     .orEmpty().split(':').filter { it.isNotBlank() && !it.equals(ours, true) }
                 val all = (list + ours).joinToString(":")
+                // "Unlock once" (SecureSettings): Liquidy writes it itself — no root / Shizuku needed any more
+                if (SecureSettings.putString(app, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, all)) {
+                    SecureSettings.putInt(app, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                    android.util.Log.i("PowerButtonService", "switched back on via the secure-settings permission"); return
+                }
                 if (Privileged.run("settings put secure enabled_accessibility_services '$all'"))
                     Privileged.run("settings put secure accessibility_enabled 1")
                 android.util.Log.i("PowerButtonService", "switched back on via ${Privileged.via}")
             }
             ShizukuShell.refresh()
-            if (Privileged.via != Privileged.Via.None) switchOn()
+            if (SecureSettings.granted(app) || Privileged.via != Privileged.Via.None) switchOn()
             else RootShell.probe { ok -> if (ok) switchOn() } // Magisk answers a remembered "allow" without a prompt
         }
 
