@@ -20,7 +20,7 @@ W, H = 1600 * K, 800 * K
 R = 56 * K                  # card corner
 # Glass Art options (see GlassArtActivity): centre, digit height, refraction zone (pt), clear ↔ frosted
 # a big, thin 27 in the background behind the title and the device, over the plain white / dark gradient (user 12-02)
-GLASS = dict(cx=0.60, cy=0.5, cap=0.80, zone=16.0, glass=1.0, weight=0.3)
+GLASS = dict(cx=0.68, cy=0.5, cap=0.80, zone=16.0, glass=1.0, weight=0.3)  # clear of the title's y
 DEVICE = dict(x=930, w=610)   # framed home screen in front, on the right (card pt)
 
 
@@ -101,21 +101,9 @@ def hero(dark, out, tmp):
     device(bg, dark)
     d = ImageDraw.Draw(bg)
     ink = (255, 255, 255) if dark else (12, 12, 16); sub = (172, 172, 180) if dark else (70, 70, 78)
-    d.text((96 * K, 150 * K), 'Liquidy', font=font(150 * K, 800), fill=ink)
-    d.text((102 * K, 360 * K), 'The iOS 27 home screen,', font=font(46 * K, 500), fill=sub)
-    d.text((102 * K, 418 * K), 'rebuilt for Android.', font=font(46 * K, 500), fill=sub)
-    chips = ['Liquid Glass', 'Notification Center', 'Control Center', 'Volume']
-    x, y = 102 * K, 530 * K
-    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ld = ImageDraw.Draw(layer); pos = []
-    for c in chips:
-        f = font(28 * K, 600); tw = d.textlength(c, font=f)
-        if x + tw + 44 * K > 800 * K: x = 102 * K; y += 72 * K
-        ld.rounded_rectangle((x, y, x + tw + 44 * K, y + 56 * K), 28 * K,
-                             fill=(255, 255, 255, 34) if dark else (255, 255, 255, 170),
-                             outline=(255, 255, 255, 60) if dark else (255, 255, 255, 230), width=2 * K)
-        pos.append((x, y, c, f)); x += tw + 44 * K + 14 * K
-    bg.alpha_composite(layer); d = ImageDraw.Draw(bg)
-    for x, y, c, f in pos: d.text((x + 22 * K, y + 11 * K), c, font=f, fill=ink)
+    d.text((96 * K, 220 * K), 'Liquidy', font=font(150 * K, 800), fill=ink)
+    d.text((102 * K, 430 * K), 'The iOS 27 home screen,', font=font(46 * K, 500), fill=sub)
+    d.text((102 * K, 488 * K), 'rebuilt for Android.', font=font(46 * K, 500), fill=sub)
     bg.putalpha(rr_mask((W, H), (0, 0, W - 1, H - 1), R))
     bg.resize((1600, 800), Image.LANCZOS).save(out, 'WEBP', quality=90, method=6)
 
