@@ -102,7 +102,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.layout.layout
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Notification Center state (RESEARCH "Notification Center", M-NC). [progress] = the sheet's bottom edge / screen
@@ -440,6 +442,10 @@ fun NotificationCenter(
         for (i in 0 until idx) sum += (itemSizes[i] ?: 0) + NcLayout.gap.value * density
         return sum + listState.firstVisibleItemScrollOffset
     }
+    // a clock stretched with the handle is pushed smaller by the list scrolling up, down to its normal height; only then
+    // does it move up with the list [user's iPhone recording 12-01 11:48, 9.5–13 s]. The date stays meanwhile.
+    val clockStretchPx = NcLayout.clockHeight.value * density *
+        (style.heightFor(style.font, style.height) - NcLayout.clockHMinScale.value).coerceAtLeast(0f)
     val p = { model.progress.value }
     // how far the NC's own wallpaper covers the sheet (M-NC.cover): 0 while it is clear glass, 1 once arrived
     val sheetCover = { if (model.covered) 1f else ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f) }
@@ -601,7 +607,8 @@ fun NotificationCenter(
                         val cv = sheetCover()
                         if (cv > 0f) drawImage(wallpaper, alpha = cv)
                     }
-                }), scroll = ::listScrollPx) {
+                }), scroll = { (listScrollPx() - clockStretchPx).coerceAtLeast(0f) },
+                shrink = { listScrollPx().coerceIn(0f, clockStretchPx) }) {
                 // fades with the sheet: in from ≈ ⅓ of the pull, full at ≈ ¾ (M-NC.clockFrom / clockTo)
                 val pull = ((p() - Motion.ncClockFrom.value) / (Motion.ncClockTo.value - Motion.ncClockFrom.value)).coerceIn(0f, 1f)
                 if (model.editing) 1f else pull
@@ -610,7 +617,7 @@ fun NotificationCenter(
             if (!model.editing) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalCardsOverLive provides !model.covered) {
-                    NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt)
+                    NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt, clockStretchPx)
                 }
             }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * g()).coerceIn(0f, 1f) }) { BottomButtons(model, density) }
@@ -693,7 +700,9 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
                          /** draws what really lies behind the clock (sheet coordinates); null = the wallpaper only */
                          behind: (DrawScope.() -> Unit)? = null,
                          /** px the notification list has scrolled up: clock + date move up with it (recording 12-01, 20.2 s) */
-                         scroll: () -> Float = { 0f }, alpha: () -> Float) {
+                         scroll: () -> Float = { 0f },
+                         /** px the stretched clock is pushed smaller by the list (its bottom moves up, the top stays) */
+                         shrink: () -> Float = { 0f }, alpha: () -> Float) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000L - now % 1000L) } }
     val context = LocalContext.current
@@ -710,11 +719,18 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
     val style = io.github.janhurn9400.liquidy.data.LockStyle
     val clockTop = NcLayout.clockTop.value * density
     val avail = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
+    // handle height minus what the list pushes away; the glass mask follows it in SHRINK_STEP_PT steps (rebuilt only
+    // while the clock is being squeezed, not while it scrolls)
+    val clockH = NcLayout.clockHeight.value * density
+    // the latest lambda: it carries the current stretch (the first one captured the style before it was loaded)
+    val shrinkNow by androidx.compose.runtime.rememberUpdatedState(shrink)
+    val shrinkSteps by remember { androidx.compose.runtime.derivedStateOf { (shrinkNow() / density / SHRINK_STEP_PT).roundToInt() } }
+    fun heightNow(shrinkPx: Float) = style.height - shrinkPx / clockH
     // Glass: the digits become a mask + height field once per minute / style change, then one shader per frame
-    val glassMask = remember(time, style.font, style.weight, style.solid, style.height, screenW, screenH) {
+    val glassMask = remember(time, style.font, style.weight, style.solid, style.height, screenW, screenH, shrinkSteps) {
         if (style.solid) null else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
-            drawLockClock(time, measurer, density, screenW / 2, clockTop, NcLayout.clockHeight.value * density, avail,
-                colour = Color.White, solid = true)
+            drawLockClock(time, measurer, density, screenW / 2, clockTop, clockH, avail,
+                colour = Color.White, solid = true, heightScale = heightNow(shrinkSteps * SHRINK_STEP_PT * density))
         }
     }
     val glassShader = remember { GlassClockShader() }
@@ -728,7 +744,7 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
         // clock in the chosen face: Liquid Glass refracting the wallpaper, or solid colour (LockStyle)
         val m = glassMask
         if (m != null) { if (behind == null) with(glassShader) { drawGlassClockShader(m, wallpaper, wallTop() + scroll(), style.tone, style.clockColour, density) } }
-        else drawLockClock(time, measurer, density, size.width / 2, clockTop, NcLayout.clockHeight.value * density, avail)
+        else drawLockClock(time, measurer, density, size.width / 2, clockTop, clockH, avail, heightScale = heightNow(shrink()))
     }
     // glass clock over what really lies behind: a layer drawing it, refracted through the digits (RenderEffect)
     val m = glassMask
@@ -749,6 +765,8 @@ private fun NotificationList(
     iconFor: (String, UserHandle) -> ImageBitmap?,
     listTopPt: Float,
     listBottomPt: Float? = null,
+    /** px the list must be able to scroll even when it is short: room to push a stretched clock down to normal */
+    pushRoomPx: Float = 0f,
 ) {
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -923,6 +941,21 @@ private fun NotificationList(
                         }
                     }
                 }
+            }
+            // a short list still scrolls far enough to push a stretched clock down to its normal height (the original
+            // does it with any number of notifications [recording 12-01 11:48, 4.5 s])
+            if (pushRoomPx > 0f && stacks.isNotEmpty()) item(key = "room") {
+                androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().layout { m, c ->
+                    val info = listState.layoutInfo
+                    val others = info.visibleItemsInfo.filter { it.key != "room" }
+                    val h = if (others.size < info.totalItemsCount - 1) 0f else {
+                        val content = others.sumOf { it.size } + NcLayout.gap.value * density * others.size
+                        val avail = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
+                        (pushRoomPx - (content - avail)).coerceAtLeast(0f)
+                    }
+                    val p = m.measure(c.copy(minHeight = 0, maxHeight = h.roundToInt()))
+                    layout(p.width, h.roundToInt()) { p.place(0, 0) }
+                })
             }
         }
         options?.let { list -> OptionsMenu(list, wallpaper, onDismiss = { options = null }) }
@@ -1474,3 +1507,5 @@ internal fun sheetCornerPx(view: android.view.View, density: Float): Float {
  */
 internal fun galleryScaleFor(sheetHeightPt: Float): Float =
     minOf(NcLayout.galleryScale.value, (sheetHeightPt - 2 * NcLayout.galleryMargin.value) / sheetHeightPt).coerceAtLeast(0.3f)
+
+private const val SHRINK_STEP_PT = 1f // glass clock mask rebuilt per this much squeeze
