@@ -352,7 +352,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         // while it springs down [MEASURED user's iPhone 12-01 23:13, 6 pulls: 0.9 → 0.2 in one frame after release]
         if (coverFade.targetValue < 1f) scope.launch {
             coverFade.animateTo(1f, androidx.compose.animation.core.tween(
-                (Motion.ncCoverFade.value * (1f - coverFade.value)).toInt(), easing = androidx.compose.animation.core.LinearEasing))
+                (Motion.ncHomeOut.value * (1f - coverFade.value)).toInt(), easing = androidx.compose.animation.core.LinearEasing))
             if (covered) homeHidden = true
         }
         scope.launch {
@@ -488,7 +488,7 @@ fun NotificationCenter(
     // while pulled the home fades with the sheet's last stretch (M-NC.cover); once arrived the rest fades on its own clock
     val sheetCover = {
         val ramp = ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f)
-        maxOf(ramp, model.coverFade.value)
+        if (model.coverFade.value > 0f) 1f else ramp
     }
     // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
     // the sheet's bottom corners snap into the display's own rounded corners like on the original: the radius the
@@ -608,6 +608,20 @@ fun NotificationCenter(
                     val cover = sheetCover()
                     if (cover > 0f) {
                         translate(0f, -ty) { drawImage(wallpaper, alpha = cover) }
+                    }
+                    // released to open: inside the sheet the home zooms out of the screen centre towards the viewer
+                    // while it fades, over the lock wallpaper (M-NC.homeOut, measured frame by frame 12-01 23:13)
+                    val z = model.coverFade.value
+                    if (z > 0f && z < 1f && !model.homeHidden) {
+                        val t = z * Motion.ncHomeOut.value / 1000f
+                        val a = kotlin.math.exp(-t / (Motion.ncHomeOutTau.value / 1000f))
+                        val sc = 1f + Motion.ncHomeOutScale.value *
+                            Math.pow((t / (Motion.ncHomeOutScaleAt.value / 1000f)).toDouble(), HOME_OUT_EXP).toFloat()
+                        if (a > 0.01f) translate(0f, -ty) {
+                            drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { alpha = a })
+                            withTransform({ scale(sc, sc, Offset(size.width / 2, size.height / 2)) }) { drawBackdrop() }
+                            drawContext.canvas.restore()
+                        }
                     }
                     if (overApp && cover < 1f) {
                         // over an app: a faint grey veil, and a white wash towards the edge (T-NC.appVeil / wash…)
@@ -1653,3 +1667,5 @@ internal fun galleryScaleFor(sheetHeightPt: Float): Float =
     minOf(NcLayout.galleryScale.value, (sheetHeightPt - 2 * NcLayout.galleryMargin.value) / sheetHeightPt).coerceAtLeast(0.3f)
 
 private const val SHRINK_STEP_PT = 1f // glass clock mask rebuilt per this much squeeze
+
+private const val HOME_OUT_EXP = 1.8 // the home's zoom accelerates: scale − 1 ∝ t^1.8 [MEASURED fit 12-01 23:13]

@@ -619,3 +619,9 @@ sheet's tint and clock over it — no fade with the pull). As soon as the finger
 ≈ 2 frames (0.9 → 0.2 → 0.12) wherever the sheet is (edge 270 pt above rest at 1.05 s, 550 pt at 3.80 s, 220 pt at
 19.05 s); the lock wallpaper fills the sheet while it springs down. → M-NC.coverFade 33 ms from release (show()),
 replacing the 0.31 s fade after arriving (fitted on 11-30 13.48 s, which mixed the sheet's edge into the region).
+
+Frame by frame (same recording, model frame = a·zoom(home, s about the screen centre) + (1 − a)·lock, fitted per frame,
+4 pulls agree): after release the home inside the sheet zooms out towards the viewer while fading — scale 1 → 1.07 →
+1.33 → 1.75 → 2.15, alpha 1 → 0.63 → 0.25 → 0.15 → 0 in the first four 60 fps frames; below the sheet's edge the home
+stays as it is. → M-NC.homeOut (120 ms), homeOutTau 30 ms (alpha = e^(−t/τ)), homeOutScale 1.15 at 67 ms with
+scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0.33 / 0.19 / 0.11).

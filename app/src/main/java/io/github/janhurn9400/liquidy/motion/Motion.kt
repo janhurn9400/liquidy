@@ -414,7 +414,13 @@ object Motion {
     val ncCommit = tunable("M-NC.commit", "Opens from progress", "Notification Center", 0.55f, 0.1f, 0.9f)
     // the home stays visible through the sheet while it moves and is gone in ≈ 2 frames as the sheet arrives (10.44–10.47 s)
     val ncCover = tunable("M-NC.cover", "Home hidden from progress", "Notification Center", 0.93f, 0.5f, 1f) // [MEASURED]
-    val ncCoverFade = tunable("M-NC.coverFade", "Home disappears once released to open", "Notification Center", 33f, 0f, 800f, "ms") // [MEASURED 12-01 23:13, 6 pulls: ≈ 2 frames after release, at any sheet position]
+    // released to open, inside the sheet the home zooms out of the screen centre while it fades over the lock wallpaper
+    // [MEASURED frame by frame, user's iPhone 12-01 23:13, 4 pulls: scale 1 → 1.07 → 1.33 → 1.75 → 2.15, alpha
+    // 1 → 0.63 → 0.25 → 0.15 → 0 per 60 fps frame after release]
+    val ncHomeOut = tunable("M-NC.homeOut", "Release: home zoom-out lasts", "Notification Center", 120f, 20f, 500f, "ms")
+    val ncHomeOutTau = tunable("M-NC.homeOutTau", "Release: home fades with time constant", "Notification Center", 30f, 5f, 200f, "ms")
+    val ncHomeOutScale = tunable("M-NC.homeOutScale", "Release: home grows by", "Notification Center", 1.15f, 0f, 4f, "×")
+    val ncHomeOutScaleAt = tunable("M-NC.homeOutScaleAt", "Release: … reached after", "Notification Center", 67f, 10f, 300f, "ms")
     // the clock fades with the sheet: in from ≈ ⅓ of the pull, full at ≈ ¾; closing likewise gone below ≈ 40 %
     // (over an app, 2026-11-30, opening 1.0–2.5 s / closing 29–36 s) [MEASURED visually]
     val ncClockFrom = tunable("M-NC.clockFrom", "Clock appears from progress", "Notification Center", 0.35f, 0f, 1f)
