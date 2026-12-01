@@ -49,7 +49,11 @@ android {
     // Play: no in-app APK updates → drop REQUEST_INSTALL_PACKAGES (Play restricts it) via an overlay manifest
     if (play) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     if (play) pluginSources.forEach { sourceSets.getByName("main").kotlin.srcDir(it) }
-    else if ((findProperty("bundlePlugins") as String?)?.toBoolean() != false) pluginSources.forEach { sourceSets.getByName("debug").kotlin.srcDir(it) }
+    else if ((findProperty("bundlePlugins") as String?)?.toBoolean() != false) {
+        pluginSources.forEach { sourceSets.getByName("debug").kotlin.srcDir(it) }
+        // "Glass Art" (README artwork with the Notification Center's glass clock) needs the plugin sources
+        sourceSets.getByName("debug").kotlin.srcDir("src/glassart/java")
+    }
 }
 
 dependencies {

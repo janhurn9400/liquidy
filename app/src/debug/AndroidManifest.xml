@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/network_security_debug" />
+    <application android:networkSecurityConfig="@xml/network_security_debug">
+        <!-- "Glass Art": README / store artwork from the app's real Liquid Glass (tuning/GlassArtActivity), debug only -->
+        <activity android:name=".tuning.GlassArtActivity" android:label="Glass Art" android:exported="true"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:screenOrientation="unspecified">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

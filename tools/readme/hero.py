@@ -1,9 +1,13 @@
-"""README hero (docs/media/hero-light.webp + hero-dark.webp): a rounded card with a soft gradient, a big "27" in REAL
-Liquid Glass — rendered by the app itself (tuning/GlassTextRenderer = the About banner's ShapeGlass shader, so the
-refraction is the app's own, not a painted imitation) — the title on the left and the framed home screen on the right.
+"""README hero (docs/media/hero-light.webp + hero-dark.webp): a rounded card with a soft gradient, a big "27" in real
+glass — drawn by the app's "Glass Art" tool (tuning/GlassArtActivity) exactly like the Notification Center's glass clock
+(Rounded face, the clearest glass, a wide refraction zone), so the refraction is the app's own — the title on the left
+a big thin glass 27 in the
+background (over a plain white / dark colour gradient) and the framed home screen in front on the right.
 
-Needs the emulator running with a debug build installed (tools/emulator-install.sh). Run from the repo root:
+Needs the emulator with a debug build that has the plugins compiled in (Glass Art uses the clock's code):
+    ./gradlew :app:assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk
     python3 tools/readme/hero.py
+(afterwards tools/emulator-install.sh puts the usual download-plugins build back)
 """
 import os, subprocess, sys, tempfile, time
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -14,9 +18,10 @@ FILES = '/sdcard/Android/data/io.github.janhurn9400.liquidy/files'
 K = 2                       # render scale
 W, H = 1600 * K, 800 * K
 R = 56 * K                  # card corner
-# the glass digits: centre (share of the card), cap height (share of its height), refraction zone (share of the cap
-# height), thickness, weight — 0.10 / 2.4 / 800 bends the gradient visibly; 0.14 / 3.2 already shows a ridge at the 7
-GLASS = dict(gx=0.525, gy=0.5, gcap=0.72, grefr=0.10, gthick=2.4, gweight=800)
+# Glass Art options (see GlassArtActivity): centre, digit height, refraction zone (pt), clear ↔ frosted
+# a big, thin 27 in the background behind the title and the device, over the plain white / dark gradient (user 12-02)
+GLASS = dict(cx=0.60, cy=0.5, cap=0.80, zone=16.0, glass=1.0, weight=0.3)
+DEVICE = dict(x=930, w=610)   # framed home screen in front, on the right (card pt)
 
 
 def font(size, weight, opsz=32):
@@ -43,28 +48,38 @@ def background(dark):
     return bg.convert('RGB')
 
 
+def device(bg, dark):
+    """The framed home screen in front, on the right."""
+    dev = Image.open('docs/media/framed/home.webp').convert('RGBA')
+    dw = DEVICE['w'] * K; dev = dev.resize((dw, round(dw * dev.height / dev.width)), Image.LANCZOS)
+    dx, dy = DEVICE['x'] * K, (H - dev.height) // 2
+    sh, pad = shadow(dev, 34 * K, .45 if dark else .30)
+    bg.alpha_composite(sh, (dx - pad, dy - pad + 22 * K)); bg.alpha_composite(dev, (dx, dy))
+
+
 def adb(*a, **kw):
     return subprocess.run([ADB, '-e', *a], capture_output=True, text=True, **kw)
 
 
 def glass_27(bg, tmp):
-    """Pushes [bg], lets the app render the glass digits over it, returns the result."""
+    """Pushes [bg], lets Glass Art draw the glass "27" over it, returns the card at the render size."""
     src, dst = os.path.join(tmp, 'bg.png'), os.path.join(tmp, 'glass.png')
     bg.save(src)
     adb('push', src, f'{FILES}/bg.png'); adb('shell', 'rm', '-f', f'{FILES}/glass.png')
-    args = ['--es', 'glasstext', '27']
+    adb('shell', 'am', 'force-stop', 'io.github.janhurn9400.liquidy')
+    args = ['--ez', 'export', 'true']
     for k, v in GLASS.items():
-        args += ['--ei' if isinstance(v, int) else '--ef', k, str(v)]
-    adb('shell', 'am', 'start', '-n', 'io.github.janhurn9400.liquidy/.MainActivity', *args)
+        args += ['--ef', k, str(v)]
+    adb('shell', 'am', 'start', '-W', '-n', 'io.github.janhurn9400.liquidy/.tuning.GlassArtActivity', *args)
     for _ in range(60):
         time.sleep(1)
         if adb('shell', 'ls', f'{FILES}/glass.png').returncode == 0:
             break
     else:
-        sys.exit('the app did not render the glass digits (debug build installed? see logcat -s GlassText)')
+        sys.exit('Glass Art did not export (debug build with plugins installed? see logcat -s GlassArt)')
     time.sleep(1)
     adb('pull', f'{FILES}/glass.png', dst)
-    return Image.open(dst).convert('RGBA')
+    return Image.open(dst).convert('RGBA').resize((W, H), Image.LANCZOS)
 
 
 def rr_mask(size, box, r):
@@ -80,7 +95,10 @@ def shadow(im, blur, op):
 
 
 def hero(dark, out, tmp):
-    bg = glass_27(background(dark), tmp)
+    back = background(dark)
+    glass_27(back, tmp)   # the first export after a start sometimes comes out at the wrong size: render twice
+    bg = glass_27(back, tmp)
+    device(bg, dark)
     d = ImageDraw.Draw(bg)
     ink = (255, 255, 255) if dark else (12, 12, 16); sub = (172, 172, 180) if dark else (70, 70, 78)
     d.text((96 * K, 150 * K), 'Liquidy', font=font(150 * K, 800), fill=ink)
@@ -98,12 +116,6 @@ def hero(dark, out, tmp):
         pos.append((x, y, c, f)); x += tw + 44 * K + 14 * K
     bg.alpha_composite(layer); d = ImageDraw.Draw(bg)
     for x, y, c, f in pos: d.text((x + 22 * K, y + 11 * K), c, font=f, fill=ink)
-    # the framed home screen, fully in view on the right
-    dev = Image.open('docs/media/framed/home.webp').convert('RGBA')
-    dw = 620 * K; dev = dev.resize((dw, round(dw * dev.height / dev.width)), Image.LANCZOS)
-    dx, dy = 920 * K, (H - dev.height) // 2
-    sh, pad = shadow(dev, 34 * K, .45 if dark else .30)
-    bg.alpha_composite(sh, (dx - pad, dy - pad + 22 * K)); bg.alpha_composite(dev, (dx, dy))
     bg.putalpha(rr_mask((W, H), (0, 0, W - 1, H - 1), R))
     bg.resize((1600, 800), Image.LANCZOS).save(out, 'WEBP', quality=90, method=6)
 
