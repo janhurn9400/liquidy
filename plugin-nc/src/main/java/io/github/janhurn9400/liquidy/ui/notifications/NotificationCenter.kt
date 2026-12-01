@@ -140,7 +140,14 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     /** Stack fanning out (1 = cards still behind the top card → 0 = in place) and whose (M-NC-STACK.fan). */
     val fan = Animatable(0f)
     var fanKey by mutableStateOf<String?>(null)
+    /**
+     * Until this uptime (ms) the list's layout jumps come from a stack opening / closing — the edge pile then follows the
+     * cards' glide (tuck). Only that short window: while a stack merely stays open, scrolling must not lag behind.
+     */
+    var stackMovingUntil = 0L
+    private fun stackMoves() { stackMovingUntil = android.os.SystemClock.uptimeMillis() + STACK_MOVE_MS }
     fun expand(key: String) {
+        stackMoves()
         fanKey = key
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { fan.snapTo(1f); fan.animateTo(0f, Motion.ncStackFan.spec()) }
         expanded = key
@@ -151,6 +158,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         fanKey = key
         scope.launch {
             fan.animateTo(1f, Motion.ncStackFan.spec())
+            stackMoves()
             if (expanded == key) expanded = null
             fan.snapTo(0f)
             kotlinx.coroutines.delay(FAN_SETTLE_MS); if (expanded == null) fanKey = null
@@ -913,7 +921,7 @@ private fun NotificationList(
             if (stacks.isNotEmpty()) item(key = "section") {
                 // pushed down, the header goes soft and fades (4.2–5.2 s)
                 SectionHeader(Modifier.animateItem(placementSpec = Motion.ncStack.spec())
-                    .tuck(listState, "section", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { model.fanKey != null }).graphicsLayer {
+                    .tuck(listState, "section", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { android.os.SystemClock.uptimeMillis() < model.stackMovingUntil }).graphicsLayer {
                     // the header stays sharp while the list moves and goes blurry + clear only as its first card reaches the
                     // lower edge — gone before that card is [recording 12-01, 1.05–1.3 s; coming in 18.55–18.87 s]
                     val k = (firstCardEdge() / HEADER_FADE_DEPTH).coerceIn(0f, 1f)
@@ -942,7 +950,7 @@ private fun NotificationList(
                     }
                     item(key = "h:$key") {
                         StackHeader(list.first().appLabel, Modifier.animateItem(placementSpec = Motion.ncStack.spec())
-                            .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { model.fanKey != null })
+                            .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { android.os.SystemClock.uptimeMillis() < model.stackMovingUntil })
                             .graphicsLayer { if (model.fanKey == key) alpha = 1f - model.fan.value }
                             .gather(listState, "h:$key", firstCardKey, density, { listGather() }),
                             onLess = { model.collapse() },
@@ -956,7 +964,7 @@ private fun NotificationList(
                             Box(Modifier.zIndex(zi)
                                 .animateItem(placementSpec = if (fanning && isTop) null else Motion.ncStack.spec(), fadeInSpec = null, fadeOutSpec = null)
                                 .tuck(listState, n.key, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density },
-                                    shift = { if (isTop) headerShift() else 0f }, animating = { model.fanKey != null })
+                                    shift = { if (isTop) headerShift() else 0f }, animating = { android.os.SystemClock.uptimeMillis() < model.stackMovingUntil })
                                 .graphicsLayer { if (isTop) translationY = -headerShift() }
                                 .gather(listState, n.key, firstCardKey, density, { listGather() })
                                 .gather(listState, n.key, stackFirst, density, { if (model.fanKey == key) model.fan.value else 0f }, headerShift)) {
@@ -970,7 +978,7 @@ private fun NotificationList(
                     val zi = z; z -= 1f
                     item(key = stackFirst) {
                         Box(Modifier.zIndex(zi).animateItem(placementSpec = if (model.fanKey == key) null else Motion.ncStack.spec(), fadeInSpec = null)
-                            .tuck(listState, stackFirst, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { model.fanKey != null })
+                            .tuck(listState, stackFirst, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }, animating = { android.os.SystemClock.uptimeMillis() < model.stackMovingUntil })
                             .gather(listState, stackFirst, firstCardKey, density, { listGather() })) {
                             // a collapsed stack swipes as a whole: Clear All removes the app's notifications
                             val behind = (list.size - 1).coerceAtMost(2)
@@ -1528,6 +1536,7 @@ private const val HEADER_FILL = 0.1f    // × / Show less: lighter glass than ar
 private const val HEADER_RIM = 0.16f    // …with a faint light rim
 private const val SHOW_LESS_SP = 13f
 private const val EDGE_STEP = 78f        // pt per peek step at the edge (a card + gap, recording 12-01 #2)
+private const val STACK_MOVE_MS = 800L // a stack's open / close glide (M-NC-STACK ≈ 0.6 s) plus a little
 private const val EDGE_GONE = 2.6f       // steps past the edge where a card has faded out completely
 private const val EDGE_PEEKS = 2f        // cards piled up as peeks at the list's lower edge [recording 12-01 #2, 21.6 s]
 private const val LIST_IN_SCALE = 0.88f  // [MEASURED] card 156 vs 178 px wide at 18.53 s, recording 12-01 #2
