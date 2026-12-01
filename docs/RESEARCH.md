@@ -571,7 +571,10 @@ Home-screen paging (recording1, 3 throws) fits M-PAGE 0.37 / 0.90 within 3–4 p
 | Stack expands: cards below move 146 pt | 12-01 00:12 9.80–10.4 s | 0.59 / 0.83 | 4.2 pt | 0.40 / 0.86 |
 | Stack expands: card fans out of the stack | same | 0.60 / 0.90 | 0.4 pt | 0.36 / 0.90 |
 
-Not fittable from the recordings: closing (tracking too noisy, M-NC-CLOSE 0.38 / 0.95 kept), swipe left / snap back
+| Sheet closes (home indicator on the sheet's bottom tracked, 4 quick closes, from the release with its velocity) | NC recording 11.84 / 14.32 / 16.04 / 18.04 s, ≈ 4000 pt/s | 0.37 / 0.96 (single 0.34–0.37 / 0.95–1.0) | 1.06 pt rms | 0.38 / 0.95 (1.9 pt) |
+
+Not fittable from the recordings: the open / fall-back thresholds (M-NC.commit / flick — every pull in the recordings
+is either a quick flick or finger-driven to the end, none falls back on its own), swipe left / snap back
 (finger-driven the whole time in 12-01 00:12 14–21 s — needs a recording with a quick release).
 
 ### Home screen — per-frame fits (2026-12-01)

@@ -394,7 +394,10 @@ object Motion {
     val nc = iosSpring("M-NC", "Notification Center open", response = 0.30f, dampingFraction = 0.75f)
     // the edge refraction relaxes once the sheet has covered, instead of stopping on the last frame (user 12-01)
     val ncLensOut = iosSpring("M-NC.lensOut", "Notification Center: edge refraction fades after arriving", response = 0.45f, dampingFraction = 1f) // [ESTIMATED]
-    val ncClose = iosSpring("M-NC-CLOSE", "Notification Center close", response = 0.38f, dampingFraction = 0.95f) // [MEASURED] 11.60–11.76 s, rms 0.4 pt
+    // closing: home indicator riding on the sheet's bottom tracked per frame in 4 quick closes (NC recording 11.8 / 14.3 /
+    // 16.0 / 18.0 s, released at ≈ 4000 pt/s), fitted from the release with the finger's velocity: 0.37 / 0.96, rms 1.06 pt
+    // (single closes 0.34–0.37 / 0.95–1.0) [MEASURED] — was 0.38 / 0.95 (rms 1.9 pt on the same data)
+    val ncClose = iosSpring("M-NC-CLOSE", "Notification Center close", response = 0.37f, dampingFraction = 0.96f)
     val ncFlick = tunable("M-NC.flick", "Opens/closes from velocity", "Notification Center", 300f, 50f, 1500f, "pt/s") // [ESTIMATED]
     val ncCommit = tunable("M-NC.commit", "Opens from progress", "Notification Center", 0.45f, 0.1f, 0.9f) // [ESTIMATED]
     // the home stays visible through the sheet while it moves and is gone in ≈ 2 frames as the sheet arrives (10.44–10.47 s)
