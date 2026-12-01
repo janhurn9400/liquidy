@@ -20,7 +20,8 @@ W, H = 1600 * K, 800 * K
 R = 56 * K                  # card corner
 # Glass Art options (see GlassArtActivity): centre, digit height, refraction zone (pt), clear ↔ frosted
 # a big, thin 27 in the background behind the title and the device, over the plain white / dark gradient (user 12-02)
-GLASS = dict(cx=0.68, cy=0.5, cap=0.80, zone=16.0, glass=1.0, weight=0.3)  # clear of the title's y
+GLASS = dict(cx=0.5, cy=0.5, cap=0.80, zone=26.0, glass=1.12, weight=0.42)  # centred; wider zone = more visible bending
+BLOB_BLUR = 26   # pt: colour fields with soft but real edges — glass bends edges, a fully washed-out gradient shows nothing
 DEVICE = dict(x=930, w=610)   # framed home screen in front, on the right (card pt)
 
 
@@ -43,7 +44,7 @@ def background(dark):
     for (x, y, r), c in spots:
         x, y, r = x * K, y * K, r * K
         d.ellipse((x - r, y - r, x + r, y + r), fill=c + ((170 if dark else 150),))
-    blobs = blobs.filter(ImageFilter.GaussianBlur(70 * K))
+    blobs = blobs.filter(ImageFilter.GaussianBlur(BLOB_BLUR * K))
     bg = bg.convert('RGBA'); bg.alpha_composite(blobs)
     return bg.convert('RGB')
 
