@@ -126,6 +126,8 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     /** The sheet has been fully down: it hides the home (wallpaper behind, M-NC.cover) until it has left again. */
     var covered by mutableStateOf(false)
         private set
+    /** 0…1 how far the face's own wallpaper has faded in over the home once covered (M-NC.coverFade). */
+    val coverFade = Animatable(0f)
     val visible: Boolean get() = dragging || open || progress.value > 0.0005f
     override val shown: Float get() = progress.value.coerceIn(0f, 1f)
     override val customising: Boolean get() = editing || gallery.value > 0f
@@ -349,7 +351,13 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         scope.launch {
             progress.animateTo(1f, Motion.nc.spec(), vp) {
                 if (value >= Motion.ncCover.value && !covered) {
-                    covered = true; homeHidden = true
+                    covered = true
+                    // the home fades out under the arrived sheet, not cut (user 12-01; iPhone 11-30 13.48 s: linear ≈ 0.31 s)
+                    scope.launch {
+                        coverFade.animateTo(1f, androidx.compose.animation.core.tween(
+                            (Motion.ncCoverFade.value * (1f - coverFade.value)).toInt(), easing = androidx.compose.animation.core.LinearEasing))
+                        if (covered) homeHidden = true
+                    }
                     scope.launch { lens.animateTo(0f, Motion.ncLensOut.spec()) }
                 }
             }
@@ -372,7 +380,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
             }
             if (fromOpen && !fired) { homeHidden = false; onUnlock() }
             homeHidden = false
-            covered = false; expanded = emptySet()
+            covered = false; coverFade.snapTo(0f); expanded = emptySet()
             if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false; adding = false }
             pairOpen = false; pair.snapTo(0f); galleryPage.snapTo(0f)
             sheet = null; gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f)
@@ -475,7 +483,7 @@ fun NotificationCenter(
         (style.heightFor(style.font, style.height) - NcLayout.clockHMinScale.value).coerceAtLeast(0f)
     val p = { model.progress.value }
     // how far the NC's own wallpaper covers the sheet (M-NC.cover): 0 while it is clear glass, 1 once arrived
-    val sheetCover = { if (model.covered) 1f else ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f) }
+    val sheetCover = { if (model.covered) model.coverFade.value else 0f }
     // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
     // the sheet's bottom corners snap into the display's own rounded corners like on the original: the radius the
     // device reports (Android 12+), else T-NC.corner (measured on the user's phone)

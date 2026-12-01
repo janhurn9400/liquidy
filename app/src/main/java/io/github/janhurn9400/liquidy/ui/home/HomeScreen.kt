@@ -901,6 +901,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize().graphicsLayer {
             if (model.unlockT == Float.MAX_VALUE) return@graphicsLayer
             val r = geo.dockRect; val k = model.unlockScale(r.center.x, r.center.y, w, h)
+            alpha = if (model.unlockOffscreen(r.center.x, r.center.y, r.width, r.height, k, w, h)) 0f else 1f
             transformOrigin = TransformOrigin(r.center.x / w, r.center.y / h)
             scaleX = k; scaleY = k; translationX = (k - 1f) * (r.center.x - w / 2); translationY = (k - 1f) * (r.center.y - h / 2)
         }) {
@@ -1885,7 +1886,8 @@ private fun IconSlot(
                 val k = model.unlockScale(cx, cy, sw, sh)
                 translationX = (k - 1f) * (cx - sw / 2); translationY = (k - 1f) * (cy - sh / 2)
                 s *= k
-            }
+                alpha = if (model.unlockOffscreen(cx, cy, size.width, size.height, k, sw, sh)) 0f else 1f
+            } else alpha = 1f
             scaleX = s; scaleY = s
         }
     ) { content() }

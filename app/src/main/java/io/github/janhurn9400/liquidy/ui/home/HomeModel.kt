@@ -1427,11 +1427,15 @@ class HomeModel(
         unlockJob?.cancel()
         unlockJob = scope.launch {
             val lead = Motion.unlockLead.value
+            // follows Android's animation speed like every Animatable (this clock is our own): slowed for screen
+            // recordings, instant with "Remove animations"
+            val scale = android.animation.ValueAnimator.getDurationScale()
+            if (scale <= 0f) { unlockT = UNLOCK_IDLE; return@launch }
             val start = androidx.compose.runtime.withFrameNanos { it }
             unlockT = lead
             while (true) {
                 val now = androidx.compose.runtime.withFrameNanos { it }
-                val t = lead + (now - start) / 1e9f
+                val t = lead + (now - start) / 1e9f / scale
                 if (t > Motion.unlock.response.value * UNLOCK_SETTLE_RESPONSES) { unlockT = UNLOCK_IDLE; break }
                 unlockT = t
             }
@@ -1463,6 +1467,18 @@ class HomeModel(
         val f = Motion.unlockStaggerBase.value + Motion.unlockStaggerSlope.value * r
         val d = 1f - Motion.unlock.displacement(1f - d0, t, f)
         return 1f / d.coerceAtLeast(UNLOCK_MIN_DISTANCE)
+    }
+
+    /**
+     * Whether an item ([iw] × [ih] centred at [cx], [cy]) at unlock scale [k] still lies completely outside the [w] × [h]
+     * screen. Such items are not drawn (alpha 0): the zoom starts at 1 / M-UNLOCK.start ≈ 14×, and rendering every icon,
+     * its glass and its layers at that size cost ≈ 1 s on the first frame — the zoom showed as a single jump (user 12-01).
+     */
+    fun unlockOffscreen(cx: Float, cy: Float, iw: Float, ih: Float, k: Float, w: Float, h: Float): Boolean {
+        if (k <= 1.01f) return false
+        val x = w / 2 + k * (cx - w / 2); val y = h / 2 + k * (cy - h / 2)
+        val hw = k * iw / 2; val hh = k * ih / 2
+        return x + hw < 0f || x - hw > w || y + hh < 0f || y - hh > h
     }
 
     fun onHomeVisible() {
