@@ -348,18 +348,18 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         // made every swipe up afterwards be ignored (user 12-01, over an app)
         dragging = false
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
+        // released to open: the home behind is gone within ≈ 2 frames, wherever the sheet is — the lock wallpaper fills it
+        // while it springs down [MEASURED user's iPhone 12-01 23:13, 6 pulls: 0.9 → 0.2 in one frame after release]
+        if (coverFade.targetValue < 1f) scope.launch {
+            coverFade.animateTo(1f, androidx.compose.animation.core.tween(
+                (Motion.ncCoverFade.value * (1f - coverFade.value)).toInt(), easing = androidx.compose.animation.core.LinearEasing))
+            if (covered) homeHidden = true
+        }
         scope.launch {
             progress.animateTo(1f, Motion.nc.spec(), vp) {
                 if (value >= Motion.ncCover.value && !covered) {
                     covered = true
-                    // the home fades out under the arrived sheet, not cut (user 12-01; iPhone 11-30 13.48 s: linear ≈ 0.31 s)
-                    scope.launch {
-                        // carries on from where the pull's fade got to
-                        coverFade.snapTo(((value - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f))
-                        coverFade.animateTo(1f, androidx.compose.animation.core.tween(
-                            (Motion.ncCoverFade.value * (1f - coverFade.value)).toInt(), easing = androidx.compose.animation.core.LinearEasing))
-                        if (covered) homeHidden = true
-                    }
+                    if (coverFade.value >= 1f) homeHidden = true
                     scope.launch { lens.animateTo(0f, Motion.ncLensOut.spec()) }
                 }
             }
@@ -488,7 +488,7 @@ fun NotificationCenter(
     // while pulled the home fades with the sheet's last stretch (M-NC.cover); once arrived the rest fades on its own clock
     val sheetCover = {
         val ramp = ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f)
-        if (model.covered) maxOf(ramp, model.coverFade.value) else ramp
+        maxOf(ramp, model.coverFade.value)
     }
     // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
     // the sheet's bottom corners snap into the display's own rounded corners like on the original: the radius the

@@ -610,3 +610,12 @@ brightness ×0.54 → 1 on 0.36 s (rms 0.014). Open: only 4 frames visible besid
 Ours vs video (blur σ / brightness): 3.442 s 28.4 vs 30 / 0.70 vs 0.67; 3.509 s 19.5 vs 20 / 0.86 vs 0.87; 3.644 s 7.7 vs 8 /
 0.98 vs 0.98. M-HOME-RETURN-BLUR / -DIM, M-APP-OPEN [MEASURED]; enabled (was off, waiting for this recording).
 
+
+### Notification Center: home behind the sheet — user's iPhone recording 12-01 23:13 (21 s, 6 pulls, 60 fps)
+
+Home visibility in the icon area (projection between the home frame and the open lock screen) next to the sheet's
+camera button per frame. While the finger pulls, the home stays visible through the clear sheet (0.63–0.9: only the
+sheet's tint and clock over it — no fade with the pull). As soon as the finger releases to open, it is gone within
+≈ 2 frames (0.9 → 0.2 → 0.12) wherever the sheet is (edge 270 pt above rest at 1.05 s, 550 pt at 3.80 s, 220 pt at
+19.05 s); the lock wallpaper fills the sheet while it springs down. → M-NC.coverFade 33 ms from release (show()),
+replacing the 0.31 s fade after arriving (fitted on 11-30 13.48 s, which mixed the sheet's edge into the region).
