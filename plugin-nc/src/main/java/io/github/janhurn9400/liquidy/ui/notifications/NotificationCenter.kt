@@ -1342,8 +1342,10 @@ private fun Card(model: NotificationCenterModel, n: NotificationStore.Item, icon
                         if (lines.isNotBlank()) androidx.compose.foundation.text.BasicText(lines, Modifier.weight(1f), style = bodyStyle,
                             maxLines = if (showActions) Int.MAX_VALUE else NcLayout.maxLines, overflow = TextOverflow.Ellipsis)
                         else Spacer(Modifier.weight(1f))
-                        val thumb = if (n.messages.isEmpty()) n.largeIcon else null
-                        if (thumb != null && n.picture == null) {
+                        // a picture shows as this thumbnail in the list; big only when long-pressed (like the original)
+                        val thumb = if (n.picture != null) (if (showActions) null else n.picture)
+                            else if (n.messages.isEmpty()) n.largeIcon else null
+                        if (thumb != null) {
                             Spacer(Modifier.width(10.dp))
                             Image(thumb, null, Modifier.padding(top = 3.dp).size(NcLayout.thumb.value.dp).clip(RoundedCornerShape(THUMB_CORNER.dp)),
                                 contentScale = ContentScale.Crop)
@@ -1351,8 +1353,8 @@ private fun Card(model: NotificationCenterModel, n: NotificationStore.Item, icon
                     }
                 }
             }
-            n.picture?.let { pic ->
-                Image(pic, null, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = if (showActions) 320.dp else 180.dp)
+            n.picture?.takeIf { showActions }?.let { pic ->
+                Image(pic, null, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = 320.dp)
                     .clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
             }
             AnimatedVisibility(showActions && n.actions.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
