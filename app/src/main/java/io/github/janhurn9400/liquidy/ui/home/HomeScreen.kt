@@ -681,14 +681,15 @@ fun HomeScreen(
             val cat = (model.openCategory?.progress?.value ?: 0f) * DesignTokens.libCatBlur.value
             // Today view/App Library blur only the wallpaper, not the icons sliding out (recording8 4.2 s)
             val today = if (includeToday) sideBlur() * DesignTokens.todayBlur.value else 0f
-            // App open/close: sharp/blur OFF for now (user: check more closely later) — see M-HOME-RETURN/M-APP-OPEN
+            // App open/close: the home blurs (measured on recording9, M-APP-OPEN / M-HOME-RETURN-BLUR)
+            val app = maxOf(model.launchBlur.value, model.returnBlur.value) * Motion.homeReturnBlur.value
             // Edit stack: home screen blurred in ≈ 2 frames (frame 287→288), independent of the slower panel
             val stackEdit = (model.stackEdit.value * 4f).coerceIn(0f, 1f) * DesignTokens.folderBgBlur.value
             val config = model.widgetConfig.value * DesignTokens.folderBgBlur.value // widget settings: home screen blurred
             // Duo unfolded: the Control Center blurs only the right page itself (its backdrop), not the whole window
             val control = if (geo.duo && geo.unfolded) 0f else (model.control?.shown ?: 0f).coerceIn(0f, 1f) * DesignTokens.ccBlur.value
             if (io.github.janhurn9400.liquidy.tuning.DebugOptions.blurOff) return 0f
-            return maxOf(pf * DesignTokens.folderBgBlur.value, if (withSearch) searchBlur else 0f, cat, today, stackEdit, config, control) * density
+            return maxOf(pf * DesignTokens.folderBgBlur.value, if (withSearch) searchBlur else 0f, cat, today, stackEdit, config, control, app) * density
         }
 
         // Background = always the Android wallpaper behind the transparent window (no own launcher image).
@@ -804,7 +805,12 @@ fun HomeScreen(
                     }
                 }
                 // recorded into an own layer (a display-list reference, no extra rendering) so the folder can snapshot it
-                .drawWithContent { homeContentLayer.record { this@drawWithContent.drawContent() }; drawLayer(homeContentLayer) }
+                .drawWithContent {
+                    homeContentLayer.record { this@drawWithContent.drawContent() }; drawLayer(homeContentLayer)
+                    // app open/close: the home (wallpaper behind + icons) darkens too (M-HOME-RETURN.dim, own springs)
+                    val dim = maxOf(model.launchBlur.value, model.returnDim.value) * Motion.homeAppDim.value
+                    if (dim > 0.002f) drawRect(Color.Black.copy(alpha = dim))
+                }
         ) {
 
         // ── Page icons (+ App Library): source of the glass ──────────────────────────

@@ -434,6 +434,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         homeOnTop = true
+        model?.startReturnSharpen() // app close: sharpen from the start of the return (M-HOME-RETURN-BLUR)
         io.github.janhurn9400.liquidy.plugins.PluginRepo.onResume(this) // daily plugin update check
         // after an app update Android may leave our notification listener unbound until asked (badges + Notification Center)
         io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)

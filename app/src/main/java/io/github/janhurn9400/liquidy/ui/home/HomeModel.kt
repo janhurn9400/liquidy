@@ -1375,6 +1375,8 @@ class HomeModel(
 
     /** Blur when returning from an app (1 = full, 0 = sharp); held until the home screen has focus. */
     val returnBlur = Animatable(0f)
+    /** Darkening when returning from an app (1 = full M-HOME-RETURN.dim), its own spring (M-HOME-RETURN-DIM). */
+    val returnDim = Animatable(0f)
     private var returnPending = false
 
     /** Blur when opening an app (Android wallpaper + icons), 0…1. */
@@ -1398,7 +1400,7 @@ class HomeModel(
     }
 
     private fun holdReturnBlur() {
-        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { returnBlur.snapTo(1f) }
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { returnBlur.snapTo(1f); returnDim.snapTo(1f) }
         returnPending = true
     }
 
@@ -1466,14 +1468,20 @@ class HomeModel(
     fun onHomeVisible() {
         smartRotateStacks()
         // App not launched after all (or cancelled): don't stay stuck blurred
-        if (launchBlur.value > 0f || launchBlur.isRunning) scope.launch { launchBlur.animateTo(0f, Motion.homeReturn.spec()) }
+        if (launchBlur.value > 0f || launchBlur.isRunning) scope.launch { launchBlur.animateTo(0f, Motion.homeReturnSharpen.spec()) }
         launchedApp = false
+        startReturnSharpen()
+    }
+
+    /**
+     * The original sharpens + brightens from the START of the close (recording9 3.34 s), not once it's over: called from
+     * onResume (home coming back) and, as a fallback, when the home gets focus.
+     */
+    fun startReturnSharpen() {
         if (!returnPending) return
         returnPending = false
-        scope.launch {
-            androidx.compose.runtime.withFrameNanos { }
-            returnBlur.animateTo(0f, Motion.homeReturn.spec(visibilityThreshold = 0.002f))
-        }
+        scope.launch { returnBlur.animateTo(0f, Motion.homeReturnSharpen.spec(visibilityThreshold = 0.002f)) }
+        scope.launch { returnDim.animateTo(0f, Motion.homeReturnBrighten.spec(visibilityThreshold = 0.002f)) }
     }
 
     // ── Context menu (M-CTXMENU) ──────────────────────────────────────────────────

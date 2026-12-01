@@ -584,3 +584,11 @@ Not fittable from the recordings: closing (tracking too noisy, M-NC-CLOSE 0.38 /
 
 Not fittable yet: app closing (no recording), picking up / dropping an icon in edit mode (finger covers the icon in
 10-14 19:50; needs a recording with a slow, clear drop).
+
+## App open / close — home blur and dimming (recording9, fitted 2026-12-01)
+Frame by frame (59.3 fps) at the first open/close (2.77 / 3.34 s): blur σ, brightness and zoom fitted per frame against
+the sharp home (zoom = none). Close: σ 38 pt from the start of the close, critically damped 0.63 s (rms 1.3 pt);
+brightness ×0.54 → 1 on 0.36 s (rms 0.014). Open: only 4 frames visible beside the card — darkening rises on ≈ 0.13 s.
+Ours vs video (blur σ / brightness): 3.442 s 28.4 vs 30 / 0.70 vs 0.67; 3.509 s 19.5 vs 20 / 0.86 vs 0.87; 3.644 s 7.7 vs 8 /
+0.98 vs 0.98. M-HOME-RETURN-BLUR / -DIM, M-APP-OPEN [MEASURED]; enabled (was off, waiting for this recording).
+
