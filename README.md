@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.jpg">
-    <img src="docs/media/hero-light.jpg" alt="Liquidy — a home screen for Android that looks and moves like iOS 27" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.webp">
+    <img src="docs/media/hero-light.webp" alt="Liquidy — a home screen for Android that looks and moves like iOS 27" width="100%">
   </picture>
 </p>
 

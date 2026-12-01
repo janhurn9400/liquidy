@@ -584,6 +584,16 @@ class MainActivity : ComponentActivity() {
                 }
             } else model?.addWidget(io.github.janhurn9400.liquidy.data.WidgetSpec(p[0], p[1].toInt(), p[2].toInt()), 0)
         }
+        // Debug build only: --es glasstext 27 … → render text as real Liquid Glass over files/bg.png (tuning/GlassTextRenderer)
+        intent?.getStringExtra("glasstext")?.takeIf { (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 }?.let { t ->
+            val i = intent; i.removeExtra("glasstext")
+            val A = io.github.janhurn9400.liquidy.design.AboutLayout
+            Thread {
+                io.github.janhurn9400.liquidy.tuning.GlassTextRenderer.render(this, t, i.getFloatExtra("gx", 0.5f), i.getFloatExtra("gy", 0.5f),
+                    i.getFloatExtra("gcap", A.DIGITS_H), i.getIntExtra("gweight", A.DIGITS_WEIGHT), i.getFloatExtra("grefr", A.GLASS_EDGE_MAX),
+                    i.getFloatExtra("gthick", A.GLASS_THICKNESS), i.getFloatExtra("gwhite", A.GLASS_WHITE))
+            }.start()
+        }
         // Test (debug build only): --ez testsettings true → open Launcher Settings
         if (intent?.getBooleanExtra("testsettings", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             intent.removeExtra("testsettings"); model?.openSettings()
