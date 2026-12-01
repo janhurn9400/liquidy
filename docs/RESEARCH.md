@@ -589,12 +589,17 @@ position (its text leaves the screen)
 | Edit mode reflow (icon back to its slot) | 10-14 19:50 39.52–39.80 s (Watch) | 0.42 / 0.85 | 1.3 pt | 0.40 / 0.90 |
 | Folder open / close | recording1 (earlier fit) | 0.34 / 1.0 | < 1 pt | unchanged |
 | Minus badges appear (edit mode) | recording1 19.38–19.70 s (diameter per frame) | 0.33 / 1.0 | 0.73 pt rms | 0.30 / 0.8 |
+| App Library category collapse | recording2 18.55–18.74 s (group width from its icons) | 0.29 / 0.96 | 6.9 pt | 0.32 / 1.0 kept (7.1 pt, within the noise) |
+| App Library A–Z list settle | recording2 11.41–12.2 s (search field rim, 155 → 90 pt) | 0.47 / 1.0 | 0.29 pt | 0.5 / 1.0 (0.62 pt) |
+| Search pill → field morph (width) | recording5 4.09–4.45 s (capsule edge, 120 fps source) | 0.43 / 0.88, 60 → 350 pt | 5.7 pt | 0.3 / 0.9 (10.3 pt) |
 | Minus badges disappear (leaving edit mode) | recording1 22.96–23.17 s | same as appear (0.34 / 1.0) | 0.085 of the size | unchanged (0.33 / 1.0) |
 | Lock flashlight / camera grow while held | NC recording 20.77–21.4 s (width per frame) | 0.31 / 0.56, rest 93.3 pt (×1.59), peak 97.3 | 1.0 pt | 0.3 / 0.7, ×1.65 |
 | Lock flashlight / camera release | NC recording 21.81–22.4 s | 0.26 / 0.48 (undershoot to 53 pt) | 1.0 pt | same spring as grow |
 | Home blur + dim on app open / close | recording9 2.77 / 3.34–3.71 s | blur 0.63 / 1.0 (σ 38 pt), dim 0.36 / 1.0 (46 %), open 0.13 | 1.3 pt / 0.014 | 0.45, 12 pt σ, no dim, off |
 
-Not fittable yet: the app window's flight on closing (Android animates it, not us), picking up / dropping an icon in edit mode (finger covers the icon in
+Not fittable yet: the app window's flight on closing (Android animates it, not us); search open / close (M-SEARCH,
+M-SEARCH-CLOSE, recording1 / 3) could not be re-checked with whole-screen matching — the home is blurred while it moves
+and the cancels are finger-driven to the end, so the earlier fits stay, picking up / dropping an icon in edit mode (finger covers the icon in
 10-14 19:50; needs a recording with a slow, clear drop).
 
 ## App open / close — home blur and dimming (recording9, fitted 2026-12-01)

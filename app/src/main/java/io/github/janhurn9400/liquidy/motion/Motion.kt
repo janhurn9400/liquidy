@@ -167,7 +167,8 @@ object Motion {
     val searchPillFollow = tunable("M-SEARCH-MORPH.follow", "Pill follows (× h)", "Search", 0.25f, 0f, 1f, "×")
     val searchMorphOn = tunable("M-SEARCH-MORPH.on", "Pill → search field from h", "Search", 94f, 20f, 200f, "pt")
     val searchMorphOff = tunable("M-SEARCH-MORPH.off", "Search field → pill below h", "Search", 62f, 0f, 200f, "pt")
-    val searchMorph = iosSpring("M-SEARCH-MORPH", "Pill ↔ search field", response = 0.3f, dampingFraction = 0.9f)
+    // morph width per frame (recording5 4.09–4.45 s, capsule edge, 120 fps source): 0.43 / 0.88, rms 5.7 pt [MEASURED fit] (was 0.3 / 0.9: 10.3 pt)
+    val searchMorph = iosSpring("M-SEARCH-MORPH", "Pill ↔ search field", response = 0.43f, dampingFraction = 0.88f)
     // M-SEARCH-KB — keyboard (app-driven): peeks out on morph, comes up with the iOS keyboard spring on release.
     // [MEASURED] spring 0.44 s / ζ 0.85 (recording1); peek ≈ 34 pt, 0.1 s after the morph (recording5)
     val searchKeyboard = iosSpring("M-SEARCH-KB", "Keyboard", response = 0.44f, dampingFraction = 0.85f)
@@ -203,7 +204,7 @@ object Motion {
     // While dragging the list follows the finger 1:1, the search field only by ⅓ (ratio constant 3.0 over 0.9 s)
     val libListFieldFollow = tunable("M-LIB-LIST.follow", "Search field follows (× finger)", "App Library", 0.333f, 0f, 1f, "×")
     // Release: list + field spring back, initial velocity 0. Fit: response ≈ 0.5 s, critically damped
-    val libListSettle = iosSpring("M-LIB-LIST-SETTLE", "List settle", response = 0.5f, dampingFraction = 1.0f)
+    val libListSettle = iosSpring("M-LIB-LIST-SETTLE", "List settle", response = 0.47f, dampingFraction = 1.0f) // [MEASURED fit recording2 11.41–12.2 s, search field rim per frame, 155 → 90 pt: 0.47 / 1.0, rms 0.29 pt] (was 0.5: 0.62 pt)
     // M-LIB-CAT — expand category [MEASURED] recording2 17.50–18.10 s, frame by frame (multi-scale template match):
     // grid + title zoom as ONE group out of the mini cluster (scale 0 → 1); fit response 0.54 s, ζ 0.9, rms 0.005.
     // The 4 cluster icons fly from their mini slots into their grid slots; the cluster in the tile is empty immediately.
