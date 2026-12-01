@@ -21,7 +21,7 @@ R = 56 * K                  # card corner
 # Glass Art options (see GlassArtActivity): centre, digit height, refraction zone (pt), clear ↔ frosted
 # a big, thin 27 in the background behind the title and the device, over the plain white / dark gradient (user 12-02)
 GLASS = dict(cx=0.5, cy=0.5, cap=0.80, zone=26.0, glass=1.12, weight=0.42)  # centred; wider zone = more visible bending
-BLOB_BLUR = 26   # pt: colour fields with soft but real edges — glass bends edges, a fully washed-out gradient shows nothing
+BLOB_BLUR = 60   # pt: colour fields that fade out softly (26 pt showed round blurry discs, user 12-02)
 DEVICE = dict(x=885, w=680, dy=45)   # framed home screen in front, on the right, a little low (card pt)
 
 
@@ -102,9 +102,9 @@ def hero(dark, out, tmp):
     device(bg, dark)
     d = ImageDraw.Draw(bg)
     ink = (255, 255, 255) if dark else (12, 12, 16); sub = (172, 172, 180) if dark else (70, 70, 78)
-    d.text((96 * K, 260 * K), 'Liquidy', font=font(150 * K, 800), fill=ink)
-    d.text((102 * K, 470 * K), 'The iOS 27 home screen,', font=font(46 * K, 500), fill=sub)
-    d.text((102 * K, 528 * K), 'rebuilt for Android.', font=font(46 * K, 500), fill=sub)
+    d.text((96 * K, 295 * K), 'Liquidy', font=font(150 * K, 800), fill=ink)
+    d.text((102 * K, 505 * K), 'The iOS 27 home screen,', font=font(46 * K, 500), fill=sub)
+    d.text((102 * K, 563 * K), 'rebuilt for Android.', font=font(46 * K, 500), fill=sub)
     bg.putalpha(rr_mask((W, H), (0, 0, W - 1, H - 1), R))
     bg.resize((1600, 800), Image.LANCZOS).save(out, 'WEBP', quality=90, method=6)
 
