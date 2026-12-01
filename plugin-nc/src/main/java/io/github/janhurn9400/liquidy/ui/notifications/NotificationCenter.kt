@@ -136,14 +136,15 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     var onUnlock: () -> Unit = {}
 
     /** Expanded stack (its stackKey), card showing its actions, card with the reply field. */
-    var expanded by mutableStateOf<String?>(null)
+    /** Open stacks — several at once like the original (opening one never folds another: that made the list jump). */
+    var expanded by mutableStateOf<Set<String>>(emptySet())
     /** Stack fanning out (1 = cards still behind the top card → 0 = in place) and whose (M-NC-STACK.fan). */
     val fan = Animatable(0f)
     var fanKey by mutableStateOf<String?>(null)
     fun expand(key: String) {
         fanKey = key
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { fan.snapTo(1f); fan.animateTo(0f, Motion.ncStackFan.spec()) }
-        expanded = key
+        expanded = expanded + key
     }
     /**
      * Show less, like the original [recording 12-01 00:12, 11.69 s]: everything below moves up AT ONCE on M-NC-STACK
@@ -152,13 +153,13 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
      */
     var foldKey by mutableStateOf<String?>(null)
     val fold = Animatable(1f)
-    fun collapse() {
-        val key = expanded ?: return
+    fun collapse(key: String) {
+        if (key !in expanded) return
         foldKey = key
         fanKey = null           // the collapsed stack glides to its place (no instant jump)
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             fold.snapTo(0f)
-            if (expanded == key) expanded = null
+            expanded = expanded - key
             fold.animateTo(1f, Motion.ncStackFan.spec())
             if (foldKey == key) foldKey = null
         }
@@ -182,7 +183,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     private var before: io.github.janhurn9400.liquidy.data.LockStyle.Snapshot? = null
 
     fun enterGallery() {
-        actionsKey = null; replyKey = null; expanded = null
+        actionsKey = null; replyKey = null; expanded = emptySet()
         scope.launch { gallery.animateTo(1f, Motion.ncGallery.spec()) }
     }
     fun exitGallery() { scope.launch { gallery.animateTo(0f, Motion.ncGalleryOut.spec()) } }
@@ -371,7 +372,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
             }
             if (fromOpen && !fired) { homeHidden = false; onUnlock() }
             homeHidden = false
-            covered = false; expanded = null
+            covered = false; expanded = emptySet()
             if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false; adding = false }
             pairOpen = false; pair.snapTo(0f); galleryPage.snapTo(0f)
             sheet = null; gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f)
@@ -820,7 +821,7 @@ private fun NotificationList(
     /** Collapsed stacks show up to two cards peeking out under their top card. */
     fun peeksOf(itemKey: Any): Int {
         val entry = stacks.entries.firstOrNull { it.value.first().key == itemKey } ?: return 0
-        return if (model.expanded == entry.key) 0 else (entry.value.size - 1).coerceIn(0, 2)
+        return if (entry.key in model.expanded) 0 else (entry.value.size - 1).coerceIn(0, 2)
     }
     fun listShrink() = (model.listDrop.value / Motion.ncListGather.value).coerceIn(0f, 1f)
     Box(Modifier.fillMaxSize()
@@ -928,14 +929,14 @@ private fun NotificationList(
                     renderEffect = if (b > 0.5f) androidx.compose.ui.graphics.BlurEffect(b, b) else null
                     alpha = 1f - k
                 }) {
-                    model.expanded = null; NotificationStore.dismissAll(items.filter { it.clearable })
+                    model.expanded = emptySet(); NotificationStore.dismissAll(items.filter { it.clearable })
                 }
             }
             // the list's first card: everything gathers behind it while the list is pushed out / pulled in
             val firstCardKey = stacks.values.firstOrNull()?.firstOrNull()?.key
             var z = 0f
             stacks.forEach { (key, list) ->
-                val isOpen = model.expanded == key && list.size > 1
+                val isOpen = key in model.expanded && list.size > 1
                 val stackFirst = list.first().key
                 if (isOpen) {
                     // while fanning: the top card stays where the collapsed stack was (it reaches its place below the
@@ -952,8 +953,8 @@ private fun NotificationList(
                             .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density })
                             .graphicsLayer { if (model.fanKey == key) alpha = 1f - model.fan.value }
                             .gather(listState, "h:$key", firstCardKey, density, { listGather() }),
-                            onLess = { model.collapse() },
-                            onClear = { model.expanded = null; NotificationStore.dismissAll(list) })
+                            onLess = { model.collapse(key) },
+                            onClear = { model.expanded = model.expanded - key; NotificationStore.dismissAll(list) })
                     }
                     list.forEach { n ->
                         val zi = z; z -= 1f
