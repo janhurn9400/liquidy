@@ -22,7 +22,7 @@ R = 56 * K                  # card corner
 # a big, thin 27 in the background behind the title and the device, over the plain white / dark gradient (user 12-02)
 GLASS = dict(cx=0.5, cy=0.5, cap=0.80, zone=26.0, glass=1.12, weight=0.42)  # centred; wider zone = more visible bending
 BLOB_BLUR = 26   # pt: colour fields with soft but real edges — glass bends edges, a fully washed-out gradient shows nothing
-DEVICE = dict(x=930, w=610)   # framed home screen in front, on the right (card pt)
+DEVICE = dict(x=885, w=680, dy=45)   # framed home screen in front, on the right, a little low (card pt)
 
 
 def font(size, weight, opsz=32):
@@ -53,7 +53,7 @@ def device(bg, dark):
     """The framed home screen in front, on the right."""
     dev = Image.open('docs/media/framed/home.webp').convert('RGBA')
     dw = DEVICE['w'] * K; dev = dev.resize((dw, round(dw * dev.height / dev.width)), Image.LANCZOS)
-    dx, dy = DEVICE['x'] * K, (H - dev.height) // 2
+    dx, dy = DEVICE['x'] * K, (H - dev.height) // 2 + DEVICE['dy'] * K
     sh, pad = shadow(dev, 34 * K, .45 if dark else .30)
     bg.alpha_composite(sh, (dx - pad, dy - pad + 22 * K)); bg.alpha_composite(dev, (dx, dy))
 
@@ -102,9 +102,9 @@ def hero(dark, out, tmp):
     device(bg, dark)
     d = ImageDraw.Draw(bg)
     ink = (255, 255, 255) if dark else (12, 12, 16); sub = (172, 172, 180) if dark else (70, 70, 78)
-    d.text((96 * K, 220 * K), 'Liquidy', font=font(150 * K, 800), fill=ink)
-    d.text((102 * K, 430 * K), 'The iOS 27 home screen,', font=font(46 * K, 500), fill=sub)
-    d.text((102 * K, 488 * K), 'rebuilt for Android.', font=font(46 * K, 500), fill=sub)
+    d.text((96 * K, 260 * K), 'Liquidy', font=font(150 * K, 800), fill=ink)
+    d.text((102 * K, 470 * K), 'The iOS 27 home screen,', font=font(46 * K, 500), fill=sub)
+    d.text((102 * K, 528 * K), 'rebuilt for Android.', font=font(46 * K, 500), fill=sub)
     bg.putalpha(rr_mask((W, H), (0, 0, W - 1, H - 1), R))
     bg.resize((1600, 800), Image.LANCZOS).save(out, 'WEBP', quality=90, method=6)
 
