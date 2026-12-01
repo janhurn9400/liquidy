@@ -354,6 +354,8 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
                     covered = true
                     // the home fades out under the arrived sheet, not cut (user 12-01; iPhone 11-30 13.48 s: linear ≈ 0.31 s)
                     scope.launch {
+                        // carries on from where the pull's fade got to
+                        coverFade.snapTo(((value - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f))
                         coverFade.animateTo(1f, androidx.compose.animation.core.tween(
                             (Motion.ncCoverFade.value * (1f - coverFade.value)).toInt(), easing = androidx.compose.animation.core.LinearEasing))
                         if (covered) homeHidden = true
@@ -483,7 +485,11 @@ fun NotificationCenter(
         (style.heightFor(style.font, style.height) - NcLayout.clockHMinScale.value).coerceAtLeast(0f)
     val p = { model.progress.value }
     // how far the NC's own wallpaper covers the sheet (M-NC.cover): 0 while it is clear glass, 1 once arrived
-    val sheetCover = { if (model.covered) model.coverFade.value else 0f }
+    // while pulled the home fades with the sheet's last stretch (M-NC.cover); once arrived the rest fades on its own clock
+    val sheetCover = {
+        val ramp = ((p() - Motion.ncCover.value) / (1f - Motion.ncCover.value)).coerceIn(0f, 1f)
+        if (model.covered) maxOf(ramp, model.coverFade.value) else ramp
+    }
     // sheet: bottom edge at p · screen height; drawn taller upwards so an overshoot never shows a gap at the top
     // the sheet's bottom corners snap into the display's own rounded corners like on the original: the radius the
     // device reports (Android 12+), else T-NC.corner (measured on the user's phone)
