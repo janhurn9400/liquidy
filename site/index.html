@@ -46,11 +46,12 @@ img, video { display: block; max-width: 100%; }
 /* ── 1+2 · one scene: the glass title, then a closed foldable rises over it and opens towards you ── */
 .intro { height: 420vh; position: relative; background: var(--bg-2); }
 .scene { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; perspective: 2400px; }
-.title { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding-top: 30px; will-change: transform, opacity; }
+.title { position: absolute; inset: 0; display: grid; grid-template-columns: 100%; place-items: center; text-align: center; padding-top: 30px; will-change: transform, opacity; }
 .title img { width: min(1180px, 112vw); max-width: none; height: auto; margin: -4vh 0 -16vh;
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at center, #000 58%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at center, #000 58%, transparent 100%); }
+.title > div:first-child { width: 100%; display: flex; flex-direction: column; align-items: center; }   /* a title image wider than the screen overflows evenly */
 .title p, .title .cta { position: relative; z-index: 1; }
-.title p { font-size: clamp(21px, 2.6vw, 28px); color: var(--ink-2); margin: 0 auto 26px; max-width: 640px; line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; }
+.title p { font-size: clamp(21px, 2.6vw, 28px); color: var(--ink-2); margin: 0 auto 26px; max-width: 640px; padding: 0 24px; line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; }
 .title .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
 .hint { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); color: var(--ink-3); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hint svg { width: 16px; animation: nudge 2.4s ease-in-out infinite; }
@@ -71,7 +72,7 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 .features .stage { display: block; }
 .features .head { position: absolute; top: 12vh; left: 0; right: 0; }
-.track { position: absolute; top: 28vh; left: 0; display: flex; gap: 28px; padding: 0 calc(50vw - min(39vw, 300px)); will-change: transform; }
+.track { position: absolute; top: 28vh; left: 0; display: flex; gap: 28px; padding: 0 50vw; will-change: transform; }
 .feat { flex: none; width: min(78vw, 600px, calc((100svh - 360px) * 1.42)); }
 .screen { position: relative; background: var(--body); border-radius: 26px; padding: 8px; box-shadow: var(--shadow); }
 .screen video, .screen img { width: 100%; border-radius: 19px; aspect-ratio: 640 / 450; object-fit: cover; background: #000; }
@@ -112,7 +113,13 @@ footer a { color: var(--ink-2); }
 @media (max-width: 760px) {
   .stats, .plugins { grid-template-columns: 1fr; }
   .nav .links a:not(.pill) { display: none; }
-  .track { top: 30vh; }
+  .track { top: 30vh; gap: 16px; }
+  .feat { width: min(84vw, calc((100svh - 330px) * 1.42)); }
+  .feat h3 { font-size: 21px; margin-top: 16px; } .feat p { font-size: 15px; }
+  .title img { width: 150vw; margin: 0 0 -9vh; }
+  .title p { font-size: 19px; margin-bottom: 20px; }
+  .title .cta { gap: 10px; } .title .cta .pill { height: 40px; padding: 0 18px; font-size: 15px; }
+  section.calm { padding: 80px 0; }
 }
 /* reduced motion: no scroll choreography — the device open, the features as a plain list */
 @media (prefers-reduced-motion: reduce) {
@@ -286,9 +293,11 @@ footer a { color: var(--ink-2); }
   })(vids[k], k);
   function drawFeatures() {
     if (reduce) return;
-    var p = ease(progress(features));
-    var max = track.scrollWidth - window.innerWidth;
-    track.style.transform = 'translateX(' + (-p * Math.max(0, max)) + 'px)';
+    // each card rests centred for a while (its clip plays), then glides to the next
+    var n = cards.length, f = progress(features) * (n - 1), i0 = Math.min(n - 2, Math.floor(f));
+    var t = ease(range(f - i0, .25, .75));
+    var centre = function (k) { return cards[k].offsetLeft + cards[k].offsetWidth / 2 - window.innerWidth / 2; };
+    track.style.transform = 'translateX(' + (-(centre(i0) + (centre(i0 + 1) - centre(i0)) * t)) + 'px)';
     var mid = window.innerWidth / 2, best = 0, bd = 1e9;
     for (var i = 0; i < cards.length; i++) {
       var r = cards[i].getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid);
@@ -331,12 +340,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // screens face to face along x = 0, hinge along the top edge (z = 0), each half hanging down to z = −L. Opening turns
 // them ±90° about the hinge line (y axis) so both screens face the camera.
 const L = 0.6995, Hh = 0.4955, SCREEN_R = 0.055, FRAME_R = 0.072, LEN = 0.7039, HALF_H = 0.5049;
-// the frame's front face in the screen plane (x ≈ 0, measured on foldable.glb): 0.6977 long from the hinge, ±0.498
-// across, corners ≈ 0.1 round — the display's black edge sits just inside it, the picture a thin border further in
-const FACE_INSET = 0.004;
-const DISP_L = 0.6977 - FACE_INSET, DISP_H = 0.498 - FACE_INSET, DISP_R = 0.1 - FACE_INSET;
-const BEZEL = 0.012, BEZEL_HINGE = 0;
-const canvas = document.getElementById('fold');
+const canvas = document.getElementById('fold'), floor = document.querySelector('.floor');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -375,25 +379,42 @@ device.add(pivots.pos, pivots.neg);
 const tex = new THREE.TextureLoader();
 function screenTex(url) { const t = tex.load(url, () => draw()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
-/** A rounded panel on a half's inner face: s = distance from the hinge (0…len), t = across (±h), outer corners rounded. */
-function panel(len, h, r, offset, mat, side /* +1 face +x, −1 face −x (in the shut pose) */, uvFn, s0 = 0) {
-  const sh = new THREE.Shape();
-  sh.moveTo(s0, -h); sh.lineTo(len - r, -h); sh.quadraticCurveTo(len, -h, len, -h + r); sh.lineTo(len, h - r);
-  sh.quadraticCurveTo(len, h, len - r, h); sh.lineTo(s0, h); sh.lineTo(s0, -h);
-  const g = new THREE.ShapeGeometry(sh, 24);
-  const p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) {
-    const s = p.getX(i), t = p.getY(i);
-    p.setXYZ(i, side * offset, t, -s);
-    if (uvFn) { const [u, v] = uvFn(s, t); uv.setXY(i, u, v); }
-  }
-  if (side < 0) g.index.array.reverse();   // keep the front face towards the screen side
-  g.computeVertexNormals();
-  return new THREE.Mesh(g, mat);
+/** One half of the model's flat inner display, laid onto that half's screen face (s = distance from the hinge). */
+function displayHalf(screenNode, side, toPos, img) {
+  const g = new THREE.Group();
+  const sign = toPos ? 1 : -1;   // which side of z = 0 belongs to this half (flat display: one half per side)
+  let dispS = 0, dispH = 0;
+  screenNode.traverse(o => { if (o.isMesh && o.material.name === 'display') {
+    o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; dispS = b.max.z; dispH = b.max.y; } });
+  screenNode.traverse(o => {
+    if (!o.isMesh) return;
+    const name = o.material.name, src = o.geometry.toNonIndexed(), p = src.attributes.position;
+    const pos = [], uv = [];
+    for (let i = 0; i < p.count; i += 3) {
+      const zc = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+      if (zc * sign < 0) continue;
+      for (let k = 0; k < 3; k++) {
+        const y = p.getY(i + k), s = Math.max(0, p.getZ(i + k) * sign);
+        const off = name === 'display' ? .0012 : name === 'display-ring' ? .0009 : .0006;
+        pos.push(side * off, y, -s);
+        uv.push(toPos ? s / dispS : 1 - s / dispS, (-y + dispH) / (2 * dispH));
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const mat = name === 'display' ? new THREE.MeshBasicMaterial({ map: screenTex(img), toneMapped: false, side: THREE.DoubleSide })
+      : new THREE.MeshPhysicalMaterial({ color: name === 'display-ring' ? 0x0b0b0d : 0x020203, roughness: .1, clearcoat: 1,
+          clearcoatRoughness: .06, envMapIntensity: .12, side: THREE.DoubleSide });
+    g.add(new THREE.Mesh(geo, mat));
+  });
+  return g;
 }
 
 new GLTFLoader().load('media/foldable.glb', (gltf) => {
   const byName = {}; gltf.scene.traverse(o => { if (o.isMesh || o.children.length) byName[o.name] = o; });
+  if (byName['screen']) byName['screen'].removeFromParent();
   // the model's "right" half has its screen facing −x in the shut pose → it opens to +x; "left" faces +x → opens to −x
   const halves = [['right', pivots.pos, -1, 'media/home-right.jpg'], ['left', pivots.neg, +1, 'media/home-left.jpg']];
   for (const [name, pivot, side, img] of halves) {
@@ -409,16 +430,10 @@ new GLTFLoader().load('media/foldable.glb', (gltf) => {
     // flipped about x: shut, the half reaches TOWARDS the camera from the hinge (hinge at the back, free edges in front)
     const holder = new THREE.Group(); holder.rotation.x = Math.PI; pivot.add(holder);
     holder.add(node);
-    // black cover glass: only a faint sheen of the bright studio (it read grey with full reflections)
-    const bezel = new THREE.MeshPhysicalMaterial({ color: 0x030304, roughness: .1, metalness: 0, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: .12 });
-    holder.add(panel(DISP_L, DISP_H, DISP_R, .0006, bezel, side));
+    // the inner display is the model's own ("screen" in the .glb, flat as when open, the hinge at z = 0): each half
+    // takes its side of it; the home screen goes onto its display area, its black border and ring stay as modelled
     const toPos = pivot === pivots.pos;
-    const scr = new THREE.MeshBasicMaterial({ map: screenTex(img), toneMapped: false });
-    // the display is set into the black glass with a border around it (narrow along the hinge, where the two
-    // displays meet); u / v run over the display only. (flipped about x: t runs the other way round)
-    const s0 = BEZEL_HINGE, s1 = DISP_L - BEZEL, h1 = DISP_H - BEZEL;
-    holder.add(panel(s1, h1, DISP_R - BEZEL * .5, .0012, scr, side,
-      (s, t) => [toPos ? (s - s0) / (s1 - s0) : 1 - (s - s0) / (s1 - s0), (-t + h1) / (2 * h1)], s0));
+    if (byName['screen']) holder.add(displayHalf(byName['screen'], side, toPos, img));
   }
   // the hinge block sits behind the screens (flipped like the halves)
   const hinge = byName['hinge']; if (hinge) { const hh = new THREE.Group(); hh.rotation.x = Math.PI; hh.add(hinge); device.add(hh); }
@@ -431,9 +446,11 @@ function fit() {
   renderer.setSize(w, h, false); camera.aspect = w / h;
   // the open device (2·LEN × 2·HALF_H) fills ≈ 82 % of the width or 62 % of the height
   const fovV = THREE.MathUtils.degToRad(camera.fov);
-  const needH = (2 * HALF_H) / .62, needW = (2 * LEN) / .82 / camera.aspect;
+  const needH = (2 * HALF_H) / .62, needW = (2 * LEN) / (camera.aspect < .8 ? .94 : .82) / camera.aspect;
   const dist = Math.max(needH, needW) / 2 / Math.tan(fovV / 2);
   camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
+  const bottom = new THREE.Vector3(0, -HALF_H, 0).project(camera);
+  floor.style.top = ((1 - bottom.y) / 2 * h - .035 * h) + 'px';   // its soft middle just under the edge
 }
 function draw() {
   const st = window.__foldState || { rise: 0, open: 0, lift: 0 };

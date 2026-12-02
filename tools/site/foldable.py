@@ -6,14 +6,19 @@ import json, math, os, struct, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(__file__))
 from blendread import Blend, mesh_data
 
-PARTS = {'camera-side': 'left', 'right-side': 'right', 'middle-block': 'hinge'}
+PARTS = {'camera-side': 'left', 'right-side': 'right', 'middle-block': 'hinge', 'screen-foldable': 'screen'}
 SMOOTH_DEG = 35
 Y_SHIFT = -0.273        # centre the halves on the hinge line (their y runs 0 … 0.551)
 SCALE = 1 / 0.551       # device height → 1 unit
 # our own materials (the file's are node shaders): aluminium frame / lighter chamfer / black glass (screen side)
 MATS = [dict(name='frame', baseColorFactor=[.78, .79, .82, 1], metallicFactor=1, roughnessFactor=.32),
         dict(name='chamfer', baseColorFactor=[.9, .9, .93, 1], metallicFactor=1, roughnessFactor=.18),
-        dict(name='glass', baseColorFactor=[.02, .02, .025, 1], metallicFactor=0, roughnessFactor=.08)]
+        dict(name='glass', baseColorFactor=[.02, .02, .025, 1], metallicFactor=0, roughnessFactor=.08),
+        # the inner display (the model's "screen-foldable", flat as when open): the display itself (the page puts the
+        # home screen on it), its black border and the slightly lighter ring between them — the model's own slots
+        dict(name='display', baseColorFactor=[0, 0, 0, 1], metallicFactor=0, roughnessFactor=.1),
+        dict(name='display-border', baseColorFactor=[.005, .005, .006, 1], metallicFactor=0, roughnessFactor=.1),
+        dict(name='display-ring', baseColorFactor=[.03, .03, .035, 1], metallicFactor=0, roughnessFactor=.1)]
 
 
 def load(path):
@@ -25,7 +30,7 @@ def load(path):
     return B
 
 
-def geometry(m, shift=True):
+def geometry(m, shift=True, mat_base=0, mat_max=2):
     nv, nf = m['nv'], m['nf']
     P = [struct.unpack_from('<3f', m['attrs']['position']['raw'], 12 * i) for i in range(nv)]
     ys = Y_SHIFT if shift else 0
@@ -57,7 +62,7 @@ def geometry(m, shift=True):
                 if n[0] * n0[0] + n[1] * n0[1] + n[2] * n0[2] >= c: sx += n[0]; sy += n[1]; sz += n[2]
             l = math.sqrt(sx * sx + sy * sy + sz * sz) or 1
             corners.append((P[v], (sx / l, sy / l, sz / l)))
-        pr = prims.setdefault(min(fm[fi], 2), dict(key={}, pos=[], nor=[], idx=[]))
+        pr = prims.setdefault(mat_base + min(fm[fi], mat_max), dict(key={}, pos=[], nor=[], idx=[]))
         ids = []
         for p, n in corners:
             k = (round(p[0], 5), round(p[1], 5), round(p[2], 5), round(n[0], 3), round(n[1], 3), round(n[2], 3))
@@ -109,7 +114,9 @@ if __name__ == '__main__':
         if b['code'] != 'OB': continue
         o = b['off']; n = B.get(B.get(o, 'Object', 'id'), 'ID', 'name')[2:]
         if n not in PARTS: continue
-        prims, P, faces, fm = geometry(mesh_data(B, mes[B.get(o, 'Object', 'data')]), shift=PARTS[n] != 'hinge')
+        scr = PARTS[n] == 'screen'
+        prims, P, faces, fm = geometry(mesh_data(B, mes[B.get(o, 'Object', 'data')]), shift=PARTS[n] not in ('hinge', 'screen'),
+                                       mat_base=3 if scr else 0)
         out.append((PARTS[n], prims))
         # the screen (glass) side: faces of material 2 lying in the hinge plane x ≈ 0
         gl = [P[v] for fi, f in enumerate(faces) if fm[fi] == 2 for v in f]
