@@ -47,26 +47,30 @@ img, video { display: block; max-width: 100%; }
 .intro { height: 420vh; position: relative; background: var(--bg-2); }
 .scene { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; perspective: 2400px; }
 .title { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding-top: 30px; will-change: transform, opacity; }
-.title img { width: min(1180px, 112vw); max-width: none; height: auto; margin: -6vh 0 -10vh;
+.title img { width: min(1180px, 112vw); max-width: none; height: auto; margin: -4vh 0 -16vh;
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at center, #000 58%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at center, #000 58%, transparent 100%); }
+.title p, .title .cta { position: relative; z-index: 1; }
 .title p { font-size: clamp(21px, 2.6vw, 28px); color: var(--ink-2); margin: 0 auto 26px; max-width: 640px; line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; }
 .title .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
 .hint { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); color: var(--ink-3); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hint svg { width: 16px; animation: nudge 2.4s ease-in-out infinite; }
 @keyframes nudge { 0%,100% { transform: translateY(0) } 50% { transform: translateY(5px) } }
-.device { --w: min(84vw, 980px, calc((100svh - 250px) * 1.42)); --t: calc(var(--w) * .014); width: var(--w); aspect-ratio: 2854 / 2007;
-  position: relative; transform-style: preserve-3d; will-change: transform; }
+.device { --w: min(84vw, 980px, calc((100svh - 250px) * 1.42)); --t: calc(var(--w) * .03); --b: calc(var(--w) * .024);
+  --r: calc(var(--w) * .045); width: var(--w); aspect-ratio: 2854 / 2007; position: relative; transform-style: preserve-3d; will-change: transform; }
+/* each half is a slab: screen in front, body behind (depth --t), the outer side joining them — so the halves never cut into each other */
 .half { position: absolute; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; }
 .half.l { left: 0; transform-origin: right center; } .half.r { right: 0; transform-origin: left center; }
-.face { position: absolute; inset: 0; background: var(--body); backface-visibility: hidden; }
-.half.l .face { border-radius: calc(var(--w) * .033) 0 0 calc(var(--w) * .033); padding: calc(var(--w) * .01) 0 calc(var(--w) * .01) calc(var(--w) * .01); }
-.half.r .face { border-radius: 0 calc(var(--w) * .033) calc(var(--w) * .033) 0; padding: calc(var(--w) * .01) calc(var(--w) * .01) calc(var(--w) * .01) 0; }
+.face, .back { position: absolute; inset: 0; background: var(--body); backface-visibility: hidden; }
+.half.l .face, .half.l .back { border-radius: var(--r) 0 0 var(--r); } .half.r .face, .half.r .back { border-radius: 0 var(--r) var(--r) 0; }
+.half.l .face { padding: var(--b) 0 var(--b) var(--b); } .half.r .face { padding: var(--b) var(--b) var(--b) 0; }
+.back { transform: translateZ(calc(var(--t) * -1)) rotateY(180deg); background: linear-gradient(135deg, #3a3a40, #232326); }
 .face img { width: 100%; height: 100%; object-fit: cover; }
-.half.l .face img { border-radius: calc(var(--w) * .025) 0 0 calc(var(--w) * .025); } .half.r .face img { border-radius: 0 calc(var(--w) * .025) calc(var(--w) * .025) 0; }
+.half.l .face img { border-radius: calc(var(--r) - var(--b)) 0 0 calc(var(--r) - var(--b)); }
+.half.r .face img { border-radius: 0 calc(var(--r) - var(--b)) calc(var(--r) - var(--b)) 0; }
 .face .shade { position: absolute; inset: 0; background: #000; opacity: 0; border-radius: inherit; pointer-events: none; }
-/* the frame's outer side: what you see of each half when it's folded shut (screens facing each other) */
-.edge { position: absolute; top: calc(var(--w) * .012); bottom: calc(var(--w) * .012); width: var(--t); border-radius: calc(var(--t) / 2);
-  background: linear-gradient(90deg, var(--edge), var(--edge-hi) 45%, var(--edge) 100%); backface-visibility: hidden; }
+/* the outer side: a strip of depth --t behind the screen's outer edge — what you see of a half when it's folded shut */
+.edge { position: absolute; top: var(--r); bottom: var(--r); width: var(--t); backface-visibility: hidden;
+  background: linear-gradient(90deg, #2a2a2e, #74747c 50%, #2a2a2e); }
 .half.l .edge { left: 0; transform-origin: left center; transform: rotateY(-90deg); }
 .half.r .edge { right: 0; transform-origin: right center; transform: rotateY(90deg); }
 .floor { position: absolute; left: 50%; bottom: -7%; width: 70%; height: 10%; transform: translateX(-50%); border-radius: 50%;
@@ -165,8 +169,8 @@ footer a { color: var(--ink-2); }
     </div>
     <div class="device" id="device">
       <div class="floor"></div>
-      <div class="half l"><div class="face"><img src="media/home-left.jpg" alt="Liquidy home screen, left page"><div class="shade"></div></div><div class="edge"></div></div>
-      <div class="half r"><div class="face"><img src="media/home-right.jpg" alt="Liquidy home screen, right page with the dock"><div class="shade"></div></div><div class="edge"></div></div>
+      <div class="half l"><div class="back"></div><div class="face"><img src="media/home-left.jpg" alt="Liquidy home screen, left page"><div class="shade"></div></div><div class="edge"></div></div>
+      <div class="half r"><div class="back"></div><div class="face"><img src="media/home-right.jpg" alt="Liquidy home screen, right page with the dock"><div class="shade"></div></div><div class="edge"></div></div>
     </div>
     <div class="caption" id="unfoldCaption">
       <h2>Made for foldables.</h2>
@@ -269,7 +273,7 @@ footer a { color: var(--ink-2); }
     var p = progress(intro);
     var rise = ease(range(p, 0, .3)), open = ease(range(p, .3, .75)), c = range(p, .78, .92);
     var a = 90 * (1 - open);                    // closed: both halves stand at 90°, screens facing each other — you see their edges
-    device.style.transform = 'translateY(' + ((1 - rise) * 78 - 7 * c) + 'vh)';
+    device.style.transform = 'translateY(' + ((1 - rise) * 78 - 7 * c) + 'vh) rotateX(' + (10 * (1 - open)) + 'deg) scale(' + (.9 + .1 * open) + ')';
     L.style.transform = 'rotateY(' + a + 'deg)';      // swings towards you around the hinge
     R.style.transform = 'rotateY(' + (-a) + 'deg)';
     var sh = (.5 * Math.sin(a * Math.PI / 180)).toFixed(3);
