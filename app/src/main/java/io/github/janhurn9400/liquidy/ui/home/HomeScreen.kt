@@ -42,7 +42,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import io.github.janhurn9400.liquidy.glass.GlassTouch
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.input.pointer.positionChange
@@ -598,26 +597,12 @@ fun HomeScreen(
             val flyingHere = !inMenu && (model.flyingKey == key || model.widgetConfigKey == key)
             if (flyingHere && !isWidget(key)) return
             if (!inMenu && model.stackEditKey == key) return
-            // App is growing out of this icon (open animation): the icon itself grows into the card for the first frames
-            // while the app crossfades over it (iOS), then the app covers it; widgets: the slot is empty like on iOS
-            val launching = !inMenu && io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchingKey.value == key
-            if (launching && isWidget(key)) return
-            val itemPos = remember { floatArrayOf(0f, 0f) }
+            // App is growing out of this icon/widget (open animation) → the slot is empty; the icon itself grows into the
+            // card in its own layer above the blurred home (launch icon overlay below)
+            if (!inMenu && io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchingKey.value == key) return
             val press = { if (model.pressedKey == key) model.pressAlpha.value else 0f }
             val merge = model.drag?.mergeTarget == key
-            Box(Modifier.onGloballyPositioned { val p = it.positionInWindow(); itemPos[0] = p.x; itemPos[1] = p.y }.graphicsLayer {
-                if (launching) {
-                    // follow the launch card: icon rect → card rect (uniform scale by width), label stays behind
-                    val from = io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchFrom
-                    val card = io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchCard.value
-                    if (from == null || card == null) return@graphicsLayer
-                    val k = card.width() / from.width().coerceAtLeast(1f)
-                    scaleX = k; scaleY = k
-                    transformOrigin = TransformOrigin(((from.centerX() - itemPos[0]) / size.width).coerceIn(0f, 1f),
-                        ((from.centerY() - itemPos[1]) / size.height).coerceIn(0f, 1f))
-                    translationX = card.centerX() - from.centerX(); translationY = card.centerY() - from.centerY()
-                    return@graphicsLayer
-                }
+            Box(Modifier.graphicsLayer {
                 // M-CTXMENU: icon grows while holding (around the icon centre, not the cell centre with label)
                 val held = if (model.pressedKey == key || model.pressScaleKey == key) model.pressScale.value else 1f
                 // widgets grow by the same distance as an icon, not by the same factor (a 2×2 widget grew ≈ 40 pt — user 10-18)
@@ -1762,6 +1747,28 @@ fun HomeScreen(
         }
 
         // ── Context menu (above the arena, own gestures) ──────────────────────────────
+        // ── App open: the tapped icon grows into the launch card (iOS) — its own layer ABOVE the blurred home, so the
+        //    home stays one still picture while the app starts (a changing child made the full-screen blur re-render
+        //    every frame: the open stuttered); the app crossfades over it from the 2nd frame (AppLaunchTransition) ──
+        io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchingKey.value?.let { lk -> model.apps[lk] }?.let { app ->
+            val from = io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchFrom
+            if (from != null) Box(
+                Modifier
+                    .offset {
+                        val c = io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchCard.value ?: from
+                        IntOffset(cellOffsetX(c.centerX() - geo.icon / 2, density).roundToInt(), (c.centerY() - geo.icon / 2).roundToInt())
+                    }
+                    .graphicsLayer {
+                        val c = io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchCard.value ?: from
+                        val s = c.width() / geo.icon
+                        scaleX = s; scaleY = s
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    }
+            ) {
+                AppIconView(app = app, showLabel = false, wallpaper = wallpaper, pressAlpha = { 0f }, jiggle = { 0f },
+                    clockSeconds = { clock.floatValue }, badgeScale = { 0f }, showBadge = false)
+            }
+        }
         model.contextMenu?.let { m ->
             ContextMenuOverlay(model, m, w, h, density, onSize = { c, r -> model.setWidgetSize(m.key, c, r, geo) }) {
                 if (isFolder(m.key) || isWidget(m.key)) Item(m.key, showLabel = false, inMenu = true)

@@ -1386,7 +1386,10 @@ class HomeModel(
     /** Icon tapped → home screen blurs while the app grows out of the icon. */
     fun onAppLaunching() {
         launchedApp = true
-        scope.launch { launchBlur.animateTo(1f, Motion.appOpen.spec(visibilityThreshold = 0.002f)) }
+        // one step, not a spring: an animating blur radius re-blurs the whole home (and resets Android's window blur)
+        // every frame while the app is starting — the open stuttered (0.14.0). The card covers the home within ≈ 0.1 s;
+        // the original's blur is only visible in its first ≈ 4 frames (M-APP-OPEN 0.13 s), a still picture is enough
+        scope.launch { launchBlur.snapTo(1f) }
     }
 
     /**
