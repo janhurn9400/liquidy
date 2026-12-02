@@ -589,6 +589,7 @@ position (its text leaves the screen)
 | App opens: window height / vertical centre / width | recording1 23.69–24.0 s (Photos) | 0.26 / 0.18 / 0.26, critical | ≈ 10 pt (home blurs behind, coarse) | 0.30 / 0.15 / 0.26 |
 | Edit mode reflow (icon back to its slot) | 10-14 19:50 39.52–39.80 s (Watch) | 0.42 / 0.85 | 1.3 pt | 0.40 / 0.90 |
 | Folder open / close | recording1 (earlier fit) | 0.34 / 1.0 | < 1 pt | unchanged |
+| App open: icon grows, then the app crossfades over it | recording1 23.674–23.724 s (Photos, 60 fps): 1st frame only the icon (≈ 1.25×), 2nd half and half (card ≈ 1.6×), 3rd only the app | app alpha from 1 frame (0.017 s) over 0.034 s; the launcher draws the icon into the launch card meanwhile | — | icon hidden, app alpha from 0 over 0.035 s |
 | Minus badges appear (edit mode) | recording1 19.38–19.70 s (diameter per frame) | 0.33 / 1.0 | 0.73 pt rms | 0.30 / 0.8 |
 | App Library category collapse | recording2 18.55–18.74 s (group width from its icons) | 0.29 / 0.96 | 6.9 pt | 0.32 / 1.0 kept (7.1 pt, within the noise) |
 | App Library A–Z list settle | recording2 11.41–12.2 s (search field rim, 155 → 90 pt) | 0.47 / 1.0 | 0.29 pt | 0.5 / 1.0 (0.62 pt) |

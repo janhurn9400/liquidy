@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import io.github.janhurn9400.liquidy.glass.GlassTouch
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.input.pointer.positionChange
@@ -597,11 +598,26 @@ fun HomeScreen(
             val flyingHere = !inMenu && (model.flyingKey == key || model.widgetConfigKey == key)
             if (flyingHere && !isWidget(key)) return
             if (!inMenu && model.stackEditKey == key) return
-            // App is growing out of this icon/widget (open animation) → slot is empty like on iOS
-            if (!inMenu && io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchingKey.value == key) return
+            // App is growing out of this icon (open animation): the icon itself grows into the card for the first frames
+            // while the app crossfades over it (iOS), then the app covers it; widgets: the slot is empty like on iOS
+            val launching = !inMenu && io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchingKey.value == key
+            if (launching && isWidget(key)) return
+            val itemPos = remember { floatArrayOf(0f, 0f) }
             val press = { if (model.pressedKey == key) model.pressAlpha.value else 0f }
             val merge = model.drag?.mergeTarget == key
-            Box(Modifier.graphicsLayer {
+            Box(Modifier.onGloballyPositioned { val p = it.positionInWindow(); itemPos[0] = p.x; itemPos[1] = p.y }.graphicsLayer {
+                if (launching) {
+                    // follow the launch card: icon rect → card rect (uniform scale by width), label stays behind
+                    val from = io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchFrom
+                    val card = io.github.janhurn9400.liquidy.data.AppLaunchTransition.launchCard.value
+                    if (from == null || card == null) return@graphicsLayer
+                    val k = card.width() / from.width().coerceAtLeast(1f)
+                    scaleX = k; scaleY = k
+                    transformOrigin = TransformOrigin(((from.centerX() - itemPos[0]) / size.width).coerceIn(0f, 1f),
+                        ((from.centerY() - itemPos[1]) / size.height).coerceIn(0f, 1f))
+                    translationX = card.centerX() - from.centerX(); translationY = card.centerY() - from.centerY()
+                    return@graphicsLayer
+                }
                 // M-CTXMENU: icon grows while holding (around the icon centre, not the cell centre with label)
                 val held = if (model.pressedKey == key || model.pressScaleKey == key) model.pressScale.value else 1f
                 // widgets grow by the same distance as an icon, not by the same factor (a 2×2 widget grew ≈ 40 pt — user 10-18)

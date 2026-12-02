@@ -53,11 +53,19 @@ object AppLaunchTransition {
 
     /** Icon/widget an app is growing out of right now — hidden in the launcher (iOS: the icon BECOMES the card). */
     val launchingKey = androidx.compose.runtime.mutableStateOf<String?>(null)
+    /**
+     * The card right now (screen px) while an app grows out of an icon, and the icon rect it started from — the launcher
+     * draws the icon itself into this card for the first frames, under the app fading in (iOS: the icon grows, then the
+     * app crossfades over it [recording1 23.674–23.724 s]).
+     */
+    val launchCard = androidx.compose.runtime.mutableStateOf<RectF?>(null)
+    @Volatile var launchFrom: RectF? = null
 
     /** For any start rect (icon, widget): ActivityOptions with our animation or null (then the system animation). */
     fun optionsFor(rect: RectF, startCornerPx: Float, key: String? = null): ActivityOptions? {
         if (!enabled || rect.width() <= 0f) return null
         val o = options(rect, startCornerPx, cardCornerPx, null, displayCornerPx) ?: return null
+        launchFrom = RectF(rect); launchCard.value = null
         if (key != null) {
             launchingKey.value = key
             // Safety net in case the animation never starts (the app doesn't launch)
@@ -122,7 +130,10 @@ object AppLaunchTransition {
                 val tt = (now - startNs) / 1e9 / slow
                 val pr = springs.map { sp -> spring(tt, 2 * Math.PI / sp.response.value, sp.dampingFraction.value.toDouble()).toFloat() }
                 val t = SurfaceControl.Transaction()
-                opening.forEach { apply(t, it, icon, iconCorner, screenCorner, pr[0], pr[1], pr[2], (tt / ALPHA_IN_S).toFloat()) }
+                opening.forEachIndexed { k, o ->
+                    val card = apply(t, o, icon, iconCorner, screenCorner, pr[0], pr[1], pr[2], ((tt - ALPHA_DELAY_S) / ALPHA_IN_S).toFloat())
+                    if (k == 0) launchCard.value = card
+                }
                 t.apply()
                 if (tt * slow < response * SETTLE_RESPONSES) choreographer.postFrameCallback(this)
                 else {
@@ -130,6 +141,7 @@ object AppLaunchTransition {
                     opening.forEach { apply(end, it, icon, iconCorner, screenCorner, 1f, 1f, 1f, 1f) } // full screen: radius = display (no jump)
                     end.apply()
                     launchingKey.value = null // the app now covers everything → icon invisibly back in its place
+                    launchCard.value = null
                     done(finish)
                 }
             }
@@ -148,7 +160,7 @@ object AppLaunchTransition {
      * [ph] height — each its own spring. Content: scaled to the card width, anchored at the top, cut off at the bottom.
      */
     private fun apply(t: SurfaceControl.Transaction, target: Target, icon: RectF, iconCorner: Float, screenCorner: Float,
-                      px: Float, py: Float, ph: Float, alpha: Float) {
+                      px: Float, py: Float, ph: Float, alpha: Float): RectF {
         val b = target.bounds
         val w = b.width().toFloat(); val h = b.height().toFloat()
         val cw = lerp(icon.width(), w, px)
@@ -172,6 +184,7 @@ object AppLaunchTransition {
         if (cornerRadius == null && !loggedCorner) { loggedCorner = true; Log.w(TAG, "setCornerRadius not found") }
         t.setAlpha(target.leash, alpha.coerceIn(0f, 1f))
         t.setVisibility(target.leash, true)
+        return RectF(cx - cw / 2f, cy - ch / 2f, cx + cw / 2f, cy + ch / 2f)
     }
 
     private val windowCrop = runCatching {
@@ -187,7 +200,10 @@ object AppLaunchTransition {
     }
 
     private const val SETTLE_RESPONSES = 1.4 // the spring is practically at rest after this
-    private const val ALPHA_IN_S = 0.035 // the card is opaque practically immediately (recording9: app visible from the 1st frame)
+    // the app crossfades over the growing icon: first frame only the icon (≈ 1.25×), the next half and half, then the app
+    // [MEASURED recording1 23.674–23.724 s, 60 fps] (was: app from the first frame, 0.035 s, icon hidden)
+    private const val ALPHA_DELAY_S = 0.017
+    private const val ALPHA_IN_S = 0.034
     private const val CORNER_SPEED = 2f
     private const val LAUNCH_HIDE_MAX_MS = 3000L
     private const val CORNER_SETTLE_FROM = 0.6f
