@@ -91,16 +91,24 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
 .feat p { margin: 0; color: var(--ink-2); font-size: 17px; line-height: 1.42; }
 .feat { opacity: .35; transform: scale(.94); transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
 .feat.on { opacity: 1; transform: none; }
-/* the page control: a glass capsule with a glass lens that slides and stretches from dot to dot (drawn by glass.js;
-   the spans are only the tap targets) */
-.progress { position: absolute; bottom: 5vh; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; padding: 10px 14px;
-  border-radius: 999px; overflow: visible; }
-.progress span { position: relative; z-index: 1; width: 8px; height: 8px; border-radius: 50%; cursor: pointer; }
-.progress .lg-canvas { inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); }
-.lg-fallback.progress span { background: var(--ink-3); } .lg-fallback.progress span.on { background: var(--ink); }
+/* the features tab bar (like the original's app tab bars): a glass bar with a symbol per card and a glass bubble
+   that springs to the current one — lifting, clearing and stretching while it moves. glass.js draws the bar, the
+   symbols and the bubble; the buttons stay for clicks, keyboard and screen readers */
+.tabbar { position: absolute; bottom: 4vh; left: 50%; transform: translateX(-50%); display: flex; padding: 6px; border-radius: 999px; z-index: 5; }
+.tabbar button { all: unset; box-sizing: border-box; position: relative; width: 78px; height: 54px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; cursor: pointer; color: #3a3a3c; font-size: 10.5px; font-weight: 600;
+  letter-spacing: -.01em; border-radius: 27px; }
+.tabbar button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar.lg-on button { color: transparent; }
+.tabbar button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.lg-fallback.tabbar { background: rgba(255,255,255,.75); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 10px 30px -12px rgba(40,30,90,.3), inset 0 0 0 .5px rgba(255,255,255,.8); }
+.lg-fallback.tabbar button.on { color: var(--blue); background: rgba(0,0,0,.06); }
 
 /* ── liquid glass (glass.js): canvases behind the content draw what the glass refracts ── */
-.lg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.lg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: -1; }
+.nav .wrap { position: relative; isolation: isolate; }
+.nav .wrap.lg-on { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .title .cta .pill { background: transparent; box-shadow: none; transition: transform .6s cubic-bezier(.3,1.55,.5,1); }
 .title .cta .pill.ghost { color: var(--blue); } .title .cta .pill:hover { filter: none; }
 .title .cta .pill.held { transform: scale(1.09); transition-duration: .35s; }
@@ -168,7 +176,8 @@ footer a { color: var(--ink-2); }
     scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .track::-webkit-scrollbar { display: none; }
   .feat { width: 84vw; scroll-snap-align: center; scroll-snap-stop: always; }
-  .progress { position: relative; left: auto; bottom: auto; transform: none; width: max-content; margin: 22px auto 0; }
+  .tabbar { position: relative; left: auto; bottom: auto; transform: none; width: max-content; margin: 22px auto 0; }
+  .tabbar button { width: 44px; height: 44px; } .tabbar button span { display: none; }
 }
 /* reduced motion: no scroll choreography — the device open, the features as a plain list */
 @media (prefers-reduced-motion: reduce) {
@@ -247,7 +256,7 @@ footer a { color: var(--ink-2); }
       <article class="feat"><div class="screen tall"><video muted playsinline preload="metadata" poster="media/vol-drag.jpg" src="media/vol-drag.mp4"></video></div>
         <h3>Volume</h3><p>A glass bar right beside your buttons. Put a finger on it and it grows; slide to set the volume.</p></article>
     </div>
-    <div class="progress" id="progress"></div>
+    <nav class="tabbar" id="progress" aria-label="Features"><button type="button" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><span>Notifications</span></button><button type="button" aria-label="Control"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h3M13 17h7M13 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M7 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg><span>Control</span></button><button type="button" aria-label="Folders"><svg viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Folders</span></button><button type="button" aria-label="Edit"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"/></svg><span>Edit</span></button><button type="button" aria-label="Library"><svg viewBox="0 0 24 24"><path d="M3.5 3.5h7.5v7.5H3.5zM13 3.5h7.5v7.5H13zM3.5 13h7.5v7.5H3.5zM16.75 13v7.5M13 16.75h7.5"/></svg><span>Library</span></button><button type="button" aria-label="Today"><svg viewBox="0 0 24 24"><path d="M3.5 4h17v7h-17zM3.5 14h7.5v6H3.5zM14 14h6.5v6H14z"/></svg><span>Today</span></button><button type="button" aria-label="Volume"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12.5 5v14l-5-4.5H4zM16 9a4.2 4.2 0 0 1 0 6M18.6 6.4a8 8 0 0 1 0 11.2"/></svg><span>Volume</span></button></nav>
   </div>
 </section>
 
@@ -331,8 +340,7 @@ footer a { color: var(--ink-2); }
   var features = document.getElementById('features'), track = document.getElementById('track');
   var cards = track.querySelectorAll('.feat'), dots = document.getElementById('progress');
   var vids = track.querySelectorAll('video'), active = -1, rest = null;
-  for (var i = 0; i < cards.length; i++) dots.appendChild(document.createElement('span'));
-  var dotEls = Array.prototype.slice.call(dots.children);   // the spans only (glass.js adds its canvas to the same box)
+  var dotEls = Array.prototype.slice.call(dots.querySelectorAll('button'));   // one tab per card
   var swipe = window.matchMedia('(hover: none), (max-width: 760px)');
   function sizeFeatures() {
     if (reduce || swipe.matches) { features.style.height = ''; return; }
@@ -372,8 +380,8 @@ footer a { color: var(--ink-2); }
   }
   function drawFeatures() {
     if (reduce) return;
-    pagerF = along(); if (pager) pager.redraw();
     if (swipe.matches) {   // carousel: the card that's centred plays while the section is on screen
+      pagerF = along(); if (pager) pager.redraw();
       var b = features.getBoundingClientRect();
       if (b.top < window.innerHeight * .6 && b.bottom > window.innerHeight * .4) play(centred());
       else if (active !== -1) { vids[active] && vids[active].pause(); active = -1; }
@@ -382,6 +390,7 @@ footer a { color: var(--ink-2); }
     // each card rests centred for a while (its clip plays), then glides to the next
     var n = cards.length, f = progress(features) * (n - 1), i0 = Math.min(n - 2, Math.floor(f));
     var t = ease(range(f - i0, .25, .75));
+    pagerF = i0 + t; if (pager) pager.redraw();   // where the tab bar's bubble heads (from the scroll, not the moving cards)
     var centre = function (k) { return cards[k].offsetLeft + cards[k].offsetWidth / 2 - window.innerWidth / 2; };
     track.style.transform = 'translateX(' + (-(centre(i0) + (centre(i0 + 1) - centre(i0)) * t)) + 'px)';
     var best = centred();
@@ -529,30 +538,65 @@ footer a { color: var(--ink-2); }
     } });
     cta.forEach(LG.press);
     initMenu();
-    // page control: dot centres from the spans; the lens rests as a pill on the current dot and, between two, its
-    // leading edge runs ahead and the trailing one follows (it stretches, then gathers again), lifting a little
-    var dotC = function () {
-      var hr = dots.getBoundingClientRect(), x = [], y = 0;
-      for (var k = 0; k < dotEls.length; k++) {
-        var r = dotEls[k].getBoundingClientRect(); if (!r.width) continue;
-        x.push(r.left + r.width / 2 - hr.left + 24); y = r.top + r.height / 2 - hr.top + 24;
-      }
-      return { x: x, y: y };
+    // tab bar: the bubble follows the current card (pagerF) on a spring; while it travels it lifts (bigger, clear,
+    // magnifying the symbols under it) and stretches with its speed, then settles back into the tinted pill
+    var bub = { x: 0, v: 0, lift: 0, lv: 0, t: performance.now() };
+    var tabC = function (host) {
+      var hr = dots.getBoundingClientRect(), x = [];
+      for (var k = 0; k < dotEls.length; k++) { var r = dotEls[k].getBoundingClientRect(); x.push(r.left + r.width / 2 - host.left); }
+      var r0 = dotEls[0].getBoundingClientRect();
+      return { x: x, y: r0.top + r0.height / 2 - host.top, w: r0.width, h: r0.height, bar: { x: hr.left - host.left, y: hr.top - host.top, w: hr.width, h: hr.height } };
     };
-    pager = LG.scene({ host: dots, mode: 1, base: [1, 1, 1],
-      dots: function () { var d = dotC(); return { x: d.x, y: d.y, r: 4, f: pagerF }; },
+    var X = function (c, k) { var n = c.x.length, i = Math.max(0, Math.min(n - 2, Math.floor(k))), t = k - i; return c.x[i] + (c.x[i + 1] - c.x[i]) * t; };
+    var svgImg = function (d, colour) {
+      var im = new Image();
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="' + colour +
+        '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>');
+      im.onload = function () { if (pager) pager.redraw(); };
+      return im;
+    };
+    var ico = dotEls.map(function (b) { var d = b.querySelector('path').getAttribute('d'); return { ink: svgImg(d, '#3a3a3c'), blue: svgImg(d, '#0071e3'), label: b.textContent }; });
+    var host0 = null;
+    pager = LG.scene({ host: dots, mode: 3, margin: 26,
+      icons: function (g, w, h, host) {
+        var c = tabC(host), withLabel = getComputedStyle(dotEls[0].querySelector('span')).display !== 'none';
+        g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '600 10.5px Inter, system-ui, sans-serif';
+        for (var k = 0; k < ico.length; k++) {
+          var a = Math.max(0, 1 - Math.abs(bub.x - k)), cx = c.x[k], cy = c.y - (withLabel ? 7 : 0);
+          [[ico[k].ink, 1 - a], [ico[k].blue, a]].forEach(function (p) { if (p[1] > .01 && p[0].complete) { g.globalAlpha = p[1]; g.drawImage(p[0], cx - 12, cy - 12, 24, 24); } });
+          if (withLabel) {
+            g.globalAlpha = 1; g.fillStyle = 'rgb(' + Math.round(58 - 58 * a) + ',' + Math.round(58 + 55 * a) + ',' + Math.round(60 + 167 * a) + ')';
+            g.fillText(ico[k].label, cx, c.y + 20);
+          }
+        }
+        g.globalAlpha = 1;
+      },
       shapes: function () {
-        var d = dotC(), n = d.x.length, X = function (k) { var i = Math.min(n - 2, Math.floor(k)), t = k - i; return d.x[i] + (d.x[i + 1] - d.x[i]) * t; };
-        var i = Math.min(n - 2, Math.floor(pagerF)), t = pagerF - i, m = 4 * t * (1 - t);
-        var a = X(i + t * t), b = X(i + 1 - (1 - t) * (1 - t)), W = 28 + 6 * m, H = 20 * (1 + .22 * m);
-        var hr = dots.getBoundingClientRect();
-        return [{ rect: { x: 24, y: 24, w: hr.width, h: hr.height }, tint: [1, 1, 1, .5], zone: 8, bend: 4 },
-                { rect: { x: a - W / 2, y: d.y - H / 2, w: b - a + W, h: H }, tint: [1, 1, 1, .05], zone: 7, bend: 6, mag: 1.45 + .25 * m }];
+        var now = performance.now(), dt = Math.min(.5, (now - bub.t) / 1000); bub.t = now;   // substeps below keep long gaps stable
+        for (var t = 0; t < dt; t += 1 / 240) { var hh = Math.min(1 / 240, dt - t);
+          bub.v += (-260 * (bub.x - pagerF) - 25 * bub.v) * hh; bub.x += bub.v * hh;
+          var lt = Math.min(1, Math.abs(bub.v) / 2.2 + 2 * Math.abs(pagerF - Math.round(pagerF)));
+          bub.lv += (-220 * (bub.lift - lt) - 20 * bub.lv) * hh; bub.lift += bub.lv * hh; }
+        var moving = Math.abs(bub.x - pagerF) > .002 || Math.abs(bub.v) > .01 || Math.abs(bub.lift) > .005 || Math.abs(bub.lv) > .01;
+        if (moving) LG.follow(80);
+        var host = dots.getBoundingClientRect(); host = { left: host.left - 26, top: host.top - 26 };
+        var c = tabC(host), L = Math.max(0, Math.min(1.2, bub.lift)), sp = Math.min(1, Math.abs(bub.v) / 4);
+        var bw = c.w + 14 * L + 26 * sp, bh = c.h + 16 * L - 6 * sp, bx = X(c, bub.x);
+        return [{ rect: c.bar, tint: [1, 1, 1, .58], zone: 16, bend: 20, frost: 3 },
+                { rect: { x: bx - bw / 2, y: c.y - bh / 2, w: bw, h: bh }, layer: 1, frost: .8,
+                  tint: [0, 0, .02, .075 * (1 - Math.min(1, L))], zone: 12 + 8 * L, bend: 10 + 12 * L, mag: 1 + .22 * Math.min(1, L) }];
       } });
+    if (pager) dots.classList.add('lg-on');
+    // the nav capsule bends the page scrolling under it
+    var navWrap = document.querySelector('.nav .wrap');
+    if (LG.scene({ host: navWrap, mode: 3, margin: 22, shapes: function () {
+      var r = navWrap.getBoundingClientRect();
+      return [{ rect: { x: 22, y: 22, w: r.width, h: r.height }, tint: [1, 1, 1, .72], zone: 16, bend: 24, frost: 3 }];
+    } })) navWrap.classList.add('lg-on');
     // the stats and plugin cards: glass over a calm wash
     LG.scene({ host: document.getElementById('calmZone'), mode: 2, animate: !reduce, base: [1, 1, 1], shapes: function () {
       return Array.prototype.map.call(document.querySelectorAll('.stat, .plug'), function (el) {
-        return { el: el, r: 22, zone: 20, bend: 24, tint: [1, 1, 1, .30] };
+        return { el: el, r: 22, zone: 28, bend: 38, tint: [1, 1, 1, .22], frost: 2.5 };
       });
     } });
   }
@@ -573,7 +617,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // them ±90° about the hinge line (y axis) so both screens face the camera.
 const L = 0.6995, Hh = 0.4955, SCREEN_R = 0.055, FRAME_R = 0.072, LEN = 0.7039, HALF_H = 0.5049;
 const canvas = document.getElementById('fold'), floor = document.querySelector('.floor');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });   // glass.js copies it
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
