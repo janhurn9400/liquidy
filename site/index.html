@@ -331,13 +331,30 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // screens face to face along x = 0, hinge along the top edge (z = 0), each half hanging down to z = −L. Opening turns
 // them ±90° about the hinge line (y axis) so both screens face the camera.
 const L = 0.6995, Hh = 0.4955, SCREEN_R = 0.055, FRAME_R = 0.072, LEN = 0.7039, HALF_H = 0.5049;
+const BEZEL = 0.02, BEZEL_HINGE = 0;   // black glass around the display (outer edges; none along the hinge, the display runs through)
 const canvas = document.getElementById('fold');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+// a studio for the polished steel to mirror: the soft room plus a few crisp light strips (a steel frame shows them as
+// sharp bright bands, like the real one's mirror finish)
+function studio() {
+  // a bright product-shot studio: light grey all round, a few hot light strips and some dark bands — polished steel
+  // shows them as crisp bright and dark streaks along its edges
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(.82, .82, .85);
+  const band = (w, h, x, y, z, k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+  };
+  band(14, 1.2, 0, 6, 2, 8);  band(1.2, 12, -7, 0, 3, 6);  band(1.2, 12, 7, 0, 3, 6);   // softboxes: top, left, right
+  band(14, 2.5, 0, -4, 5, .04); band(2, 12, -6, 0, -5, .05); band(2, 12, 6, 0, -5, .05); // dark flags
+  band(14, 1, 0, 1.5, 7, 3);                                                         // a bright line in front
+  return env;
+}
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(studio(), .005).texture;
 const camera = new THREE.PerspectiveCamera(26, 1, .1, 50);
 scene.add(new THREE.HemisphereLight(0xffffff, 0xdcdce6, .6));
 const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-1.5, 2.5, 3); scene.add(key);
@@ -349,10 +366,10 @@ const tex = new THREE.TextureLoader();
 function screenTex(url) { const t = tex.load(url, () => draw()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
 /** A rounded panel on a half's inner face: s = distance from the hinge (0…len), t = across (±h), outer corners rounded. */
-function panel(len, h, r, offset, mat, side /* +1 face +x, −1 face −x (in the shut pose) */, uvFn) {
+function panel(len, h, r, offset, mat, side /* +1 face +x, −1 face −x (in the shut pose) */, uvFn, s0 = 0) {
   const sh = new THREE.Shape();
-  sh.moveTo(0, -h); sh.lineTo(len - r, -h); sh.quadraticCurveTo(len, -h, len, -h + r); sh.lineTo(len, h - r);
-  sh.quadraticCurveTo(len, h, len - r, h); sh.lineTo(0, h); sh.lineTo(0, -h);
+  sh.moveTo(s0, -h); sh.lineTo(len - r, -h); sh.quadraticCurveTo(len, -h, len, -h + r); sh.lineTo(len, h - r);
+  sh.quadraticCurveTo(len, h, len - r, h); sh.lineTo(s0, h); sh.lineTo(s0, -h);
   const g = new THREE.ShapeGeometry(sh, 24);
   const p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
@@ -371,16 +388,27 @@ new GLTFLoader().load('media/foldable.glb', (gltf) => {
   const halves = [['right', pivots.pos, -1, 'media/home-right.jpg'], ['left', pivots.neg, +1, 'media/home-left.jpg']];
   for (const [name, pivot, side, img] of halves) {
     const node = byName[name]; if (!node) continue;
-    node.traverse(o => { if (o.isMesh) { o.material.envMapIntensity = 1.2; } });
+    node.traverse(o => {
+      if (!o.isMesh) return;
+      // polished stainless steel (frame, chamfer): mirror-like; the glass stays black
+      if (/frame|chamfer/.test(o.material.name)) {
+        o.material = new THREE.MeshPhysicalMaterial({ color: 0xe4e5e8, metalness: 1, roughness: o.material.name === 'chamfer' ? .03 : .05,
+          envMapIntensity: 1.0, clearcoat: .5, clearcoatRoughness: .03 });
+      } else o.material.envMapIntensity = .12;
+    });
     // flipped about x: shut, the half reaches TOWARDS the camera from the hinge (hinge at the back, free edges in front)
     const holder = new THREE.Group(); holder.rotation.x = Math.PI; pivot.add(holder);
     holder.add(node);
-    const bezel = new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: .12, metalness: 0, clearcoat: 1, clearcoatRoughness: .08 });
+    // black cover glass: only a faint sheen of the bright studio (it read grey with full reflections)
+    const bezel = new THREE.MeshPhysicalMaterial({ color: 0x030304, roughness: .1, metalness: 0, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: .12 });
     holder.add(panel(LEN - .004, HALF_H - .004, FRAME_R, .0006, bezel, side));
     const toPos = pivot === pivots.pos;
     const scr = new THREE.MeshBasicMaterial({ map: screenTex(img), toneMapped: false });
-    // (flipped about x: t runs the other way round)
-    holder.add(panel(L, Hh, SCREEN_R, .0012, scr, side, (s, t) => [toPos ? s / L : 1 - s / L, (-t + Hh) / (2 * Hh)]));
+    // the display is set into the black glass with a border around it (narrow along the hinge, where the two
+    // displays meet); u / v run over the display only. (flipped about x: t runs the other way round)
+    const s0 = BEZEL_HINGE, s1 = L - BEZEL, h1 = Hh - BEZEL;
+    holder.add(panel(s1, h1, SCREEN_R - BEZEL * .6, .0012, scr, side,
+      (s, t) => [toPos ? (s - s0) / (s1 - s0) : 1 - (s - s0) / (s1 - s0), (-t + h1) / (2 * h1)], s0));
   }
   // the hinge block sits behind the screens (flipped like the halves)
   const hinge = byName['hinge']; if (hinge) { const hh = new THREE.Group(); hh.rotation.x = Math.PI; hh.add(hinge); device.add(hh); }
