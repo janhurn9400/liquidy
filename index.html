@@ -55,15 +55,15 @@ img, video { display: block; max-width: 100%; }
 .hint { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); color: var(--ink-3); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hint svg { width: 16px; animation: nudge 2.4s ease-in-out infinite; }
 @keyframes nudge { 0%,100% { transform: translateY(0) } 50% { transform: translateY(5px) } }
-.device { --w: min(84vw, 980px, calc((100svh - 250px) * 1.42)); --t: calc(var(--w) * .03); --b: calc(var(--w) * .024);
-  --r: calc(var(--w) * .045); width: var(--w); aspect-ratio: 2854 / 2007; position: relative; transform-style: preserve-3d; will-change: transform; }
+.device { --w: min(84vw, 980px, calc((100svh - 250px) * 1.42)); --t: calc(var(--w) * .03); --b: calc(var(--w) * .026);
+  --r: calc(var(--w) * .07); width: var(--w); aspect-ratio: 2854 / 2007; position: relative; transform-style: preserve-3d; will-change: transform; }
 /* each half is a slab: screen in front, body behind (depth --t), the outer side joining them — so the halves never cut into each other */
 .half { position: absolute; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; }
 .half.l { left: 0; transform-origin: right center; } .half.r { right: 0; transform-origin: left center; }
 .face, .back { position: absolute; inset: 0; background: var(--body); backface-visibility: hidden; }
 .half.l .face, .half.l .back { border-radius: var(--r) 0 0 var(--r); } .half.r .face, .half.r .back { border-radius: 0 var(--r) var(--r) 0; }
 .half.l .face { padding: var(--b) 0 var(--b) var(--b); } .half.r .face { padding: var(--b) var(--b) var(--b) 0; }
-.back { transform: translateZ(calc(var(--t) * -1)) rotateY(180deg); background: #26262a; }
+.back { transform: translateZ(calc(var(--t) * -1)) rotateY(180deg); background: #2c2c30; inset: calc(var(--t) * .5); }
 .face img { width: 100%; height: 100%; object-fit: cover; }
 .half.l .face img { border-radius: calc(var(--r) - var(--b)) 0 0 calc(var(--r) - var(--b)); }
 .half.r .face img { border-radius: 0 calc(var(--r) - var(--b)) calc(var(--r) - var(--b)) 0; }
@@ -72,6 +72,14 @@ img, video { display: block; max-width: 100%; }
    always match, at every angle */
 .layer { position: absolute; inset: 0; background: var(--body); backface-visibility: visible; }
 .half.l .layer { border-radius: var(--r) 0 0 var(--r); } .half.r .layer { border-radius: 0 var(--r) var(--r) 0; }
+/* the outer side as one solid surface (what you look at when it's shut): behind the screen's outer edge, rounded ends */
+.side { position: absolute; top: calc(var(--r) * .12); bottom: calc(var(--r) * .12); width: var(--t); border-radius: calc(var(--t) / 2);
+  backface-visibility: visible; background: linear-gradient(90deg, #4a4a50, #2e2e33 55%, #1f1f23); }
+.half.l .side { left: 0; transform-origin: left center; transform: rotateY(90deg); }
+.half.r .side { right: 0; transform-origin: right center; transform: rotateY(-90deg); background: linear-gradient(270deg, #4a4a50, #2e2e33 55%, #1f1f23); }
+/* shut, the two screens meet: a dark seam fills the hinge line (fades as it opens) */
+.seam { position: absolute; top: calc(var(--r) * .12); bottom: calc(var(--r) * .12); left: 50%; width: 50%; transform-origin: left center;
+  transform: rotateY(-90deg); background: #141416; backface-visibility: visible; }
 .floor { position: absolute; left: 50%; bottom: -7%; width: 70%; height: 10%; transform: translateX(-50%); border-radius: 50%;
   background: radial-gradient(closest-side, rgba(40,30,80,.28), transparent); filter: blur(10px); opacity: 0; }
 .intro .caption { position: absolute; bottom: 6vh; left: 0; right: 0; text-align: center; opacity: 0; }
@@ -132,7 +140,7 @@ footer a { color: var(--ink-2); }
 /* reduced motion: no scroll choreography — the device open, the features as a plain list */
 @media (prefers-reduced-motion: reduce) {
   .intro { height: auto; } .scene { position: relative; height: auto; display: block; padding: 90px 0 60px; perspective: none; }
-  .title { position: relative; } .device { margin: 40px auto 0; } .floor { display: none; }
+  .title { position: relative; } .device { margin: 40px auto 0; } .floor, .side, .seam { display: none; }
   .intro .caption { position: static; opacity: 1; margin-top: 30px; }
   .features { height: auto !important; } .features .stage { position: relative; height: auto; }
   .features .head { position: static; padding: 60px 0 30px; }
@@ -168,8 +176,9 @@ footer a { color: var(--ink-2); }
     </div>
     <div class="device" id="device">
       <div class="floor"></div>
-      <div class="half l"><div class="back"></div><div class="face"><img src="media/home-left.jpg" alt="Liquidy home screen, left page"><div class="shade"></div></div></div>
-      <div class="half r"><div class="back"></div><div class="face"><img src="media/home-right.jpg" alt="Liquidy home screen, right page with the dock"><div class="shade"></div></div></div>
+      <div class="half l"><div class="back"></div><div class="face"><img src="media/home-left.jpg" alt="Liquidy home screen, left page"><div class="shade"></div></div><div class="side"></div></div>
+      <div class="half r"><div class="back"></div><div class="face"><img src="media/home-right.jpg" alt="Liquidy home screen, right page with the dock"><div class="shade"></div></div><div class="side"></div></div>
+      <div class="seam"></div>
     </div>
     <div class="caption" id="unfoldCaption">
       <h2>Made for foldables.</h2>
@@ -266,15 +275,19 @@ footer a { color: var(--ink-2); }
   // ── 1+2 · the title stays; the closed foldable rises over it (0–0.3), opens towards you (0.3–0.75), caption (0.78–0.92) ──
   var intro = document.getElementById('intro'), device = document.getElementById('device'), title = document.getElementById('title');
   var L = device.querySelector('.half.l'), R = device.querySelector('.half.r');
-  var shades = device.querySelectorAll('.shade'), floor = device.querySelector('.floor');
+  var shades = device.querySelectorAll('.shade'), floor = device.querySelector('.floor'), seam = device.querySelector('.seam');
   var cap = document.getElementById('unfoldCaption');
-  // build the depth: N copies of the body outline from just behind the screen to the back (lighter towards the middle = a lit side)
+  // build the depth: the body outline stacked behind the screen, each layer inset like a rounded side (a pill profile
+  // across the depth), one even dark tone with a soft sheen on the outermost part — no bright band, no steps
   [L, R].forEach(function (h) {
-    var N = 14, back = h.querySelector('.back');
+    var N = 34, back = h.querySelector('.back');
     for (var i = 1; i < N; i++) {
+      // screen side stays flush (shut, the two screens meet without a gap); only the back half of the depth rounds off
+      var k = i / N, u = Math.max(0, 2 * k - 1), round = 1 - Math.sqrt(1 - u * u);
       var d = document.createElement('div'); d.className = 'layer';
-      var k = i / N, lit = Math.round(38 + 34 * Math.sin(Math.PI * k));
-      d.style.background = 'rgb(' + lit + ',' + lit + ',' + (lit + 4) + ')';
+      var tone = Math.round(46 + 8 * (1 - u));
+      d.style.background = 'rgb(' + tone + ',' + tone + ',' + (tone + 3) + ')';
+      d.style.inset = 'calc(var(--t) * ' + (.5 * round).toFixed(3) + ')';
       d.style.transform = 'translateZ(calc(var(--t) * ' + (-k).toFixed(3) + '))';
       h.insertBefore(d, back.nextSibling);
     }
@@ -289,6 +302,7 @@ footer a { color: var(--ink-2); }
     var sh = (.5 * Math.sin(a * Math.PI / 180)).toFixed(3);
     for (var i = 0; i < shades.length; i++) shades[i].style.opacity = sh;
     floor.style.opacity = (rise * (.4 + .6 * open)).toFixed(2);
+    seam.style.opacity = (1 - range(open, 0, .12)).toFixed(2);
     // the title steps back as the device covers it
     var t = range(p, .12, .55);
     title.style.opacity = (1 - t).toFixed(2); title.style.transform = 'scale(' + (1 - .06 * t) + ')';
