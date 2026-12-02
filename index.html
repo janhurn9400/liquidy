@@ -121,6 +121,19 @@ footer a { color: var(--ink-2); }
   .title .cta { gap: 10px; } .title .cta .pill { height: 40px; padding: 0 18px; font-size: 15px; }
   section.calm { padding: 80px 0; }
 }
+/* touch screens: the features are a carousel you swipe sideways (like the original's galleries on phones), the page
+   itself only scrolls down */
+@media (hover: none), (max-width: 760px) {
+  .features { height: auto !important; padding: 70px 0 50px; }
+  .features .stage { position: relative; height: auto; overflow: visible; }
+  .features .head { position: static; margin-bottom: 26px; }
+  .track { position: static; transform: none !important; padding: 0 8vw 8px; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .track::-webkit-scrollbar { display: none; }
+  .feat { width: 84vw; scroll-snap-align: center; scroll-snap-stop: always; }
+  .progress { position: static; transform: none; justify-content: center; margin-top: 22px; }
+  .progress span { cursor: pointer; }
+}
 /* reduced motion: no scroll choreography — the device open, the features as a plain list */
 @media (prefers-reduced-motion: reduce) {
   .intro { height: auto; } .scene { position: relative; height: auto; display: block; padding: 90px 0 60px; perspective: none; }
@@ -273,8 +286,9 @@ footer a { color: var(--ink-2); }
   var cards = track.querySelectorAll('.feat'), dots = document.getElementById('progress');
   var vids = track.querySelectorAll('video'), active = -1, rest = null;
   for (var i = 0; i < cards.length; i++) dots.appendChild(document.createElement('span'));
+  var swipe = window.matchMedia('(hover: none), (max-width: 760px)');
   function sizeFeatures() {
-    if (reduce) { features.style.height = ''; return; }
+    if (reduce || swipe.matches) { features.style.height = ''; return; }
     features.style.height = (cards.length * 70 + 100) + 'vh';     // ~70 vh of scrolling per card
   }
   function play(i) {
@@ -291,18 +305,29 @@ footer a { color: var(--ink-2); }
       rest = setTimeout(function () { if (active === idx) { v.currentTime = 0; v.play().catch(function () {}); } }, 1600);
     });
   })(vids[k], k);
-  function drawFeatures() {
-    if (reduce) return;
-    // each card rests centred for a while (its clip plays), then glides to the next
-    var n = cards.length, f = progress(features) * (n - 1), i0 = Math.min(n - 2, Math.floor(f));
-    var t = ease(range(f - i0, .25, .75));
-    var centre = function (k) { return cards[k].offsetLeft + cards[k].offsetWidth / 2 - window.innerWidth / 2; };
-    track.style.transform = 'translateX(' + (-(centre(i0) + (centre(i0 + 1) - centre(i0)) * t)) + 'px)';
+  /** the card nearest the middle of the screen */
+  function centred() {
     var mid = window.innerWidth / 2, best = 0, bd = 1e9;
     for (var i = 0; i < cards.length; i++) {
       var r = cards[i].getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid);
       if (d < bd) { bd = d; best = i; }
     }
+    return best;
+  }
+  function drawFeatures() {
+    if (reduce) return;
+    if (swipe.matches) {   // carousel: the card that's centred plays while the section is on screen
+      var b = features.getBoundingClientRect();
+      if (b.top < window.innerHeight * .6 && b.bottom > window.innerHeight * .4) play(centred());
+      else if (active !== -1) { vids[active] && vids[active].pause(); active = -1; }
+      return;
+    }
+    // each card rests centred for a while (its clip plays), then glides to the next
+    var n = cards.length, f = progress(features) * (n - 1), i0 = Math.min(n - 2, Math.floor(f));
+    var t = ease(range(f - i0, .25, .75));
+    var centre = function (k) { return cards[k].offsetLeft + cards[k].offsetWidth / 2 - window.innerWidth / 2; };
+    track.style.transform = 'translateX(' + (-(centre(i0) + (centre(i0 + 1) - centre(i0)) * t)) + 'px)';
+    var best = centred();
     var r = features.getBoundingClientRect();
     if (r.top < window.innerHeight * .5 && r.bottom > window.innerHeight * .5) play(best);
     else if (active !== -1) { vids[active] && vids[active].pause(); active = -1; }
@@ -325,6 +350,20 @@ footer a { color: var(--ink-2); }
   function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
   sizeFeatures(); frame();
   window.addEventListener('scroll', onScroll, { passive: true });
+  track.addEventListener('scroll', onScroll, { passive: true });
+  // the dots jump to their card (carousel)
+  for (var k = 0; k < cards.length; k++) (function (idx) {
+    dots.children[idx].addEventListener('click', function () {
+      if (!swipe.matches) return;
+      var c = cards[idx]; track.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - track.clientWidth / 2, behavior: 'smooth' });
+    });
+  })(k);
+  // desktop: a sideways swipe on the trackpad also moves through the features (the page scrolls on)
+  features.addEventListener('wheel', function (e) {
+    if (swipe.matches || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault(); window.scrollBy(0, e.deltaX);
+  }, { passive: false });
+  if (swipe.addEventListener) swipe.addEventListener('change', function () { sizeFeatures(); frame(); });
   window.addEventListener('resize', function () { sizeFeatures(); frame(); });
 })();
 </script>
