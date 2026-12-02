@@ -10,7 +10,7 @@ Needs the emulator with a debug build that has the plugins compiled in (Glass Ar
 (afterwards tools/emulator-install.sh puts the usual download-plugins build back)
 """
 import os, subprocess, sys, tempfile, time
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageFilter
 
 FONT = 'app/src/main/res/font/inter_variable.ttf'
 ADB = os.path.expanduser('~/Library/Android/sdk/platform-tools/adb')
@@ -21,6 +21,7 @@ R = 56 * K                  # card corner
 # Glass Art options (see GlassArtActivity): centre, digit height, refraction zone (pt), clear ↔ frosted
 # a big, thin 27 in the background behind the title and the device, over the plain white / dark gradient (user 12-02)
 GLASS = dict(cx=0.5, cy=0.5, cap=0.80, zone=26.0, glass=1.12, weight=0.42)  # centred; wider zone = more visible bending
+GRAIN = 0.45    # film grain over the card (after the glass)
 BLOB_BLUR = 60   # pt: colour fields that fade out softly (26 pt showed round blurry discs, user 12-02)
 DEVICE = dict(x=885, w=680, dy=45)   # framed home screen in front, on the right, a little low (card pt)
 
@@ -47,6 +48,14 @@ def background(dark):
     blobs = blobs.filter(ImageFilter.GaussianBlur(BLOB_BLUR * K))
     bg = bg.convert('RGBA'); bg.alpha_composite(blobs)
     return bg.convert('RGB')
+
+
+def grain(bg, dark):
+    """Film grain over the card: grey gaussian noise in overlay mode (128 = neutral). Added AFTER the glass — refracted
+    by the digits, the noise turned into rings."""
+    g = Image.effect_noise((W, H), 64).point(lambda v: int(128 + (v - 128) * GRAIN * (1.25 if dark else 1.0)))
+    out = ImageChops.overlay(bg.convert('RGB'), Image.merge('RGB', (g, g, g))).convert('RGBA')
+    out.putalpha(bg.split()[3]); return out
 
 
 def device(bg, dark):
@@ -78,7 +87,14 @@ def glass_27(bg, tmp):
             break
     else:
         sys.exit('Glass Art did not export (debug build with plugins installed? see logcat -s GlassArt)')
-    time.sleep(1)
+    # wait until the app has finished writing it (same size twice)
+    last = None
+    for _ in range(20):
+        time.sleep(0.7)
+        size = adb('shell', 'stat', '-c', '%s', f'{FILES}/glass.png').stdout.strip()
+        if size and size == last:
+            break
+        last = size
     adb('pull', f'{FILES}/glass.png', dst)
     return Image.open(dst).convert('RGBA').resize((W, H), Image.LANCZOS)
 
@@ -98,7 +114,7 @@ def shadow(im, blur, op):
 def hero(dark, out, tmp):
     back = background(dark)
     glass_27(back, tmp)   # the first export after a start sometimes comes out at the wrong size: render twice
-    bg = glass_27(back, tmp)
+    bg = grain(glass_27(back, tmp), dark)
     device(bg, dark)
     d = ImageDraw.Draw(bg)
     ink = (255, 255, 255) if dark else (12, 12, 16); sub = (172, 172, 180) if dark else (70, 70, 78)
