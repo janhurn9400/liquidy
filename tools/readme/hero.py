@@ -119,7 +119,7 @@ def hero(dark, out, tmp):
     d = ImageDraw.Draw(bg)
     ink = (255, 255, 255) if dark else (12, 12, 16); sub = (172, 172, 180) if dark else (70, 70, 78)
     d.text((96 * K, 295 * K), 'Liquidy', font=font(150 * K, 800), fill=ink)
-    d.text((102 * K, 505 * K), 'The iOS 27 home screen,', font=font(46 * K, 500), fill=sub)
+    d.text((102 * K, 505 * K), 'The iOS 27 home screen', font=font(46 * K, 500), fill=sub)
     d.text((102 * K, 563 * K), 'rebuilt for Android.', font=font(46 * K, 500), fill=sub)
     bg.putalpha(rr_mask((W, H), (0, 0, W - 1, H - 1), R))
     bg.resize((1600, 800), Image.LANCZOS).save(out, 'WEBP', quality=90, method=6)
