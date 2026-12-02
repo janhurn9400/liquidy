@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Liquidy Launcher</title>
+<meta name="description" content="A home screen for Android that looks and moves like the original — Liquid Glass, a Notification Center, a Control Center. Every motion fitted frame by frame.">
+<meta property="og:title" content="Liquidy — the home screen that moves right">
+<meta property="og:description" content="Liquid Glass, a Notification Center and a Control Center for Android. Every motion fitted frame by frame.">
+<meta property="og:image" content="media/home-right.jpg">
+<meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237B8CFF'/%3E%3Cstop offset='1' stop-color='%23F06292'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cpath d='M32 14c7 9 12 16 12 23a12 12 0 0 1-24 0c0-7 5-14 12-23z' fill='white' fill-opacity='.9'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #F5F5F7; --card: #FFFFFF; --ink: #1D1D1F; --ink-2: #6E6E73; --ink-3: #A1A1A6; --sep: rgba(0,0,0,.1);
+  --blue: #0071E3; --bar: rgba(245,245,247,.72); --bezel: #1D1D1F; --bezel-edge: #3A3A3C;
+  --shadow: 0 40px 80px -30px rgba(40,30,90,.35), 0 12px 30px -12px rgba(0,0,0,.18);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #000000; --card: #161617; --ink: #F5F5F7; --ink-2: #A1A1A6; --ink-3: #6E6E73; --sep: rgba(255,255,255,.12);
+    --blue: #2997FF; --bar: rgba(0,0,0,.66); --bezel: #2C2C2E; --bezel-edge: #48484A;
+    --shadow: 0 40px 80px -30px rgba(0,0,0,.9), 0 12px 30px -12px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #000000; --card: #161617; --ink: #F5F5F7; --ink-2: #A1A1A6; --ink-3: #6E6E73; --sep: rgba(255,255,255,.12);
+  --blue: #2997FF; --bar: rgba(0,0,0,.66); --bezel: #2C2C2E; --bezel-edge: #48484A;
+  --shadow: 0 40px 80px -30px rgba(0,0,0,.9), 0 12px 30px -12px rgba(0,0,0,.6);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Inter", system-ui, sans-serif; font-optical-sizing: auto;
+  font-size: 17px; line-height: 1.47; letter-spacing: -0.012em; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+a { color: var(--blue); text-decoration: none; }
+img, video { display: block; max-width: 100%; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+
+/* ── frosted navigation bar ── */
+.nav { position: fixed; inset: 0 0 auto; z-index: 20; background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: .5px solid var(--sep); }
+.nav .wrap { display: flex; align-items: center; height: 48px; gap: 22px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; }
+.brand i { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg,#7B8CFF,#F06292); }
+.nav .links { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 13px; }
+.nav .links a { color: var(--ink-2); } .nav .links a:hover { color: var(--ink); }
+.pill { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border-radius: 999px;
+  font-weight: 600; font-size: 17px; background: var(--blue); color: #fff; transition: transform .25s cubic-bezier(.2,.8,.2,1), filter .2s; }
+.pill:hover { filter: brightness(1.08); } .pill:active { transform: scale(.96); }
+.pill.small { height: 28px; padding: 0 13px; font-size: 13px; color: #fff !important; }
+.pill.ghost { background: transparent; color: var(--blue); box-shadow: inset 0 0 0 1.5px var(--blue); }
+
+/* ── 1 · title ── */
+.hero { position: relative; min-height: 100svh; display: grid; place-items: center; text-align: center; overflow: hidden; padding: 80px 0 40px; }
+.hero::before { content: ""; position: absolute; inset: -10%; z-index: -1; opacity: .55; filter: blur(70px);
+  background: radial-gradient(35% 45% at 28% 38%, #7B8CFF, transparent 70%), radial-gradient(35% 45% at 72% 42%, #F06292, transparent 70%),
+              radial-gradient(28% 36% at 50% 78%, #B388FF, transparent 70%); }
+.hero h1 { font-size: clamp(72px, 15vw, 196px); line-height: .95; letter-spacing: -0.055em; font-weight: 800; margin: 0;
+  background: linear-gradient(180deg, var(--ink) 30%, color-mix(in srgb, var(--ink) 55%, transparent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero p { font-size: clamp(21px, 2.6vw, 28px); color: var(--ink-2); margin: 18px auto 30px; max-width: 640px; line-height: 1.3; letter-spacing: -0.02em; }
+.hero .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.hint { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); color: var(--ink-3); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hint svg { width: 18px; animation: nudge 2.4s ease-in-out infinite; }
+@keyframes nudge { 0%,100% { transform: translateY(0) } 50% { transform: translateY(6px) } }
+
+/* ── 2 · the foldable opens from the middle (scroll-driven) ── */
+.unfold { height: 320vh; position: relative; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; display: grid; place-items: center; overflow: hidden; perspective: 2200px; }
+.device { --w: min(84vw, 980px, calc((100svh - 290px) * 1.42)); width: var(--w); aspect-ratio: 2854 / 2007; position: relative; transform-style: preserve-3d; will-change: transform; }
+.half { position: absolute; top: 0; width: 50%; height: 100%; background: var(--bezel); transform-style: preserve-3d; backface-visibility: hidden;
+  box-shadow: var(--shadow); }
+.half.l { left: 0; transform-origin: right center; border-radius: 30px 0 0 30px; padding: 9px 0 9px 9px; }
+.half.r { right: 0; transform-origin: left center; border-radius: 0 30px 30px 0; padding: 9px 9px 9px 0; }
+.half img { width: 100%; height: 100%; object-fit: cover; }
+.half.l img { border-radius: 22px 0 0 22px; } .half.r img { border-radius: 0 22px 22px 0; }
+.half .shade { position: absolute; inset: 9px; pointer-events: none; background: #000; opacity: 0; }
+.half.l .shade { right: 0; border-radius: 22px 0 0 22px; } .half.r .shade { left: 0; border-radius: 0 22px 22px 0; }
+.spine { position: absolute; top: 0; bottom: 0; left: 50%; width: 3.2%; transform: translateX(-50%); border-radius: 999px;
+  background: linear-gradient(90deg, var(--bezel), var(--bezel-edge) 45%, var(--bezel) 55%, var(--bezel)); box-shadow: var(--shadow); }
+.hinge { position: absolute; top: 2%; bottom: 2%; left: calc(50% - 1px); width: 2px; background: linear-gradient(var(--bezel-edge), #000, var(--bezel-edge)); opacity: 0; }
+.unfold .caption { position: absolute; bottom: 7vh; left: 0; right: 0; text-align: center; opacity: 0; }
+.unfold .caption h2 { margin: 0; } .unfold .caption p { margin: 8px auto 0; color: var(--ink-2); max-width: 560px; }
+
+h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 800; margin: 0 0 14px; }
+.kicker { font-size: 17px; font-weight: 600; color: var(--blue); }
+.sub { font-size: clamp(19px, 2vw, 22px); color: var(--ink-2); max-width: 660px; line-height: 1.38; margin: 0; }
+
+/* ── 3 · features, scrolled sideways (scroll-driven) ── */
+.features { position: relative; }
+.features .stage { display: block; perspective: none; }
+.features .head { position: absolute; top: 12vh; left: 0; right: 0; }
+.track { position: absolute; top: 28vh; left: 0; display: flex; gap: 28px; padding: 0 calc(50vw - min(39vw, 300px)); will-change: transform; }
+.feat { flex: none; width: min(78vw, 600px, calc((100svh - 360px) * 1.42)); }
+.screen { position: relative; background: var(--bezel); border-radius: 26px; padding: 8px; box-shadow: var(--shadow); }
+.screen video, .screen img { width: 100%; border-radius: 19px; aspect-ratio: 640 / 450; object-fit: cover; background: #000; }
+.screen.tall { width: 58%; margin: 0 auto; }
+.screen.tall video, .screen.tall img { aspect-ratio: 380 / 599; }
+.feat h3 { font-size: 24px; letter-spacing: -0.025em; margin: 20px 0 4px; }
+.feat p { margin: 0; color: var(--ink-2); font-size: 17px; line-height: 1.42; }
+.feat { opacity: .35; transform: scale(.94); transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+.feat.on { opacity: 1; transform: none; }
+.progress { position: absolute; bottom: 3vh; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+.progress span { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); transition: background .3s, width .3s; }
+.progress span.on { background: var(--ink); width: 22px; border-radius: 4px; }
+
+/* ── 4 · calm sections ── */
+section.calm { padding: 120px 0; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
+.stat { background: var(--card); border-radius: 22px; padding: 26px; }
+.stat b { display: block; font-size: 48px; letter-spacing: -0.045em; line-height: 1; font-weight: 800;
+  background: linear-gradient(100deg,#6C7CFF,#B56CF0 50%,#F0628F); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { display: block; margin-top: 10px; color: var(--ink-2); font-size: 15px; line-height: 1.4; }
+.plugins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
+.plug { background: var(--card); border-radius: 22px; padding: 24px; }
+.plug h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.02em; }
+.plug p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.42; }
+.tags { display: flex; gap: 6px; margin-top: 14px; }
+.tag { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-2); }
+.steps { counter-reset: s; display: grid; gap: 12px; margin-top: 36px; max-width: 620px; }
+.step { display: flex; gap: 16px; align-items: flex-start; background: var(--card); border-radius: 18px; padding: 18px 20px; }
+.step::before { counter-increment: s; content: counter(s); flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--blue); color: #fff; font-weight: 700; font-size: 15px; }
+.step b { display: block; } .step span { color: var(--ink-2); font-size: 15px; }
+code { font-family: ui-monospace, Menlo, monospace; font-size: .88em; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 2px 6px; border-radius: 6px; }
+footer { padding: 40px 0 70px; color: var(--ink-3); font-size: 12px; line-height: 1.6; border-top: .5px solid var(--sep); }
+footer a { color: var(--ink-2); }
+.reveal { opacity: 0; transform: translateY(30px); transition: opacity .9s cubic-bezier(.2,.8,.2,1), transform 1s cubic-bezier(.2,.8,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (max-width: 760px) {
+  .stats, .plugins { grid-template-columns: 1fr; }
+  .nav .links a:not(.pill) { display: none; }
+  .half.l { border-radius: 18px 0 0 18px; padding: 6px 0 6px 6px; } .half.r { border-radius: 0 18px 18px 0; padding: 6px 6px 6px 0; }
+  .half.l img { border-radius: 13px 0 0 13px; } .half.r img { border-radius: 0 13px 13px 0; }
+  .track { top: 30vh; }
+}
+/* reduced motion: no scroll choreography — the device open, the features as a plain list */
+@media (prefers-reduced-motion: reduce) {
+  .unfold { height: auto; } .unfold .stage { position: relative; height: auto; padding: 60px 0; }
+  .unfold .caption { position: static; opacity: 1; margin-top: 30px; } .hinge { opacity: .6; } .spine { display: none; }
+  .features { height: auto !important; } .features .stage { position: relative; height: auto; }
+  .features .head { position: static; padding: 60px 0 30px; }
+  .track { position: static; flex-direction: column; align-items: center; padding: 0 22px 60px; transform: none !important; }
+  .feat { opacity: 1; transform: none; } .progress { display: none; }
+  .reveal { opacity: 1; transform: none; transition: none; } .hint svg { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="#"><i></i>Liquidy</a>
+  <div class="links">
+    <a href="#features">Features</a><a href="#measured">Motion</a><a href="#plugins">Plugins</a><a href="#install">Install</a>
+    <a class="pill small" href="https://github.com/janhurn9400/liquidy/releases/latest">Download</a>
+  </div>
+</div></nav>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Liquidy</h1>
+    <p>The iOS 27 home screen, rebuilt for Android — Liquid Glass, a Notification Center and a Control Center.</p>
+    <div class="cta">
+      <a class="pill" href="https://github.com/janhurn9400/liquidy/releases/latest">Download for Android</a>
+      <a class="pill ghost" href="https://github.com/janhurn9400/liquidy">View on GitHub</a>
+    </div>
+  </div>
+  <div class="hint">Scroll<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></div>
+</header>
+
+<!-- 2 · a foldable rises, seen edge-on, and opens from the middle as you scroll -->
+<section class="unfold" id="unfold">
+  <div class="stage">
+    <div class="device" id="device">
+      <div class="half l"><img src="media/home-left.jpg" alt="Liquidy home screen, left page"><div class="shade"></div></div>
+      <div class="half r"><img src="media/home-right.jpg" alt="Liquidy home screen, right page with the dock"><div class="shade"></div></div>
+      <div class="spine"></div>
+      <div class="hinge"></div>
+    </div>
+    <div class="caption" id="unfoldCaption">
+      <h2>Made for foldables.</h2>
+      <p>Two pages side by side with the dock along the edge when it's open, one page when it's folded.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · key features, scrolled sideways; only the clip in the middle plays -->
+<section class="features" id="features">
+  <div class="stage">
+    <div class="head wrap">
+      <div class="kicker">Every screen, rebuilt</div>
+      <h2>Feels right from the first swipe.</h2>
+    </div>
+    <div class="track" id="track">
+      <article class="feat"><div class="screen"><video muted playsinline preload="metadata" poster="media/nc.jpg" src="media/nc.mp4"></video></div>
+        <h3>Notification Center</h3><p>Pull down from the top left. Stacks per app that fan out, swipe for Options and Clear, a glass clock in six faces.</p></article>
+      <article class="feat"><div class="screen"><video muted playsinline preload="metadata" poster="media/cc.jpg" src="media/cc.mp4"></video></div>
+        <h3>Control Center</h3><p>Wi-Fi, Bluetooth, Focus, media and sliders in one glass panel. On foldables it opens from the status symbols.</p></article>
+      <article class="feat"><div class="screen"><video muted playsinline preload="metadata" poster="media/folder.jpg" src="media/folder.mp4"></video></div>
+        <h3>Folders</h3><p>They grow out of their icon and morph back into it — on the original's measured spring.</p></article>
+      <article class="feat"><div class="screen"><video muted playsinline preload="metadata" poster="media/edit.jpg" src="media/edit.mp4"></video></div>
+        <h3>Edit mode</h3><p>Hold an icon: everything jiggles, drag it anywhere and the others make room. Drop it on an app for a folder.</p></article>
+      <article class="feat"><div class="screen"><video muted playsinline preload="metadata" poster="media/library-category.jpg" src="media/library-category.mp4"></video></div>
+        <h3>App Library</h3><p>Automatic categories that open out of their tile, and an A–Z list when you pull down.</p></article>
+      <article class="feat"><div class="screen"><video muted playsinline preload="metadata" poster="media/pages.jpg" src="media/pages.mp4"></video></div>
+        <h3>Today view</h3><p>Widgets on the left, the App Library on the right — clock, calendar, weather, batteries, photos.</p></article>
+      <article class="feat"><div class="screen tall"><video muted playsinline preload="metadata" poster="media/vol-drag.jpg" src="media/vol-drag.mp4"></video></div>
+        <h3>Volume</h3><p>A glass bar right beside your buttons. Put a finger on it and it grows; slide to set the volume.</p></article>
+    </div>
+    <div class="progress" id="progress"></div>
+  </div>
+</section>
+
+<section class="calm" id="measured">
+  <div class="wrap reveal">
+    <div class="kicker">Measured, not guessed</div>
+    <h2>Motion, fitted frame by frame.</h2>
+    <p class="sub">Every spring comes from 60–120 fps recordings of the original: the moving edges are tracked in each frame, a spring is fitted to them, and our model is checked against the video before it ships.</p>
+    <div class="stats">
+      <div class="stat"><b>60+</b><span>mechanics measured — pages, folders, edit mode, Notification and Control Center, the volume bar</span></div>
+      <div class="stat"><b>1–2 pt</b><span>typical remaining error, listed for each mechanic in <a href="https://github.com/janhurn9400/liquidy/blob/main/docs/RESEARCH.md">RESEARCH.md</a></span></div>
+      <div class="stat"><b>0</b><span>guesses passed off as measured — anything without a recording yet is marked as estimated</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="calm" id="plugins" style="padding-top:20px">
+  <div class="wrap reveal">
+    <div class="kicker">Plugins</div>
+    <h2>Take only what you want.</h2>
+    <p class="sub">The launcher stays lean. Add the Notification Center, the Control Center and the volume bar with one tap — signed, checked and always in step with Liquidy. All three work without root.</p>
+    <div class="plugins">
+      <div class="plug"><h3>Notification Center</h3><p>The full lock screen: glass clock, stacks, swipe actions, reply, widgets, your own wallpapers.</p><div class="tags"><span class="tag">+ Shizuku</span><span class="tag">+ Root</span></div></div>
+      <div class="plug"><h3>Control Center</h3><p>Every switch, slider and media control. With Shizuku or root it flips Wi-Fi, Bluetooth and mobile data directly.</p><div class="tags"><span class="tag">+ Shizuku</span><span class="tag">+ Root</span></div></div>
+      <div class="plug"><h3>Volume</h3><p>Replaces Android's volume panel with a glass bar beside your buttons.</p><div class="tags"><span class="tag">+ Shizuku</span><span class="tag">+ Root</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="calm" id="install" style="padding-top:20px">
+  <div class="wrap reveal">
+    <div class="kicker">Install</div>
+    <h2>Up and running in a minute.</h2>
+    <div class="steps">
+      <div class="step"><div><b>Download the APK</b><span>From the <a href="https://github.com/janhurn9400/liquidy/releases/latest">latest release</a> — Android 13 or newer.</span></div></div>
+      <div class="step"><div><b>Set it as your home app</b><span>The welcome flow walks you through it.</span></div></div>
+      <div class="step"><div><b>Pick your plugins</b><span>During setup, or later in Settings › Plugins. Updates arrive inside the app.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap"><footer>
+  Liquidy is an independent open-source project (GPL-3.0), not affiliated with or endorsed by Apple. No Apple assets are used: the fonts are
+  Inter, Playfair Display and Source Serif 4 (SIL OFL); glyphs, widgets and wallpapers are drawn in code; app icons come from Android or your icon
+  pack. Screenshots show Liquidy on an Android foldable emulator.<br><br>
+  <a href="https://github.com/janhurn9400/liquidy">GitHub</a> · <a href="https://github.com/janhurn9400/liquidy/releases">Releases</a> ·
+  <a href="https://github.com/janhurn9400/liquidy/blob/main/docs/RESEARCH.md">Measurements</a> · <a href="https://github.com/janhurn9400/liquidy/blob/main/LICENSE">License</a>
+</footer></div>
+
+<script>
+(function () {
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };   // easeInOutCubic
+  var range = function (p, a, b) { return clamp((p - a) / (b - a), 0, 1); };
+  /** 0…1 while a tall section scrolls past its sticky stage */
+  function progress(el) {
+    var r = el.getBoundingClientRect(), span = el.offsetHeight - window.innerHeight;
+    return span > 0 ? clamp(-r.top / span, 0, 1) : 0;
+  }
+
+  // ── 2 · unfold: rises edge-on (0–0.22), opens from the middle (0.22–0.72), caption (0.74–0.9) ──
+  var unfold = document.getElementById('unfold'), device = document.getElementById('device');
+  var L = device.querySelector('.half.l'), R = device.querySelector('.half.r');
+  var shades = device.querySelectorAll('.shade'), hinge = device.querySelector('.hinge'), spine = device.querySelector('.spine');
+  var cap = document.getElementById('unfoldCaption');
+  function drawUnfold() {
+    var p = progress(unfold);
+    var rise = ease(range(p, 0, .22)), open = ease(range(p, .22, .72)), c = range(p, .74, .9);
+    var a = 84 * (1 - open);                    // each half stands nearly edge-on (seen from the front: a slim strip) and folds out flat
+    var lift = (1 - rise) * 55;                 // vh below its place
+    var s = .86 + .14 * open;
+    device.style.transform = 'translateY(' + lift + 'vh) scale(' + s + ') translateY(' + (-6 * c) + 'vh)';
+    L.style.transform = 'rotateY(' + (-a) + 'deg)';
+    R.style.transform = 'rotateY(' + a + 'deg)';
+    for (var i = 0; i < shades.length; i++) shades[i].style.opacity = (.55 * Math.sin(a * Math.PI / 180)).toFixed(3);
+    hinge.style.opacity = (.6 * open).toFixed(2);
+    spine.style.opacity = (1 - range(open, 0, .35)).toFixed(2);
+    device.style.opacity = (.3 + .7 * rise).toFixed(2);
+    cap.style.opacity = c.toFixed(2); cap.style.transform = 'translateY(' + (20 * (1 - c)) + 'px)';
+  }
+
+  // ── 3 · features: vertical scroll moves the track sideways; the card in the middle plays ──
+  var features = document.getElementById('features'), track = document.getElementById('track');
+  var cards = track.querySelectorAll('.feat'), dots = document.getElementById('progress');
+  var vids = track.querySelectorAll('video'), active = -1, rest = null;
+  for (var i = 0; i < cards.length; i++) dots.appendChild(document.createElement('span'));
+  function sizeFeatures() {
+    if (reduce) { features.style.height = ''; return; }
+    features.style.height = (cards.length * 70 + 100) + 'vh';     // ~70 vh of scrolling per card
+  }
+  function play(i) {
+    if (i === active) return;
+    active = i; clearTimeout(rest);
+    for (var k = 0; k < vids.length; k++) { if (k !== i) { vids[k].pause(); vids[k].currentTime = 0; } }
+    for (var k = 0; k < cards.length; k++) { cards[k].classList.toggle('on', k === i); dots.children[k].classList.toggle('on', k === i); }
+    var v = vids[i]; if (v) { v.currentTime = 0; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
+  }
+  // a calm moment between plays instead of a hard loop
+  for (var k = 0; k < vids.length; k++) (function (v, idx) {
+    v.addEventListener('ended', function () {
+      clearTimeout(rest);
+      rest = setTimeout(function () { if (active === idx) { v.currentTime = 0; v.play().catch(function () {}); } }, 1600);
+    });
+  })(vids[k], k);
+  function drawFeatures() {
+    if (reduce) return;
+    var p = ease(progress(features));
+    var max = track.scrollWidth - window.innerWidth;
+    track.style.transform = 'translateX(' + (-p * Math.max(0, max)) + 'px)';
+    var mid = window.innerWidth / 2, best = 0, bd = 1e9;
+    for (var i = 0; i < cards.length; i++) {
+      var r = cards[i].getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid);
+      if (d < bd) { bd = d; best = i; }
+    }
+    var r = features.getBoundingClientRect();
+    if (r.top < window.innerHeight * .5 && r.bottom > window.innerHeight * .5) play(best);
+    else if (active !== -1) { vids[active] && vids[active].pause(); active = -1; }
+  }
+
+  // ── reveal the calm sections ──
+  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: .15 }) : null;
+  document.querySelectorAll('.reveal').forEach(function (e) { io ? io.observe(e) : e.classList.add('in'); });
+
+  if (reduce) {
+    L.style.transform = R.style.transform = 'none';
+    cards.forEach(function (c) { c.classList.add('on'); });
+    vids.forEach(function (v) { v.setAttribute('controls', ''); });
+    return;
+  }
+  var ticking = false;
+  function frame() { ticking = false; drawUnfold(); drawFeatures(); }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  sizeFeatures(); frame();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', function () { sizeFeatures(); frame(); });
+})();
+</script>
+</body>
+</html>
