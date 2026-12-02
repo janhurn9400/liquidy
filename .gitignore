@@ -13,3 +13,6 @@ docs/reference/
 *.mp4
 *.mov
 .DS_Store
+
+# the product page plays these clips (tools/site/media.py)
+!site/media/*.mp4
