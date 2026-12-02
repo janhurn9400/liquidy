@@ -30,9 +30,12 @@ img, video { display: block; max-width: 100%; }
 .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
 
 /* ── frosted navigation bar ── */
-.nav { position: fixed; inset: 0 0 auto; z-index: 20; background: var(--bar);
-  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: .5px solid var(--sep); }
-.nav .wrap { display: flex; align-items: center; height: 48px; gap: 22px; }
+.nav { position: fixed; inset: 10px 12px auto; z-index: 20; pointer-events: none; }
+.nav .wrap { pointer-events: auto; max-width: 780px; border-radius: 26px; padding: 0 7px 0 20px; background: rgba(255,255,255,.55);
+  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 .5px rgba(255,255,255,.7), 0 10px 30px -12px rgba(40,30,90,.25), 0 0 0 .5px rgba(0,0,0,.06); }
+.nav .wrap { display: flex; align-items: center; height: 50px; gap: 22px; }
+.nav .pill.small { height: 36px; padding: 0 16px; }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; }
 .brand i { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg,#7B8CFF,#F06292); }
 .nav .links { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 13px; }
@@ -56,7 +59,7 @@ img, video { display: block; max-width: 100%; }
 .hint { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); color: var(--ink-3); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hint svg { width: 16px; animation: nudge 2.4s ease-in-out infinite; }
 @keyframes nudge { 0%,100% { transform: translateY(0) } 50% { transform: translateY(5px) } }
-.device { position: absolute; inset: 0; will-change: transform; }
+.device { position: absolute; inset: 0; will-change: transform; pointer-events: none; }   /* the 3D canvas covers the scene: clicks go through to the buttons */
 #fold { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .floor { position: absolute; left: 50%; top: 74%; width: 52%; height: 7%; transform: translateX(-50%); border-radius: 50%;
   background: radial-gradient(closest-side, rgba(40,30,80,.28), transparent); filter: blur(10px); opacity: 0; }
@@ -74,17 +77,51 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
 .features .head { position: absolute; top: 12vh; left: 0; right: 0; }
 .track { position: absolute; top: 28vh; left: 0; display: flex; gap: 28px; padding: 0 50vw; will-change: transform; }
 .feat { flex: none; width: min(78vw, 600px, calc((100svh - 360px) * 1.42)); }
-.screen { position: relative; background: var(--body); border-radius: 26px; padding: 8px; box-shadow: var(--shadow); }
-.screen video, .screen img { width: 100%; border-radius: 19px; aspect-ratio: 640 / 450; object-fit: cover; background: #000; }
+/* each clip sits in the device like on the 3D model: a polished steel band (bright and dark studio reflections, turning
+   with the light), a black border, the display with the model's proportions (frame corner ≈ 7 % of the width) */
+.feat { container-type: inline-size; }
+.screen { position: relative; border-radius: 7.1cqw; padding: 1.5cqw; border: max(2.5px, .62cqw) solid transparent;
+  background: linear-gradient(#050506, #050506) padding-box,
+    linear-gradient(var(--light, 135deg), #fdfdfe 0%, #a4a6ad 16%, #f2f3f6 30%, #7f828a 48%, #e9eaee 64%, #a9abb2 80%, #fbfbfc 100%) border-box;
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08), 0 0 0 .5px rgba(0,0,0,.22), var(--shadow); }
+.screen video, .screen img { width: 100%; border-radius: 5.1cqw; aspect-ratio: 640 / 450; object-fit: cover; background: #000; }
 .screen.tall { width: 58%; margin: 0 auto; }
 .screen.tall video, .screen.tall img { aspect-ratio: 380 / 599; }
 .feat h3 { font-size: 24px; letter-spacing: -0.025em; margin: 20px 0 4px; }
 .feat p { margin: 0; color: var(--ink-2); font-size: 17px; line-height: 1.42; }
 .feat { opacity: .35; transform: scale(.94); transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
 .feat.on { opacity: 1; transform: none; }
-.progress { position: absolute; bottom: 3vh; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
-.progress span { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); transition: background .3s, width .3s; }
-.progress span.on { background: var(--ink); width: 22px; border-radius: 4px; }
+/* the page control: a glass capsule with a glass lens that slides and stretches from dot to dot (drawn by glass.js;
+   the spans are only the tap targets) */
+.progress { position: absolute; bottom: 5vh; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; padding: 10px 14px;
+  border-radius: 999px; overflow: visible; }
+.progress span { position: relative; z-index: 1; width: 8px; height: 8px; border-radius: 50%; cursor: pointer; }
+.progress .lg-canvas { inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); }
+.lg-fallback.progress span { background: var(--ink-3); } .lg-fallback.progress span.on { background: var(--ink); }
+
+/* ── liquid glass (glass.js): canvases behind the content draw what the glass refracts ── */
+.lg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.title .cta .pill { background: transparent; box-shadow: none; transition: transform .6s cubic-bezier(.3,1.55,.5,1); }
+.title .cta .pill.ghost { color: var(--blue); } .title .cta .pill:hover { filter: none; }
+.title .cta .pill.held { transform: scale(1.09); transition-duration: .35s; }
+.lg-fallback .title .cta .pill { background: var(--blue); } .lg-fallback .title .cta .pill.ghost { background: transparent; box-shadow: inset 0 0 0 1.5px var(--blue); }
+.lg-title .title img { opacity: 0; }
+/* the download menu: its glass is drawn by the hero scene (it melts out of the button); this is only its content */
+.cta-menu { position: absolute; z-index: 3; left: 0; top: 0; pointer-events: none; text-align: left; }
+.cta-menu.open { pointer-events: auto; }
+.cta-menu-in { position: absolute; left: 50%; top: 50%; width: 264px; padding: 8px; transform-origin: 50% 50%; }
+.cta-menu a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px;
+  color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; }
+.cta-menu a small { grid-column: 2; color: var(--ink-2); font-size: 13px; font-weight: 400; margin-top: 2px; }
+.cta-menu a svg { grid-row: span 2; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cta-menu a:hover, .cta-menu a:focus-visible { background: rgba(0,0,0,.06); outline: none; }
+.cta-menu hr { border: 0; height: .5px; background: rgba(0,0,0,.12); margin: 6px 12px; }
+#ctaDownload span { display: inline-block; }
+.title .cta .pill.morphing { transition: none; }
+.calm-zone { position: relative; overflow: hidden; }
+.calm-zone > section { position: relative; }
+.calm-zone .stat, .calm-zone .plug { background: transparent; }
+.lg-fallback .stat, .lg-fallback .plug { background: var(--bg-2) !important; }
 
 /* ── 4 · calm sections ── */
 section.calm { padding: 120px 0; }
@@ -131,8 +168,7 @@ footer a { color: var(--ink-2); }
     scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .track::-webkit-scrollbar { display: none; }
   .feat { width: 84vw; scroll-snap-align: center; scroll-snap-stop: always; }
-  .progress { position: static; transform: none; justify-content: center; margin-top: 22px; }
-  .progress span { cursor: pointer; }
+  .progress { position: relative; left: auto; bottom: auto; transform: none; width: max-content; margin: 22px auto 0; }
 }
 /* reduced motion: no scroll choreography — the device open, the features as a plain list */
 @media (prefers-reduced-motion: reduce) {
@@ -164,10 +200,17 @@ footer a { color: var(--ink-2); }
         <img src="media/title.webp" width="1600" height="800" alt="Liquidy">
         <p>The iOS 27 home screen, rebuilt for Android.</p>
         <div class="cta">
-          <a class="pill" href="https://github.com/janhurn9400/liquidy/releases/latest">Download for Android</a>
+          <a class="pill" id="ctaDownload" href="https://github.com/janhurn9400/liquidy/releases/latest" aria-haspopup="menu" aria-expanded="false"><span>Download for Android</span></a>
           <a class="pill ghost" href="https://github.com/janhurn9400/liquidy">View on GitHub</a>
         </div>
       </div>
+      <div class="cta-menu" id="ctaMenu" role="menu" aria-label="Download" hidden><div class="cta-menu-in">
+        <a role="menuitem" href="https://github.com/janhurn9400/liquidy/releases/latest"><svg viewBox="0 0 20 20"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12"/></svg>Download Liquidy<small>The app, Android 13 or newer</small></a>
+        <a role="menuitem" href="https://github.com/janhurn9400/liquidy/releases/latest/download/liquidy-magisk.zip"><svg viewBox="0 0 20 20"><path d="M10 2.5l6 3.2v4.6c0 3.4-2.6 6-6 7.2-3.4-1.2-6-3.8-6-7.2V5.7z"/></svg>Animation Module<small>Optional, for Magisk</small></a>
+        <hr>
+        <a role="menuitem" href="https://github.com/janhurn9400/liquidy/releases"><svg viewBox="0 0 20 20"><path d="M5 3h7l3 3v11H5zM8 9h5M8 12h5"/></svg>Release Notes</a>
+        <a role="menuitem" href="https://github.com/janhurn9400/liquidy"><svg viewBox="0 0 20 20"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/></svg>Source Code</a>
+      </div></div>
       <div class="hint">Scroll<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></div>
     </div>
     <div class="device" id="device">
@@ -208,6 +251,7 @@ footer a { color: var(--ink-2); }
   </div>
 </section>
 
+<div class="calm-zone" id="calmZone">
 <section class="calm" id="measured">
   <div class="wrap reveal">
     <div class="kicker">Measured, not guessed</div>
@@ -233,6 +277,7 @@ footer a { color: var(--ink-2); }
     </div>
   </div>
 </section>
+</div>
 
 <section class="calm" id="install" style="padding-top:20px">
   <div class="wrap reveal">
@@ -254,6 +299,7 @@ footer a { color: var(--ink-2); }
   <a href="https://github.com/janhurn9400/liquidy/blob/main/docs/RESEARCH.md">Measurements</a> · <a href="https://github.com/janhurn9400/liquidy/blob/main/LICENSE">License</a>
 </footer></div>
 
+<script src="glass.js"></script>
 <script>
 (function () {
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -286,6 +332,7 @@ footer a { color: var(--ink-2); }
   var cards = track.querySelectorAll('.feat'), dots = document.getElementById('progress');
   var vids = track.querySelectorAll('video'), active = -1, rest = null;
   for (var i = 0; i < cards.length; i++) dots.appendChild(document.createElement('span'));
+  var dotEls = Array.prototype.slice.call(dots.children);   // the spans only (glass.js adds its canvas to the same box)
   var swipe = window.matchMedia('(hover: none), (max-width: 760px)');
   function sizeFeatures() {
     if (reduce || swipe.matches) { features.style.height = ''; return; }
@@ -295,7 +342,7 @@ footer a { color: var(--ink-2); }
     if (i === active) return;
     active = i; clearTimeout(rest);
     for (var k = 0; k < vids.length; k++) { if (k !== i) { vids[k].pause(); vids[k].currentTime = 0; } }
-    for (var k = 0; k < cards.length; k++) { cards[k].classList.toggle('on', k === i); dots.children[k].classList.toggle('on', k === i); }
+    for (var k = 0; k < cards.length; k++) { cards[k].classList.toggle('on', k === i); dotEls[k].classList.toggle('on', k === i); }
     var v = vids[i]; if (v) { v.currentTime = 0; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
   }
   // a calm moment between plays instead of a hard loop
@@ -305,6 +352,15 @@ footer a { color: var(--ink-2); }
       rest = setTimeout(function () { if (active === idx) { v.currentTime = 0; v.play().catch(function () {}); } }, 1600);
     });
   })(vids[k], k);
+  /** where the middle of the screen is along the cards: 2.4 = 40 % of the way from card 2 to card 3 */
+  function along() {
+    var mid = window.innerWidth / 2, c = [];
+    for (var k = 0; k < cards.length; k++) { var r = cards[k].getBoundingClientRect(); c.push(r.left + r.width / 2); }
+    if (mid <= c[0]) return 0;
+    for (var k = 0; k < c.length - 1; k++) if (mid <= c[k + 1]) return k + (mid - c[k]) / (c[k + 1] - c[k]);
+    return c.length - 1;
+  }
+  var pagerF = 0, pager = null;
   /** the card nearest the middle of the screen */
   function centred() {
     var mid = window.innerWidth / 2, best = 0, bd = 1e9;
@@ -316,6 +372,7 @@ footer a { color: var(--ink-2); }
   }
   function drawFeatures() {
     if (reduce) return;
+    pagerF = along(); if (pager) pager.redraw();
     if (swipe.matches) {   // carousel: the card that's centred plays while the section is on screen
       var b = features.getBoundingClientRect();
       if (b.top < window.innerHeight * .6 && b.bottom > window.innerHeight * .4) play(centred());
@@ -353,8 +410,11 @@ footer a { color: var(--ink-2); }
   track.addEventListener('scroll', onScroll, { passive: true });
   // the dots jump to their card (carousel)
   for (var k = 0; k < cards.length; k++) (function (idx) {
-    dots.children[idx].addEventListener('click', function () {
-      if (!swipe.matches) return;
+    dotEls[idx].addEventListener('click', function () {
+      if (!swipe.matches) {   // scroll-driven: go to where that card rests
+        window.scrollTo({ top: features.offsetTop + idx / (cards.length - 1) * (features.offsetHeight - window.innerHeight), behavior: 'smooth' });
+        return;
+      }
       var c = cards[idx]; track.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - track.clientWidth / 2, behavior: 'smooth' });
     });
   })(k);
@@ -363,6 +423,139 @@ footer a { color: var(--ink-2); }
     if (swipe.matches || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
     e.preventDefault(); window.scrollBy(0, e.deltaX);
   }, { passive: false });
+  // ── the download menu: it melts out of the button like the original's context menus ──
+  //    (motion after liquid-dom's MenuDemo, MIT: the menu grows from a small round drop on the button on a bouncy
+  //    position spring while its size eases and its corners settle; the button shrinks to half and slides to the
+  //    menu's middle where the two bodies melt together; the content arrives from twice its size and blurred)
+  var menuState = { open: 0, rect: null, radius: 20 };
+  function Spring(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; this.to = 0; }
+  Spring.prototype.step = function (dt) {
+    for (var t = 0; t < dt; t += 1 / 240) { var h = Math.min(1 / 240, dt - t);
+      this.v += (-this.k * (this.x - this.to) - this.c * this.v) * h; this.x += this.v * h; }
+    return Math.abs(this.x - this.to) > 1e-3 || Math.abs(this.v) > 1e-3;
+  };
+  function bezier(x1, y1, x2, y2) {
+    return function (x) { var t = x; for (var i = 0; i < 8; i++) {
+      var cx = 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t - x;
+      var d = 3 * x1 * (1 - t) * (1 - 3 * t) + 3 * x2 * t * (2 - 3 * t) + 3 * t * t; if (Math.abs(d) < 1e-6) break; t -= cx / d; }
+      t = Math.max(0, Math.min(1, t)); return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t; };
+  }
+  var easeOut = bezier(0, 0, .58, 1), easeIn = bezier(.42, 0, 1, 1);
+  function Ease() { this.x = 0; this.from = 0; this.to = 0; this.t0 = 0; this.dur = 1; this.fn = easeOut; }
+  Ease.prototype.go = function (to, dur, fn) { this.from = this.x; this.to = to; this.t0 = performance.now(); this.dur = dur * 1000; this.fn = fn; };
+  Ease.prototype.step = function () { var u = Math.min(1, (performance.now() - this.t0) / this.dur);
+    this.x = this.from + (this.to - this.from) * this.fn(u); return u < 1; };
+  function initMenu() {
+    var btn = document.getElementById('ctaDownload'), label = btn.querySelector('span');
+    var menu = document.getElementById('ctaMenu'), inner = menu.querySelector('.cta-menu-in'), scene = menu.closest('.scene');
+    var mPos = new Spring(144, 14), bPos = new Spring(499, 22), bScale = new Spring(155, 24), content = new Spring(137, 20);
+    var mSize = new Ease(), mRad = new Ease(), blur = new Ease(), text = new Ease();
+    bScale.x = bScale.to = 1; text.x = 1;
+    var isOpen = false, running = false, last = 0, geo = null;
+    function measure() {   // button centre and the menu's open rect, in scene coordinates (button untransformed)
+      var sr = scene.getBoundingClientRect(), t = btn.style.transform; btn.style.transform = '';
+      var br = btn.getBoundingClientRect(); btn.style.transform = t;
+      var W = 264, H = inner.offsetHeight, bx = br.left - sr.left + br.width / 2, by = br.top - sr.top + br.height / 2;
+      var mx = Math.max(W / 2 + 12, Math.min(sr.width - W / 2 - 12, bx)), my = br.top - sr.top - 6 + H / 2;
+      return { bx: bx, by: by, bw: br.width, bh: br.height, mx: mx, my: my, W: W, H: H };
+    }
+    function set(open) {
+      if (open === isOpen) return; isOpen = open; menu.hidden = false; geo = measure();   // measured while shown
+      var dist = Math.hypot(geo.mx - geo.bx, geo.my - geo.by) || 1;
+      if (open) {
+        mPos.k = 144; mPos.c = 14; mPos.to = 1; mPos.v += 2400 / dist / 10;   // their initial push, in progress units
+        bPos.k = 499; bPos.c = 22; bPos.to = 1; bScale.to = .5; content.to = 1;
+        mSize.go(1, .3, bezier(.8, .3, .5, .8)); mRad.go(1, .7, easeOut); blur.go(1, .3, easeOut); text.go(0, .01, easeOut);
+        menu.hidden = false; menu.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+        setTimeout(function () { var a = menu.querySelector('a'); a && a.focus({ preventScroll: true }); }, 60);
+      } else {
+        mPos.k = 130; mPos.c = 18; mPos.to = 0;
+        bPos.k = 90; bPos.c = 20; bPos.to = 0; bPos.v -= 2400 / dist / 10; bScale.to = 1; content.to = 0;
+        mSize.go(0, .25, easeOut); mRad.go(0, .7, easeOut); blur.go(0, .3, easeOut); text.go(1, .15, easeIn);
+        menu.classList.remove('open'); btn.setAttribute('aria-expanded', 'false');
+      }
+      btn.classList.add('morphing');
+      if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); }
+    }
+    function tick(now) {
+      var dt = Math.min(.05, (now - last) / 1000); last = now;
+      var busy = [mPos.step(dt), bPos.step(dt), bScale.step(dt), content.step(dt), mSize.step(), mRad.step(), blur.step(), text.step()]
+        .some(Boolean);
+      var g = geo, p = mPos.x, s = Math.max(0, mSize.x);
+      var cx = g.bx + (g.mx - g.bx) * p, cy = g.by + (g.my - g.by) * p;
+      var w = 40 + (g.W - 40) * s, h = 40 + (g.H - 40) * s;
+      menuState.open = Math.min(1, s);
+      menuState.radius = Math.min(w, h) / 2 + (26 - Math.min(w, h) / 2) * Math.min(1, mRad.x);
+      menuState.rect = s > .001 || p > .001 ? { x: cx - w / 2, y: cy - h / 2, w: w, h: h } : null;
+      menu.style.left = cx + 'px'; menu.style.top = cy + 'px';
+      var c = content.x;
+      inner.style.transform = 'translate(-50%,-50%) scale(' + (2 - c) + ')';
+      inner.style.filter = 'blur(' + (8 * (1 - blur.x)).toFixed(2) + 'px)';
+      inner.style.opacity = Math.max(0, Math.min(1, c)).toFixed(3);
+      var bx = (g.mx - g.bx) * bPos.x, by = (g.my - g.by) * bPos.x;
+      btn.style.transform = 'translate(' + bx + 'px,' + by + 'px) scale(' + bScale.x + ')';
+      label.style.opacity = Math.max(0, Math.min(1, text.x)).toFixed(3);
+      LG.redrawAll();
+      if (busy) requestAnimationFrame(tick);
+      else { running = false; btn.classList.remove('morphing');
+        if (!isOpen) { menu.hidden = true; menuState.rect = null; btn.style.transform = ''; } }
+    }
+    btn.addEventListener('click', function (e) { e.preventDefault(); set(!isOpen); });
+    document.addEventListener('pointerdown', function (e) {
+      if (isOpen && !menu.contains(e.target) && !btn.contains(e.target)) set(false);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen) { set(false); btn.focus(); } });
+    menu.addEventListener('click', function (e) { if (e.target.closest('a')) setTimeout(function () { set(false); }, 120); });
+    window.addEventListener('scroll', function () { if (isOpen && window.scrollY > 40) set(false); }, { passive: true });
+  }
+
+  // ── liquid glass ──
+  var LG = window.LiquidGlass;
+  if (LG) {
+    var cta = document.querySelectorAll('.title .cta .pill');
+    var titleAlpha = function () { return title.style.opacity === '' ? 1 : +title.style.opacity; };
+    // the title "Liquidy" is glass too, drawn in the shader over the same wash (the image stays for layout and as the
+    // fallback without WebGL)
+    var titleImg = title.querySelector('img');
+    LG.scene({ host: document.querySelector('.scene'), mode: 0, animate: !reduce, base: [.961, .961, .969],
+      text: function () { return { el: titleImg, text: 'Liquidy', font: '800 100px Inter', share: Math.min(.74, .92 * window.innerWidth / Math.max(1, titleImg.offsetWidth)), cy: .46, rim: 11,
+        spacing: -.035, alpha: titleAlpha(), onReady: function () { document.documentElement.classList.add('lg-title'); } }; },
+      shapes: function () {
+      var shapes = [{ el: cta[1], tint: [1, 1, 1, .16], zone: 14, bend: 20, alpha: titleAlpha() },   // under the menu
+                    { el: cta[0], tint: [0, .443, .89, .9 * (1 - menuState.open)], zone: 14, bend: 16, alpha: titleAlpha(), group: 1, melt: 26 }];
+      if (menuState.rect) shapes.push({ rect: menuState.rect, r: menuState.radius, tint: [1, 1, 1, .42], zone: 20, bend: 22,
+        alpha: titleAlpha(), group: 1 });
+      return shapes;
+    } });
+    cta.forEach(LG.press);
+    initMenu();
+    // page control: dot centres from the spans; the lens rests as a pill on the current dot and, between two, its
+    // leading edge runs ahead and the trailing one follows (it stretches, then gathers again), lifting a little
+    var dotC = function () {
+      var hr = dots.getBoundingClientRect(), x = [], y = 0;
+      for (var k = 0; k < dotEls.length; k++) {
+        var r = dotEls[k].getBoundingClientRect(); if (!r.width) continue;
+        x.push(r.left + r.width / 2 - hr.left + 24); y = r.top + r.height / 2 - hr.top + 24;
+      }
+      return { x: x, y: y };
+    };
+    pager = LG.scene({ host: dots, mode: 1, base: [1, 1, 1],
+      dots: function () { var d = dotC(); return { x: d.x, y: d.y, r: 4, f: pagerF }; },
+      shapes: function () {
+        var d = dotC(), n = d.x.length, X = function (k) { var i = Math.min(n - 2, Math.floor(k)), t = k - i; return d.x[i] + (d.x[i + 1] - d.x[i]) * t; };
+        var i = Math.min(n - 2, Math.floor(pagerF)), t = pagerF - i, m = 4 * t * (1 - t);
+        var a = X(i + t * t), b = X(i + 1 - (1 - t) * (1 - t)), W = 28 + 6 * m, H = 20 * (1 + .22 * m);
+        var hr = dots.getBoundingClientRect();
+        return [{ rect: { x: 24, y: 24, w: hr.width, h: hr.height }, tint: [1, 1, 1, .5], zone: 8, bend: 4 },
+                { rect: { x: a - W / 2, y: d.y - H / 2, w: b - a + W, h: H }, tint: [1, 1, 1, .05], zone: 7, bend: 6, mag: 1.45 + .25 * m }];
+      } });
+    // the stats and plugin cards: glass over a calm wash
+    LG.scene({ host: document.getElementById('calmZone'), mode: 2, animate: !reduce, base: [1, 1, 1], shapes: function () {
+      return Array.prototype.map.call(document.querySelectorAll('.stat, .plug'), function (el) {
+        return { el: el, r: 22, zone: 20, bend: 24, tint: [1, 1, 1, .30] };
+      });
+    } });
+  }
   if (swipe.addEventListener) swipe.addEventListener('change', function () { sizeFeatures(); frame(); });
   window.addEventListener('resize', function () { sizeFeatures(); frame(); });
 })();
@@ -413,8 +606,11 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0xdcdce6, .6));
 const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-1.5, 2.5, 3); scene.add(key);
 
 const device = new THREE.Group(); scene.add(device);
-const pivots = { pos: new THREE.Group(), neg: new THREE.Group() };   // pos: ends at +x (viewer's right), neg: at −x
-device.add(pivots.pos, pivots.neg);
+const pivots = { pos: new THREE.Group(), neg: new THREE.Group() };   // pos: ends at +x of the model (the viewer's left once upright), neg: at −x
+// the model is built with its port at the top: turned 180° in the screen plane so it sits at the bottom. That swaps the
+// halves on screen (pivots.pos ends up on the viewer's LEFT) and turns the display upside down — see displayHalf
+const upright = new THREE.Group(); upright.rotation.z = Math.PI; device.add(upright);
+upright.add(pivots.pos, pivots.neg);
 const tex = new THREE.TextureLoader();
 function screenTex(url) { const t = tex.load(url, () => draw()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
@@ -436,7 +632,7 @@ function displayHalf(screenNode, side, toPos, img) {
         const y = p.getY(i + k), s = Math.max(0, p.getZ(i + k) * sign);
         const off = name === 'display' ? .0012 : name === 'display-ring' ? .0009 : .0006;
         pos.push(side * off, y, -s);
-        uv.push(toPos ? s / dispS : 1 - s / dispS, (-y + dispH) / (2 * dispH));
+        uv.push(toPos ? 1 - s / dispS : s / dispS, (y + dispH) / (2 * dispH));   // upright: u and v run the other way
       }
     }
     const geo = new THREE.BufferGeometry();
@@ -455,7 +651,7 @@ new GLTFLoader().load('media/foldable.glb', (gltf) => {
   const byName = {}; gltf.scene.traverse(o => { if (o.isMesh || o.children.length) byName[o.name] = o; });
   if (byName['screen']) byName['screen'].removeFromParent();
   // the model's "right" half has its screen facing −x in the shut pose → it opens to +x; "left" faces +x → opens to −x
-  const halves = [['right', pivots.pos, -1, 'media/home-right.jpg'], ['left', pivots.neg, +1, 'media/home-left.jpg']];
+  const halves = [['right', pivots.pos, -1, 'media/home-left.jpg'], ['left', pivots.neg, +1, 'media/home-right.jpg']];   // upright: pos is on the left
   for (const [name, pivot, side, img] of halves) {
     const node = byName[name]; if (!node) continue;
     node.traverse(o => {
@@ -475,7 +671,7 @@ new GLTFLoader().load('media/foldable.glb', (gltf) => {
     if (byName['screen']) holder.add(displayHalf(byName['screen'], side, toPos, img));
   }
   // the hinge block sits behind the screens (flipped like the halves)
-  const hinge = byName['hinge']; if (hinge) { const hh = new THREE.Group(); hh.rotation.x = Math.PI; hh.add(hinge); device.add(hh); }
+  const hinge = byName['hinge']; if (hinge) { const hh = new THREE.Group(); hh.rotation.x = Math.PI; hh.add(hinge); upright.add(hh); }
   draw();
 });
 
