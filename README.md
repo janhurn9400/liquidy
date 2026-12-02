@@ -88,10 +88,11 @@ Pull down from the top right.
 ### Volume
 
 <p align="center">
-  <img src="docs/media/framed/vol1.webp" alt="The big glass volume pill" width="32%">
-  <img src="docs/media/framed/vol2.webp" alt="The slim bar while a button is held" width="32%">
-  <img src="docs/media/framed/vol3.webp" alt="The bar stretched at full volume" width="32%">
+  <img src="docs/media/framed/vol-buttons.webp" alt="Pressing the volume buttons: the glass pill, the slim bar, stretching at full volume" width="36%">
+  &nbsp;&nbsp;
+  <img src="docs/media/framed/vol-drag.webp" alt="A finger on the slim bar turns it into the big pill and drags the volume" width="36%">
 </p>
+<p align="center"><sub>With the buttons &nbsp;·&nbsp; with a finger on the bar</sub></p>
 
 Press a volume button and a glass bar appears right next to it. Tap it to make it big and slide to set the volume.
 You place it beside your device's buttons once, during setup.
@@ -114,7 +115,7 @@ the same proportions.
 <p align="center">
   <img src="docs/media/framed/home.webp" alt="Home screen in Duo style" width="49%">
   <img src="docs/media/framed/today.webp" alt="Today view" width="49%">
-  <img src="docs/media/framed/library.webp" alt="App Library" width="49%">
+  <img src="docs/media/framed/library-category.webp" alt="App Library: a category opens out of its tile and folds back" width="49%">
   <img src="docs/media/framed/nc2.webp" alt="Notification Center with an open stack" width="49%">
 </p>
 
