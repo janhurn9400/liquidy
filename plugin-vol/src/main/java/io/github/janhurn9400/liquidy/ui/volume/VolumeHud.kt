@@ -64,7 +64,14 @@ import kotlin.math.sqrt
  */
 object VolumeHud {
     // the UI dispatcher brings the frame clock the springs need (MainScope has none — crashed on the first press)
-    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + androidx.compose.ui.platform.AndroidUiDispatcher.Main)
+    // + the system's animator duration scale (developer option): the overlay's springs ignored it — outside a composition
+    //   nothing provides MotionDurationScale
+    private val motionScale = object : androidx.compose.ui.MotionDurationScale {
+        override val scaleFactor: Float get() = android.animation.ValueAnimator.getDurationScale()
+    }
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + androidx.compose.ui.platform.AndroidUiDispatcher.Main + motionScale)
+    /** Timers follow a slowed-down animation scale too (never shorter than normal: "animations off" keeps them). */
+    private fun scaled(ms: Long) = (ms * android.animation.ValueAnimator.getDurationScale().coerceAtLeast(1f)).toLong()
     private val slide = Animatable(0f)   // 0 inside the edge … 1 out at its gap (M-VOL.slide)
     private val grow = Animatable(0f)    // 0 small … 1 full size, overshoots a little (M-VOL.in)
     private val big = Animatable(1f)     // 1 big pill … 0 thin bar: width, gap, look
@@ -140,14 +147,14 @@ object VolumeHud {
             }
             appearJob = scope.launch {
                 big.snapTo(1f); bigLen.snapTo(1f); level.snapTo(target); grow.snapTo(0f)
-                delay(Motion.volAppearDelay.value.toLong())
+                delay(scaled(Motion.volAppearDelay.value.toLong()))
                 launch { grow.animateTo(1f, Motion.volIn.spec()) }
                 slide.animateTo(1f, Motion.volSlide.spec())
             }
         } else {
             // the next press first pushes the pill in, then turns it into the thin bar [MEASURED 2.00 → 2.13–2.30 s]
             if (repeat == 0 && !expanded && big.targetValue > 0.5f) scope.launch {
-                delay(Motion.volMorphDelay.value.toLong())
+                delay(scaled(Motion.volMorphDelay.value.toLong()))
                 launch { bigLen.animateTo(0f, Motion.volMorph.spec()) }
                 big.animateTo(0f, Motion.volMorph.spec())
             }
@@ -176,7 +183,7 @@ object VolumeHud {
         // a quick tap still shows the whole pulse (≈ 0.1 s in, then out) — it used to vanish on the release
         val wait = Motion.volPressMin.value.toLong() - (android.os.SystemClock.uptimeMillis() - downAt)
         pressJob = scope.launch {
-            if (wait > 0) delay(wait)
+            if (wait > 0) delay(scaled(wait))
             press.animateTo(0f, Motion.volPressOut.spec())
         }
         holdJob?.cancel(); holdJob = null
@@ -187,7 +194,7 @@ object VolumeHud {
     private fun scheduleHide() {
         hideJob?.cancel()
         hideJob = scope.launch {
-            delay(Motion.volHideAfter.value.toLong())
+            delay(scaled(Motion.volHideAfter.value.toLong()))
             hiding = true
             setTouchable(false)
             launch { dimA.animateTo(0f, Motion.volTapWidth.spec()) }
