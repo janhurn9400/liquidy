@@ -55,32 +55,9 @@ img, video { display: block; max-width: 100%; }
 .hint { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); color: var(--ink-3); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hint svg { width: 16px; animation: nudge 2.4s ease-in-out infinite; }
 @keyframes nudge { 0%,100% { transform: translateY(0) } 50% { transform: translateY(5px) } }
-.device { --w: min(84vw, 980px, calc((100svh - 250px) * 1.42)); --t: calc(var(--w) * .03); --b: calc(var(--w) * .026);
-  --r: calc(var(--w) * .07); width: var(--w); aspect-ratio: 2854 / 2007; position: relative; transform-style: preserve-3d; will-change: transform; }
-/* each half is a slab: screen in front, body behind (depth --t), the outer side joining them — so the halves never cut into each other */
-.half { position: absolute; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; }
-.half.l { left: 0; transform-origin: right center; } .half.r { right: 0; transform-origin: left center; }
-.face, .back { position: absolute; inset: 0; background: var(--body); backface-visibility: hidden; }
-.half.l .face, .half.l .back { border-radius: var(--r) 0 0 var(--r); } .half.r .face, .half.r .back { border-radius: 0 var(--r) var(--r) 0; }
-.half.l .face { padding: var(--b) 0 var(--b) var(--b); } .half.r .face { padding: var(--b) var(--b) var(--b) 0; }
-.back { transform: translateZ(calc(var(--t) * -1)) rotateY(180deg); background: #2c2c30; inset: calc(var(--t) * .5); }
-.face img { width: 100%; height: 100%; object-fit: cover; }
-.half.l .face img { border-radius: calc(var(--r) - var(--b)) 0 0 calc(var(--r) - var(--b)); }
-.half.r .face img { border-radius: 0 calc(var(--r) - var(--b)) calc(var(--r) - var(--b)) 0; }
-.face .shade { position: absolute; inset: 0; background: #000; opacity: 0; border-radius: inherit; pointer-events: none; }
-/* depth: the body's own outline stacked behind the screen (JS adds the layers) — front, back and the rounded corners
-   always match, at every angle */
-.layer { position: absolute; inset: 0; background: var(--body); backface-visibility: visible; }
-.half.l .layer { border-radius: var(--r) 0 0 var(--r); } .half.r .layer { border-radius: 0 var(--r) var(--r) 0; }
-/* the outer side as one solid surface (what you look at when it's shut): behind the screen's outer edge, rounded ends */
-.side { position: absolute; top: calc(var(--r) * .12); bottom: calc(var(--r) * .12); width: var(--t); border-radius: calc(var(--t) / 2);
-  backface-visibility: visible; background: linear-gradient(90deg, #4a4a50, #2e2e33 55%, #1f1f23); }
-.half.l .side { left: 0; transform-origin: left center; transform: rotateY(90deg); }
-.half.r .side { right: 0; transform-origin: right center; transform: rotateY(-90deg); background: linear-gradient(270deg, #4a4a50, #2e2e33 55%, #1f1f23); }
-/* shut, the two screens meet: a dark seam fills the hinge line (fades as it opens) */
-.seam { position: absolute; top: calc(var(--r) * .12); bottom: calc(var(--r) * .12); left: 50%; width: 50%; transform-origin: left center;
-  transform: rotateY(-90deg); background: #141416; backface-visibility: visible; }
-.floor { position: absolute; left: 50%; bottom: -7%; width: 70%; height: 10%; transform: translateX(-50%); border-radius: 50%;
+.device { position: absolute; inset: 0; will-change: transform; }
+#fold { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.floor { position: absolute; left: 50%; top: 74%; width: 52%; height: 7%; transform: translateX(-50%); border-radius: 50%;
   background: radial-gradient(closest-side, rgba(40,30,80,.28), transparent); filter: blur(10px); opacity: 0; }
 .intro .caption { position: absolute; bottom: 6vh; left: 0; right: 0; text-align: center; opacity: 0; }
 .intro .caption h2 { margin: 0; } .intro .caption p { margin: 8px auto 0; color: var(--ink-2); max-width: 560px; }
@@ -140,8 +117,7 @@ footer a { color: var(--ink-2); }
 /* reduced motion: no scroll choreography — the device open, the features as a plain list */
 @media (prefers-reduced-motion: reduce) {
   .intro { height: auto; } .scene { position: relative; height: auto; display: block; padding: 90px 0 60px; perspective: none; }
-  .title { position: relative; } .device { margin: 40px auto 0; } .floor, .side, .seam { display: none; }
-  .intro .caption { position: static; opacity: 1; margin-top: 30px; }
+  .title { position: relative; } .device { position: relative; height: 60vh; margin: 40px auto 0; } .floor, .side,   .intro .caption { position: static; opacity: 1; margin-top: 30px; }
   .features { height: auto !important; } .features .stage { position: relative; height: auto; }
   .features .head { position: static; padding: 60px 0 30px; }
   .track { position: static; flex-direction: column; align-items: center; padding: 0 22px 60px; transform: none !important; }
@@ -176,9 +152,7 @@ footer a { color: var(--ink-2); }
     </div>
     <div class="device" id="device">
       <div class="floor"></div>
-      <div class="half l"><div class="back"></div><div class="face"><img src="media/home-left.jpg" alt="Liquidy home screen, left page"><div class="shade"></div></div><div class="side"></div></div>
-      <div class="half r"><div class="back"></div><div class="face"><img src="media/home-right.jpg" alt="Liquidy home screen, right page with the dock"><div class="shade"></div></div><div class="side"></div></div>
-      <div class="seam"></div>
+      <canvas id="fold" aria-label="A foldable showing the Liquidy home screen, opening as you scroll"></canvas>
     </div>
     <div class="caption" id="unfoldCaption">
       <h2>Made for foldables.</h2>
@@ -272,38 +246,16 @@ footer a { color: var(--ink-2); }
     return span > 0 ? clamp(-r.top / span, 0, 1) : 0;
   }
 
-  // ── 1+2 · the title stays; the closed foldable rises over it (0–0.3), opens towards you (0.3–0.75), caption (0.78–0.92) ──
-  var intro = document.getElementById('intro'), device = document.getElementById('device'), title = document.getElementById('title');
-  var L = device.querySelector('.half.l'), R = device.querySelector('.half.r');
-  var shades = device.querySelectorAll('.shade'), floor = device.querySelector('.floor'), seam = device.querySelector('.seam');
-  var cap = document.getElementById('unfoldCaption');
-  // build the depth: the body outline stacked behind the screen, each layer inset like a rounded side (a pill profile
-  // across the depth), one even dark tone with a soft sheen on the outermost part — no bright band, no steps
-  [L, R].forEach(function (h) {
-    var N = 34, back = h.querySelector('.back');
-    for (var i = 1; i < N; i++) {
-      // screen side stays flush (shut, the two screens meet without a gap); only the back half of the depth rounds off
-      var k = i / N, u = Math.max(0, 2 * k - 1), round = 1 - Math.sqrt(1 - u * u);
-      var d = document.createElement('div'); d.className = 'layer';
-      var tone = Math.round(46 + 8 * (1 - u));
-      d.style.background = 'rgb(' + tone + ',' + tone + ',' + (tone + 3) + ')';
-      d.style.inset = 'calc(var(--t) * ' + (.5 * round).toFixed(3) + ')';
-      d.style.transform = 'translateZ(calc(var(--t) * ' + (-k).toFixed(3) + '))';
-      h.insertBefore(d, back.nextSibling);
-    }
-  });
+  // ── 1+2 · the title stays; the shut foldable rises over it (0–0.3), opens towards you (0.3–0.75), caption (0.78–0.92) ──
+  //    the device itself is a three.js scene (module below) fed with rise / open through window.__fold
+  var intro = document.getElementById('intro'), title = document.getElementById('title');
+  var floor = document.querySelector('.floor'), cap = document.getElementById('unfoldCaption');
   function drawUnfold() {
     var p = progress(intro);
     var rise = ease(range(p, 0, .3)), open = ease(range(p, .3, .75)), c = range(p, .78, .92);
-    var a = 90 * (1 - open);                    // closed: both halves stand at 90°, screens facing each other — you see their edges
-    device.style.transform = 'translateY(' + ((1 - rise) * 78 - 7 * c) + 'vh) rotateX(' + (6 * (1 - open)) + 'deg) scale(' + (.9 + .1 * open) + ')';
-    L.style.transform = 'rotateY(' + a + 'deg)';      // swings towards you around the hinge
-    R.style.transform = 'rotateY(' + (-a) + 'deg)';
-    var sh = (.5 * Math.sin(a * Math.PI / 180)).toFixed(3);
-    for (var i = 0; i < shades.length; i++) shades[i].style.opacity = sh;
-    floor.style.opacity = (rise * (.4 + .6 * open)).toFixed(2);
-    seam.style.opacity = (1 - range(open, 0, .12)).toFixed(2);
-    // the title steps back as the device covers it
+    window.__foldState = { rise: rise, open: open, lift: c };
+    if (window.__fold) window.__fold(window.__foldState);
+    floor.style.opacity = (rise * (.35 + .65 * open)).toFixed(2);
     var t = range(p, .12, .55);
     title.style.opacity = (1 - t).toFixed(2); title.style.transform = 'scale(' + (1 - .06 * t) + ')';
     cap.style.opacity = c.toFixed(2); cap.style.transform = 'translateY(' + (20 * (1 - c)) + 'px)';
@@ -354,7 +306,7 @@ footer a { color: var(--ink-2); }
   document.querySelectorAll('.reveal').forEach(function (e) { io ? io.observe(e) : e.classList.add('in'); });
 
   if (reduce) {
-    L.style.transform = R.style.transform = 'none'; title.style.opacity = 1;
+    window.__foldState = { rise: 1, open: 1, lift: 0 }; title.style.opacity = 1;
     cards.forEach(function (c) { c.classList.add('on'); });
     vids.forEach(function (v) { v.setAttribute('controls', ''); });
     return;
@@ -366,6 +318,99 @@ footer a { color: var(--ink-2); }
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', function () { sizeFeatures(); frame(); });
 })();
+</script>
+
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// The foldable (media/foldable.glb, converted from the model by tools/site/foldable.py): two halves modelled shut —
+// screens face to face along x = 0, hinge along the top edge (z = 0), each half hanging down to z = −L. Opening turns
+// them ±90° about the hinge line (y axis) so both screens face the camera.
+const L = 0.6995, Hh = 0.4955, SCREEN_R = 0.055, FRAME_R = 0.072, LEN = 0.7039, HALF_H = 0.5049;
+const canvas = document.getElementById('fold');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+const camera = new THREE.PerspectiveCamera(26, 1, .1, 50);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdcdce6, .6));
+const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-1.5, 2.5, 3); scene.add(key);
+
+const device = new THREE.Group(); scene.add(device);
+const pivots = { pos: new THREE.Group(), neg: new THREE.Group() };   // pos: ends at +x (viewer's right), neg: at −x
+device.add(pivots.pos, pivots.neg);
+const tex = new THREE.TextureLoader();
+function screenTex(url) { const t = tex.load(url, () => draw()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+
+/** A rounded panel on a half's inner face: s = distance from the hinge (0…len), t = across (±h), outer corners rounded. */
+function panel(len, h, r, offset, mat, side /* +1 face +x, −1 face −x (in the shut pose) */, uvFn) {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -h); sh.lineTo(len - r, -h); sh.quadraticCurveTo(len, -h, len, -h + r); sh.lineTo(len, h - r);
+  sh.quadraticCurveTo(len, h, len - r, h); sh.lineTo(0, h); sh.lineTo(0, -h);
+  const g = new THREE.ShapeGeometry(sh, 24);
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const s = p.getX(i), t = p.getY(i);
+    p.setXYZ(i, side * offset, t, -s);
+    if (uvFn) { const [u, v] = uvFn(s, t); uv.setXY(i, u, v); }
+  }
+  if (side < 0) g.index.array.reverse();   // keep the front face towards the screen side
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+
+new GLTFLoader().load('media/foldable.glb', (gltf) => {
+  const byName = {}; gltf.scene.traverse(o => { if (o.isMesh || o.children.length) byName[o.name] = o; });
+  // the model's "right" half has its screen facing −x in the shut pose → it opens to +x; "left" faces +x → opens to −x
+  const halves = [['right', pivots.pos, -1, 'media/home-right.jpg'], ['left', pivots.neg, +1, 'media/home-left.jpg']];
+  for (const [name, pivot, side, img] of halves) {
+    const node = byName[name]; if (!node) continue;
+    node.traverse(o => { if (o.isMesh) { o.material.envMapIntensity = 1.2; } });
+    // flipped about x: shut, the half reaches TOWARDS the camera from the hinge (hinge at the back, free edges in front)
+    const holder = new THREE.Group(); holder.rotation.x = Math.PI; pivot.add(holder);
+    holder.add(node);
+    const bezel = new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: .12, metalness: 0, clearcoat: 1, clearcoatRoughness: .08 });
+    holder.add(panel(LEN - .004, HALF_H - .004, FRAME_R, .0006, bezel, side));
+    const toPos = pivot === pivots.pos;
+    const scr = new THREE.MeshBasicMaterial({ map: screenTex(img), toneMapped: false });
+    // (flipped about x: t runs the other way round)
+    holder.add(panel(L, Hh, SCREEN_R, .0012, scr, side, (s, t) => [toPos ? s / L : 1 - s / L, (-t + Hh) / (2 * Hh)]));
+  }
+  // the hinge block sits behind the screens (flipped like the halves)
+  const hinge = byName['hinge']; if (hinge) { const hh = new THREE.Group(); hh.rotation.x = Math.PI; hh.add(hinge); device.add(hh); }
+  draw();
+});
+
+function fit() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  // the open device (2·LEN × 2·HALF_H) fills ≈ 82 % of the width or 62 % of the height
+  const fovV = THREE.MathUtils.degToRad(camera.fov);
+  const needH = (2 * HALF_H) / .62, needW = (2 * LEN) / .82 / camera.aspect;
+  const dist = Math.max(needH, needW) / 2 / Math.tan(fovV / 2);
+  camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
+}
+function draw() {
+  const st = window.__foldState || { rise: 0, open: 0, lift: 0 };
+  const a = (1 - st.open) * Math.PI / 2;            // 90° shut → 0° open
+  pivots.pos.rotation.y = +(Math.PI / 2 - a);       // shut (a = 90°): reaching towards you along +z; open: lying flat
+  pivots.neg.rotation.y = -(Math.PI / 2 - a);
+  // shut, the device reaches from the hinge towards the camera: keep its middle at the origin
+  device.position.z = -(LEN / 2) * Math.sin(a);
+  device.rotation.x = THREE.MathUtils.degToRad(14 * (1 - st.open));   // a little from above while shut: its depth reads
+  device.position.y = -(1 - st.rise) * 2.4 + .1 * st.lift;
+  renderer.render(scene, camera);
+}
+window.__fold = () => draw();
+addEventListener('resize', () => { fit(); draw(); });
+fit(); draw();
 </script>
 </body>
 </html>
