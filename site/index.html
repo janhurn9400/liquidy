@@ -331,7 +331,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // screens face to face along x = 0, hinge along the top edge (z = 0), each half hanging down to z = −L. Opening turns
 // them ±90° about the hinge line (y axis) so both screens face the camera.
 const L = 0.6995, Hh = 0.4955, SCREEN_R = 0.055, FRAME_R = 0.072, LEN = 0.7039, HALF_H = 0.5049;
-const BEZEL = 0.02, BEZEL_HINGE = 0;   // black glass around the display (outer edges; none along the hinge, the display runs through)
+// the model's display (its "screen-foldable" mesh): 0.3848 × ±0.273 per half before SCALE, corners ≈ 0.024 →
+// the display's black edge follows exactly that outline, the picture sits a thin border inside it (none at the hinge)
+const DISP_L = 0.3848 / 0.551, DISP_H = 0.273 / 0.551, DISP_R = 0.024 / 0.551;
+const BEZEL = 0.011, BEZEL_HINGE = 0;
 const canvas = document.getElementById('fold');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -344,7 +347,13 @@ function studio() {
   // a bright product-shot studio: light grey all round, a few hot light strips and some dark bands — polished steel
   // shows them as crisp bright and dark streaks along its edges
   const env = new THREE.Scene();
-  env.background = new THREE.Color(.82, .82, .85);
+  env.background = new THREE.Color(.9, .9, .92);   // the page (#F5F5F7 under the lights)
+  // the pastel wash around the title (lavender, pink, sky): the steel picks up the page's colours
+  const wash = (x, y, z, r, c) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12), new THREE.MeshBasicMaterial({ color: c }));
+    m.position.set(x, y, z); env.add(m);
+  };
+  wash(-6, 1, 4, 3, 0xc7b8ff); wash(6, 0, 4, 3, 0xffb8d8); wash(0, -2, 6, 3, 0xb8d4ff); wash(0, 3, -6, 4, 0xd9c8ff);
   const band = (w, h, x, y, z, k) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
@@ -392,8 +401,8 @@ new GLTFLoader().load('media/foldable.glb', (gltf) => {
       if (!o.isMesh) return;
       // polished stainless steel (frame, chamfer): mirror-like; the glass stays black
       if (/frame|chamfer/.test(o.material.name)) {
-        o.material = new THREE.MeshPhysicalMaterial({ color: 0xe4e5e8, metalness: 1, roughness: o.material.name === 'chamfer' ? .03 : .05,
-          envMapIntensity: 1.0, clearcoat: .5, clearcoatRoughness: .03 });
+        o.material = new THREE.MeshPhysicalMaterial({ color: 0xe2e3e7, metalness: 1, roughness: o.material.name === 'chamfer' ? .1 : .14,
+          envMapIntensity: 1.0, clearcoat: .3, clearcoatRoughness: .08 });
       } else o.material.envMapIntensity = .12;
     });
     // flipped about x: shut, the half reaches TOWARDS the camera from the hinge (hinge at the back, free edges in front)
@@ -401,13 +410,13 @@ new GLTFLoader().load('media/foldable.glb', (gltf) => {
     holder.add(node);
     // black cover glass: only a faint sheen of the bright studio (it read grey with full reflections)
     const bezel = new THREE.MeshPhysicalMaterial({ color: 0x030304, roughness: .1, metalness: 0, clearcoat: 1, clearcoatRoughness: .06, envMapIntensity: .12 });
-    holder.add(panel(LEN - .004, HALF_H - .004, FRAME_R, .0006, bezel, side));
+    holder.add(panel(DISP_L, DISP_H, DISP_R, .0006, bezel, side));
     const toPos = pivot === pivots.pos;
     const scr = new THREE.MeshBasicMaterial({ map: screenTex(img), toneMapped: false });
     // the display is set into the black glass with a border around it (narrow along the hinge, where the two
     // displays meet); u / v run over the display only. (flipped about x: t runs the other way round)
-    const s0 = BEZEL_HINGE, s1 = L - BEZEL, h1 = Hh - BEZEL;
-    holder.add(panel(s1, h1, SCREEN_R - BEZEL * .6, .0012, scr, side,
+    const s0 = BEZEL_HINGE, s1 = DISP_L - BEZEL, h1 = DISP_H - BEZEL;
+    holder.add(panel(s1, h1, DISP_R - BEZEL * .5, .0012, scr, side,
       (s, t) => [toPos ? (s - s0) / (s1 - s0) : 1 - (s - s0) / (s1 - s0), (-t + h1) / (2 * h1)], s0));
   }
   // the hinge block sits behind the screens (flipped like the halves)
