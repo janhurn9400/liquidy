@@ -331,10 +331,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // screens face to face along x = 0, hinge along the top edge (z = 0), each half hanging down to z = −L. Opening turns
 // them ±90° about the hinge line (y axis) so both screens face the camera.
 const L = 0.6995, Hh = 0.4955, SCREEN_R = 0.055, FRAME_R = 0.072, LEN = 0.7039, HALF_H = 0.5049;
-// the model's display (its "screen-foldable" mesh): 0.3848 × ±0.273 per half before SCALE, corners ≈ 0.024 →
-// the display's black edge follows exactly that outline, the picture sits a thin border inside it (none at the hinge)
-const DISP_L = 0.3848 / 0.551, DISP_H = 0.273 / 0.551, DISP_R = 0.024 / 0.551;
-const BEZEL = 0.011, BEZEL_HINGE = 0;
+// the frame's front face in the screen plane (x ≈ 0, measured on foldable.glb): 0.6977 long from the hinge, ±0.498
+// across, corners ≈ 0.1 round — the display's black edge sits just inside it, the picture a thin border further in
+const FACE_INSET = 0.004;
+const DISP_L = 0.6977 - FACE_INSET, DISP_H = 0.498 - FACE_INSET, DISP_R = 0.1 - FACE_INSET;
+const BEZEL = 0.012, BEZEL_HINGE = 0;
 const canvas = document.getElementById('fold');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
