@@ -247,20 +247,12 @@ object Motion {
     val widgetResize = iosSpring("M-WIDGET-RESIZE", "Widget settle", response = 0.35f, dampingFraction = 0.86f)
     val widgetResizeBlurOut = tunable("M-WIDGET-RESIZE.blurOut", "Content sharp again", "Widgets", 220f, 0f, 800f, "ms")
 
-    // M-HOME-RETURN — symbol pose spring between home and app (StatusOverlay), unchanged
-    val homeReturn = iosSpring("M-HOME-RETURN", "App close: symbols back home", response = 0.45f, dampingFraction = 1.0f)
-    // App close, fitted frame by frame on recording9 3.34–3.71 s (59.3 fps; blur σ + brightness fitted per frame against
-    // the sharp home, zoom checked = none): the home (wallpaper + icons) starts blurred σ ≈ 38 pt and sharpens on a
-    // critically damped 0.63 s spring from the start of the close (rms 1.3 pt); it is also 46 % darker and brightens on
-    // 0.36 s (rms 0.014). [MEASURED] — was 12 pt σ / 0.45 s, no dimming [ESTIMATED]
-    val homeReturnSharpen = iosSpring("M-HOME-RETURN-BLUR", "App close: sharpen", response = 0.63f, dampingFraction = 1.0f)
-    val homeReturnBrighten = iosSpring("M-HOME-RETURN-DIM", "App close: brighten", response = 0.36f, dampingFraction = 1.0f)
-    // M-APP-OPEN — app open: the home blurs + darkens while the app grows; only the first 4 frames are visible beside the
-    // card (2.77–2.84 s): darkening rises on a ≈ 0.13 s critically damped spring [MEASURED, 4 frames]
-    val appOpen = iosSpring("M-APP-OPEN", "App open: blur + dim", response = 0.13f, dampingFraction = 1.0f)
-    // Compose / Android blur radius: σ = 0.577 · radius + 0.5 → σ 38 pt ≈ radius 65 pt
-    val homeReturnBlur = tunable("M-HOME-RETURN.blur", "App open/close: blur radius", "Motion", 65f, 0f, 120f, "pt")
-    val homeAppDim = tunable("M-HOME-RETURN.dim", "App open/close: darkening", "Motion", 0.46f, 0f, 1f)
+    // M-HOME-RETURN — app close: home screen (Android wallpaper + icons) appears blurred and sharpens,
+    // nothing moves (iOS, user observation). Strength like the open search, spring [ESTIMATED]
+    val homeReturn = iosSpring("M-HOME-RETURN", "App close: sharpen", response = 0.45f, dampingFraction = 1.0f)
+    // M-APP-OPEN — app open: home screen (Android wallpaper + icons) blurs while the app grows out of the icon [ESTIMATED]
+    val appOpen = iosSpring("M-APP-OPEN", "App open: blur", response = 0.35f, dampingFraction = 1.0f)
+    val homeReturnBlur = tunable("M-HOME-RETURN.blur", "App close: initial blur", "Motion", 20f, 0f, 60f, "pt")
 
     // M-APP-LAUNCH — app open (only with the Animation Module) [MEASURED] recording9 2.77 s (Phone in the dock, 60 fps, frame by frame):
     // card opaque from the start, app scaled to card width, anchored at the top, cut off at the bottom. Three critically damped
