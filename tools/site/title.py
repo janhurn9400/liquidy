@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ADB = os.path.expanduser('~/Library/Android/sdk/platform-tools/adb')
 FILES = '/sdcard/Android/data/io.github.janhurn9400.liquidy/files'
 W, H = 3200, 1600
-GLASS = dict(cx=0.5, cy=0.5, cap=0.34, zone=22.0, glass=1.0, weight=0.62, face=1)
+GLASS = dict(cx=0.5, cy=0.44, cap=0.30, zone=22.0, glass=1.0, weight=0.62, face=1)
 BG = (247, 247, 250)
 
 
@@ -17,8 +17,8 @@ def backdrop():
     # large, overlapping colour fields blurred far: one smooth, scattered wash behind the letters, no visible discs (user 12-02)
     for (x, y, r), c in [((700, 820, 620), (150, 130, 255)), ((1300, 560, 560), (255, 180, 130)), ((1700, 980, 680), (255, 125, 180)),
                          ((2200, 600, 600), (110, 175, 255)), ((2600, 960, 560), (190, 150, 255))]:
-        d.ellipse((x - r, y - r, x + r, y + r), fill=c + (110,))
-    blobs = blobs.filter(ImageFilter.GaussianBlur(300))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=c + (95,))
+    blobs = blobs.filter(ImageFilter.GaussianBlur(420))
     bg.alpha_composite(blobs)
     return bg.convert('RGB')
 
