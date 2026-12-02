@@ -63,16 +63,15 @@ img, video { display: block; max-width: 100%; }
 .face, .back { position: absolute; inset: 0; background: var(--body); backface-visibility: hidden; }
 .half.l .face, .half.l .back { border-radius: var(--r) 0 0 var(--r); } .half.r .face, .half.r .back { border-radius: 0 var(--r) var(--r) 0; }
 .half.l .face { padding: var(--b) 0 var(--b) var(--b); } .half.r .face { padding: var(--b) var(--b) var(--b) 0; }
-.back { transform: translateZ(calc(var(--t) * -1)) rotateY(180deg); background: linear-gradient(135deg, #3a3a40, #232326); }
+.back { transform: translateZ(calc(var(--t) * -1)) rotateY(180deg); background: #26262a; }
 .face img { width: 100%; height: 100%; object-fit: cover; }
 .half.l .face img { border-radius: calc(var(--r) - var(--b)) 0 0 calc(var(--r) - var(--b)); }
 .half.r .face img { border-radius: 0 calc(var(--r) - var(--b)) calc(var(--r) - var(--b)) 0; }
 .face .shade { position: absolute; inset: 0; background: #000; opacity: 0; border-radius: inherit; pointer-events: none; }
-/* the outer side: a strip of depth --t behind the screen's outer edge — what you see of a half when it's folded shut */
-.edge { position: absolute; top: var(--r); bottom: var(--r); width: var(--t); backface-visibility: hidden;
-  background: linear-gradient(90deg, #2a2a2e, #74747c 50%, #2a2a2e); }
-.half.l .edge { left: 0; transform-origin: left center; transform: rotateY(-90deg); }
-.half.r .edge { right: 0; transform-origin: right center; transform: rotateY(90deg); }
+/* depth: the body's own outline stacked behind the screen (JS adds the layers) — front, back and the rounded corners
+   always match, at every angle */
+.layer { position: absolute; inset: 0; background: var(--body); backface-visibility: visible; }
+.half.l .layer { border-radius: var(--r) 0 0 var(--r); } .half.r .layer { border-radius: 0 var(--r) var(--r) 0; }
 .floor { position: absolute; left: 50%; bottom: -7%; width: 70%; height: 10%; transform: translateX(-50%); border-radius: 50%;
   background: radial-gradient(closest-side, rgba(40,30,80,.28), transparent); filter: blur(10px); opacity: 0; }
 .intro .caption { position: absolute; bottom: 6vh; left: 0; right: 0; text-align: center; opacity: 0; }
@@ -133,7 +132,7 @@ footer a { color: var(--ink-2); }
 /* reduced motion: no scroll choreography — the device open, the features as a plain list */
 @media (prefers-reduced-motion: reduce) {
   .intro { height: auto; } .scene { position: relative; height: auto; display: block; padding: 90px 0 60px; perspective: none; }
-  .title { position: relative; } .device { margin: 40px auto 0; } .edge, .floor { display: none; }
+  .title { position: relative; } .device { margin: 40px auto 0; } .floor { display: none; }
   .intro .caption { position: static; opacity: 1; margin-top: 30px; }
   .features { height: auto !important; } .features .stage { position: relative; height: auto; }
   .features .head { position: static; padding: 60px 0 30px; }
@@ -169,8 +168,8 @@ footer a { color: var(--ink-2); }
     </div>
     <div class="device" id="device">
       <div class="floor"></div>
-      <div class="half l"><div class="back"></div><div class="face"><img src="media/home-left.jpg" alt="Liquidy home screen, left page"><div class="shade"></div></div><div class="edge"></div></div>
-      <div class="half r"><div class="back"></div><div class="face"><img src="media/home-right.jpg" alt="Liquidy home screen, right page with the dock"><div class="shade"></div></div><div class="edge"></div></div>
+      <div class="half l"><div class="back"></div><div class="face"><img src="media/home-left.jpg" alt="Liquidy home screen, left page"><div class="shade"></div></div></div>
+      <div class="half r"><div class="back"></div><div class="face"><img src="media/home-right.jpg" alt="Liquidy home screen, right page with the dock"><div class="shade"></div></div></div>
     </div>
     <div class="caption" id="unfoldCaption">
       <h2>Made for foldables.</h2>
@@ -269,11 +268,22 @@ footer a { color: var(--ink-2); }
   var L = device.querySelector('.half.l'), R = device.querySelector('.half.r');
   var shades = device.querySelectorAll('.shade'), floor = device.querySelector('.floor');
   var cap = document.getElementById('unfoldCaption');
+  // build the depth: N copies of the body outline from just behind the screen to the back (lighter towards the middle = a lit side)
+  [L, R].forEach(function (h) {
+    var N = 14, back = h.querySelector('.back');
+    for (var i = 1; i < N; i++) {
+      var d = document.createElement('div'); d.className = 'layer';
+      var k = i / N, lit = Math.round(38 + 34 * Math.sin(Math.PI * k));
+      d.style.background = 'rgb(' + lit + ',' + lit + ',' + (lit + 4) + ')';
+      d.style.transform = 'translateZ(calc(var(--t) * ' + (-k).toFixed(3) + '))';
+      h.insertBefore(d, back.nextSibling);
+    }
+  });
   function drawUnfold() {
     var p = progress(intro);
     var rise = ease(range(p, 0, .3)), open = ease(range(p, .3, .75)), c = range(p, .78, .92);
     var a = 90 * (1 - open);                    // closed: both halves stand at 90°, screens facing each other — you see their edges
-    device.style.transform = 'translateY(' + ((1 - rise) * 78 - 7 * c) + 'vh) rotateX(' + (10 * (1 - open)) + 'deg) scale(' + (.9 + .1 * open) + ')';
+    device.style.transform = 'translateY(' + ((1 - rise) * 78 - 7 * c) + 'vh) rotateX(' + (6 * (1 - open)) + 'deg) scale(' + (.9 + .1 * open) + ')';
     L.style.transform = 'rotateY(' + a + 'deg)';      // swings towards you around the hinge
     R.style.transform = 'rotateY(' + (-a) + 'deg)';
     var sh = (.5 * Math.sin(a * Math.PI / 180)).toFixed(3);
