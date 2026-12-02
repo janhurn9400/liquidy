@@ -100,7 +100,7 @@ You place it beside your device's buttons once, during setup.
 
 **Root or Shizuku?** Not needed. With one of them, a few extras work without asking: switches like mobile data in the
 Control Center, hiding Android's own status bar, and keeping the plugins' background service on after a restart. Each
-plugin card in Settings shows what it adds.
+plugin card in Settings shows what it adds — tap its *+ Shizuku* / *+ Root* tag for the details.
 
 <a id="foldables"></a>
 <picture>
@@ -137,13 +137,19 @@ the same proportions.
   <img alt="Install" src="docs/media/headers/install-light.png" width="100%">
 </picture>
 
-1. Download `liquidy-<version>.apk` from [Releases](../../releases/latest) and install it.
-2. Open it, set it as your home app and pick the plugins you want.
+1. Download `liquidy-<version>.apk` from [Releases](../../releases/latest) and install it (Android 13 or newer).
+2. Open it and set it as your home app.
+3. Pick the plugins you want during setup — or later in *Settings › Plugins*.
 
-Updates install from *Settings › About* — your layout and plugins stay.
+That's it: everything works without root. Updates install from *Settings › About*; your layout and plugins stay.
 
-**Optional, root only:** the Animation Module (`liquidy-magisk.zip` in Magisk) lets Liquidy open apps with the
-original's zoom instead of Android's. *Settings › Advanced › Animation Module* explains it.
+**Optional — Shizuku or root.** Lets the plugins do a little more on their own (see [Plugins](#plugins)): the Control
+Center flips Wi-Fi, Bluetooth, mobile data and flight mode directly, and Liquidy *unlocks itself once* so Night Light,
+Location and the volume bar keep working after every restart. No root and no Shizuku? *Settings › Permissions ›
+Unlock Once* copies the one `adb` command that does the same.
+
+**Optional — Animation Module (Magisk).** `liquidy-magisk.zip` lets Liquidy open and close apps with the original's
+zoom instead of Android's. *Settings › Advanced › Animation Module* explains it.
 
 <a id="measured"></a>
 <picture>
