@@ -99,8 +99,8 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
    that springs to the current one — lifting, clearing and stretching while it moves. glass.js draws the bar, the
    symbols and the bubble; the buttons stay for clicks, keyboard and screen readers */
 .tabbar { position: absolute; bottom: 4vh; left: 50%; transform: translateX(-50%); display: flex; padding: 6px; border-radius: 999px; z-index: 5; }
-.tabbar button { all: unset; box-sizing: border-box; position: relative; width: 78px; height: 54px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 3px; cursor: pointer; color: #3a3a3c; font-size: 10.5px; font-weight: 600;
+.tabbar button { all: unset; box-sizing: border-box; position: relative; width: 82px; height: 54px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; cursor: pointer; color: #3a3a3c; font-size: 10px; font-weight: 600;
   letter-spacing: -.01em; border-radius: 27px; }
 .tabbar button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .tabbar.lg-on button { color: transparent; }
@@ -119,7 +119,7 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
 .title .cta .pill.held { transform: scale(1.09); transition-duration: .35s; }
 .lg-fallback .title .cta .pill { background: var(--blue); } .lg-fallback .title .cta .pill.ghost { background: transparent; box-shadow: inset 0 0 0 1.5px var(--blue); }
 /* the download menu: its glass is drawn by the hero scene (it melts out of the button); this is only its content */
-.cta-menu { position: absolute; z-index: 3; left: 0; top: 0; width: 264px; pointer-events: none; text-align: left; }
+.cta-menu { position: absolute; z-index: 3; left: 0; top: 0; width: 290px; pointer-events: none; text-align: left; }
 .cta-menu.open { pointer-events: auto; }
 .cta-menu-in { position: relative; padding: 8px; transform-origin: 50% 0; opacity: 0; }
 .cta-menu a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px;
@@ -479,8 +479,8 @@ footer a { color: var(--ink-2); }
       var sr = scene.getBoundingClientRect(), br = btn.getBoundingClientRect(), k = sr.width / scene.offsetWidth;   // the title's scroll scale
       var bw = btn.offsetWidth, bh = btn.offsetHeight;   // its layout size: a press still scaling it must not end up in the panel
       var b = { x: (br.left + br.width / 2 - sr.left) / k - bw / 2, y: (br.top + br.height / 2 - sr.top) / k - bh / 2, w: bw, h: bh };
-      var W = 264, H = inner.offsetHeight, cx = b.x + b.w / 2;
-      var mx = Math.max(12, Math.min(scene.offsetWidth - W - 12, cx - W / 2)), my = b.y - 6;
+      var W = 290, H = inner.offsetHeight, cx = b.x + b.w / 2;
+      var mx = Math.max(12, Math.min(scene.offsetWidth - W - 12, b.x - 8)), my = b.y - 6;   // grows to the right, over the other button it bends
       return { b: b, m: { x: mx, y: my, w: W, h: H } };
     }
     function set(open) {
@@ -506,10 +506,10 @@ footer a { color: var(--ink-2); }
     function shapes() {
       if (!geo) return [];
       var q = Math.max(0, Math.min(1, sp.x)), P = panel(), p = sp.x;
-      var blue = Math.max(0, 1 - q * 2.2), t = [blue * 0 + (1 - blue), blue * .443 + (1 - blue), blue * .89 + (1 - blue), .9 * blue + .58 * (1 - blue)];
+      var blue = Math.max(0, 1 - q * 2.2), t = [blue * 0 + (1 - blue), blue * .443 + (1 - blue), blue * .89 + (1 - blue), .9 * blue + .3 * (1 - blue)];
       if (isOpen) glass && glass.keep();   // the hero's wash drifts on under it
       return [{ rect: { x: P.x + M, y: P.y + M, w: P.w, h: P.h }, r: P.r,
-        tint: t, zone: 16, bend: 20, frost: 3, alpha: Math.min(1, q * 3) }];   // the tab bar's glass   // hands over to the button's own glass
+        tint: t, zone: 20, bend: 22, frost: 1.2, mag: 1 + .04 * q, alpha: Math.min(1, q * 3) }];   // the tab bubble's glass while it moves, a little milkier   // hands over to the button's own glass
     }
     function tick(now) {
       var dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -567,7 +567,7 @@ footer a { color: var(--ink-2); }
       draw: function (g, k, cx, cy, a) {
         var withLabel = getComputedStyle(dotEls[0].querySelector('span')).display !== 'none', iy = cy - (withLabel ? 7 : 0);
         [[ico[k].ink, 1 - a], [ico[k].blue, a]].forEach(function (p) { if (p[1] > .01 && p[0].complete) { g.globalAlpha = p[1]; g.drawImage(p[0], cx - 12, iy - 12, 24, 24); } });
-        if (withLabel) { g.globalAlpha = 1; g.textAlign = 'center'; g.font = '600 10.5px Inter, system-ui, sans-serif';
+        if (withLabel) { g.globalAlpha = 1; g.textAlign = 'center'; g.font = '600 10px Inter, system-ui, sans-serif';
           g.fillStyle = mix([58, 58, 60], [0, 113, 227], a); g.fillText(ico[k].label, cx, cy + 20); }
       } });
     // the nav: a glass capsule; its links are drawn into the glass and a bubble follows the pointer between them
