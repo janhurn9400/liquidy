@@ -24,6 +24,7 @@
     return [
       '  for(int i=0;i<' + MAX + ';i++){ if(i>=count) break; if(lay[i]!=' + layer + '||!lead(i)) continue;',
       '    vec4 s=shp[i]; vec4 g=shp2[i]; float zone=g.y, bend=g.z; vec2 c=s.xy+s.zw*.5;',
+      '    if(near(p,i)>2.+gk[i]) continue;',      // far from the shape: skip the costly group distance
       '    float sd=sdG(p,i); if(sd>1.) continue;',
       '    vec2 e=vec2(.5,0.); vec2 n=vec2(sdG(p+e.xy,i)-sdG(p-e.xy,i),sdG(p+e.yx,i)-sdG(p-e.yx,i)); n/=max(length(n),1e-5);',
       '    vec4 tn=gtint(p,i);',
@@ -75,10 +76,12 @@
     'float sdI(vec2 p,int i){vec4 s=shp[i];float r=shp2[i].x;vec2 q=abs(p-s.xy-s.zw*.5)-(s.zw*.5-r);return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}',
     'float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}',
     'bool lead(int i){for(int j=0;j<' + MAX + ';j++){ if(j>=i) break; if(grp[j]==grp[i]) return false; } return true;}',
+    // a cheap lower bound: the nearest plain rect of the group
+    'float near(vec2 p,int i){float d=1e5; for(int j=0;j<' + MAX + ';j++){ if(j>=count) break; if(grp[j]==grp[i]) d=min(d,sdI(p,j)); } return d;}',
     'float sdG(vec2 p,int i){float d=1e5; for(int j=0;j<' + MAX + ';j++){ if(j>=count) break; if(grp[j]!=grp[i]) continue;',
     '  float dj=sdI(p,j); d=d>9e4?dj:smin(d,dj,max(gk[i],.001)); } return d;}',
     // a soft drop shadow: a wide blur of the shape a little lower, faded out under the glass itself
-    'float shadowK(vec2 p,int i){ float sd=sdG(p-vec2(0.,3.),i); return .075*shp2[i].w*(1.-smoothstep(-10.,16.,sd))*smoothstep(-1.,1.5,sdG(p,i)); }',
+    'float shadowK(vec2 p,int i){ if(near(p,i)>22.+gk[i]) return 0.; float sd=sdG(p-vec2(0.,3.),i); return .075*shp2[i].w*(1.-smoothstep(-10.,16.,sd))*smoothstep(-1.,1.5,sdG(p,i)); }',
     'vec4 gtint(vec2 p,int i){vec4 t=vec4(0.);float ws=0.; for(int j=0;j<' + MAX + ';j++){ if(j>=count) break; if(grp[j]!=grp[i]) continue;',
     '  float w=exp(-max(sdI(p,j),0.)/max(gk[i],1.))*shp2[j].w; t+=vec4(tint[j].rgb*tint[j].a,tint[j].a)*w; ws+=w; }',
     '  return ws>0.&&t.a>0.?vec4(t.rgb/t.a,t.a/ws):tint[i];}',
@@ -101,7 +104,7 @@
     // the icon layer sits on layer-0 glass (the tab bar's symbols), under layer 1
     'vec3 base1(vec2 p){ vec3 col=base0(p); if(icoOn>0.){ vec4 ic=texture(icoTex,clamp(p/res,0.,1.)); col=mix(col,ic.rgb,ic.a); } return col; }',
     'float cover0(vec2 p){ float c=0.; for(int i=0;i<' + MAX + ';i++){ if(i>=count) break; if(lay[i]!=0||!lead(i)) continue;',
-    '  c=max(c,clamp(.5-sdG(p,i)*dpr,0.,1.)*shp2[i].w); } return c; }',
+    '  if(near(p,i)>2.+gk[i]) continue; c=max(c,clamp(.5-sdG(p,i)*dpr,0.,1.)*shp2[i].w); } return c; }',
     'float shade0(vec2 p){ float k=0.; for(int i=0;i<' + MAX + ';i++){ if(i>=count) break; if(!lead(i)) continue;',
     '  k=max(k,shadowK(p,i)); } return k; }',
     'void main(){',
@@ -267,7 +270,7 @@
 
   function draw(sc) {
     var o = sc.opts, gl = sc.gl, host = sc.cv.getBoundingClientRect();
-    var dpr = Math.min(window.devicePixelRatio || 1, 2), w = sc.cv.clientWidth, h = sc.cv.clientHeight;
+    var dpr = Math.min(window.devicePixelRatio || 1, o.mode === 3 ? 2 : 1.5), w = sc.cv.clientWidth, h = sc.cv.clientHeight;
     if (!w || !h) return;
     if (sc.cv.width !== Math.round(w * dpr) || sc.cv.height !== Math.round(h * dpr)) {
       sc.cv.width = Math.round(w * dpr); sc.cv.height = Math.round(h * dpr);
@@ -400,13 +403,15 @@
 
   var pending = false;
   function kick() { if (!pending) { pending = true; requestAnimationFrame(loop); } }
+  var frameNo = 0;
   function loop() {
-    pending = false; var again = false;
+    pending = false; var again = false; frameNo++;
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // procedural scenes first: the page copies read their canvases
+    // procedural scenes first: the page copies read their canvases. A drifting wash only needs every second frame, a
+    // copy that is only "live" (a video / canvas under it, nothing moved) every fourth — copying WebGL canvases is costly
     scenes.slice().sort(function (a, b) { return (a.opts.mode === 3) - (b.opts.mode === 3); }).forEach(function (sc) {
       if (!sc.visible) return;
-      if (sc.dirty || sc.opts.animate || sc.live) draw(sc);
+      if (sc.dirty || (sc.opts.animate && !reduce && frameNo % 2 === 0) || (sc.live && frameNo % 4 === 0)) draw(sc);
       if ((sc.opts.animate && !reduce) || sc.live) again = true;
     });
     if (again || performance.now() < busyUntil) { if (!again) redrawAll(); else kick(); }

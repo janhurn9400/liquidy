@@ -89,7 +89,7 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
     linear-gradient(var(--light, 135deg), #fdfdfe 0%, #a4a6ad 16%, #f2f3f6 30%, #7f828a 48%, #e9eaee 64%, #a9abb2 80%, #fbfbfc 100%) border-box;
   box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08), 0 0 0 .5px rgba(0,0,0,.22), var(--shadow); }
 .screen video, .screen img { width: 100%; border-radius: 5.1cqw; aspect-ratio: 640 / 450; object-fit: cover; background: #000; }
-.screen.tall { width: 58%; margin: 0 auto; }
+.screen.tall { width: 50%; margin: 0 auto; }
 .screen.tall video, .screen.tall img { aspect-ratio: 380 / 599; }
 .feat h3 { font-size: 24px; letter-spacing: -0.025em; margin: 20px 0 4px; }
 .feat p { margin: 0; color: var(--ink-2); font-size: 17px; line-height: 1.42; }
@@ -507,7 +507,6 @@ footer a { color: var(--ink-2); }
       if (!geo) return [];
       var q = Math.max(0, Math.min(1, sp.x)), P = panel(), p = sp.x;
       var blue = Math.max(0, 1 - q * 2.2), t = [blue * 0 + (1 - blue), blue * .443 + (1 - blue), blue * .89 + (1 - blue), .9 * blue + .4 * (1 - blue)];
-      if (isOpen) glass && glass.keep();   // the hero's wash drifts on under it
       return [{ rect: { x: P.x + M, y: P.y + M, w: P.w, h: P.h }, r: P.r,
         tint: t, zone: 20, bend: 22, frost: 1.2, mag: 1 + .04 * q, alpha: Math.min(1, q * 3) }];   // the tab bubble's glass while it moves, a little milkier   // hands over to the button's own glass
     }
