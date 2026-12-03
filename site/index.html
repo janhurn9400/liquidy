@@ -50,12 +50,18 @@ img, video { display: block; max-width: 100%; }
 .intro { height: 420vh; position: relative; background: var(--bg-2); }
 .scene { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; perspective: 2400px; }
 .title { position: absolute; inset: 0; display: grid; grid-template-columns: 100%; place-items: center; text-align: center; padding-top: 30px; will-change: transform, opacity; }
-.title img { width: min(1180px, 112vw); max-width: none; height: auto; margin: -4vh 0 -16vh;
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at center, #000 58%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at center, #000 58%, transparent 100%); }
+.logo { margin: 0 0 4vh; font-size: clamp(92px, 17vw, 236px); font-weight: 800; line-height: .95; letter-spacing: -0.055em; padding: .04em .06em .16em; margin-bottom: calc(4vh - .16em);
+  color: transparent; background: linear-gradient(180deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.62) 55%, rgba(255,255,255,.8) 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 1.2px rgba(255,255,255,.95);
+  filter: drop-shadow(0 1px 1px rgba(70,50,140,.18)) drop-shadow(0 16px 40px rgba(90,70,170,.22));
+  animation: logoIn 1.4s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes logoIn { from { opacity: 0; filter: blur(18px); transform: scale(1.06); } }
 .title > div:first-child { width: 100%; display: flex; flex-direction: column; align-items: center; }   /* a title image wider than the screen overflows evenly */
 .title p, .title .cta { position: relative; z-index: 1; }
 .title p { font-size: clamp(21px, 2.6vw, 28px); color: var(--ink-2); margin: 0 auto 26px; max-width: 640px; padding: 0 24px; line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; }
 .title .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.scene::before { content: ''; position: absolute; inset: auto 0 0; height: 55%; pointer-events: none; opacity: var(--fade, 0);
+  background: linear-gradient(rgba(255,255,255,0), #fff 85%); }
 .hint { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); color: var(--ink-3); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hint svg { width: 16px; animation: nudge 2.4s ease-in-out infinite; }
 @keyframes nudge { 0%,100% { transform: translateY(0) } 50% { transform: translateY(5px) } }
@@ -114,11 +120,10 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
 .title .cta .pill.ghost { color: var(--blue); } .title .cta .pill:hover { filter: none; }
 .title .cta .pill.held { transform: scale(1.09); transition-duration: .35s; }
 .lg-fallback .title .cta .pill { background: var(--blue); } .lg-fallback .title .cta .pill.ghost { background: transparent; box-shadow: inset 0 0 0 1.5px var(--blue); }
-.lg-title .title img { opacity: 0; }
 /* the download menu: its glass is drawn by the hero scene (it melts out of the button); this is only its content */
-.cta-menu { position: absolute; z-index: 3; left: 0; top: 0; pointer-events: none; text-align: left; }
+.cta-menu { position: absolute; z-index: 3; left: 0; top: 0; width: 264px; pointer-events: none; text-align: left; }
 .cta-menu.open { pointer-events: auto; }
-.cta-menu-in { position: absolute; left: 50%; top: 50%; width: 264px; padding: 8px; transform-origin: 50% 50%; }
+.cta-menu-in { position: relative; padding: 8px; transform-origin: 50% 0; opacity: 0; }
 .cta-menu a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px;
   color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; }
 .cta-menu a small { grid-column: 2; color: var(--ink-2); font-size: 13px; font-weight: 400; margin-top: 2px; }
@@ -127,10 +132,6 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
 .cta-menu hr { border: 0; height: .5px; background: rgba(0,0,0,.12); margin: 6px 12px; }
 #ctaDownload span { display: inline-block; }
 .title .cta .pill.morphing { transition: none; }
-.calm-zone { position: relative; overflow: hidden; }
-.calm-zone > section { position: relative; }
-.calm-zone .stat, .calm-zone .plug { background: transparent; }
-.lg-fallback .stat, .lg-fallback .plug { background: var(--bg-2) !important; }
 
 /* ── 4 · calm sections ── */
 section.calm { padding: 120px 0; }
@@ -162,7 +163,7 @@ footer a { color: var(--ink-2); }
   .track { top: 30vh; gap: 16px; }
   .feat { width: min(84vw, calc((100svh - 330px) * 1.42)); }
   .feat h3 { font-size: 21px; margin-top: 16px; } .feat p { font-size: 15px; }
-  .title img { width: 150vw; margin: 0 0 -9vh; }
+  .logo { margin-bottom: 3vh; }
   .title p { font-size: 19px; margin-bottom: 20px; }
   .title .cta { gap: 10px; } .title .cta .pill { height: 40px; padding: 0 18px; font-size: 15px; }
   section.calm { padding: 80px 0; }
@@ -207,7 +208,7 @@ footer a { color: var(--ink-2); }
   <div class="scene">
     <div class="title" id="title">
       <div>
-        <img src="media/title.webp" width="1600" height="800" alt="Liquidy">
+        <h1 class="logo">Liquidy</h1>
         <p>The iOS 27 home screen, rebuilt for Android.</p>
         <div class="cta">
           <a class="pill" id="ctaDownload" href="https://github.com/janhurn9400/liquidy/releases/latest" aria-haspopup="menu" aria-expanded="false"><span>Download for Android</span></a>
@@ -334,6 +335,7 @@ footer a { color: var(--ink-2); }
     floor.style.opacity = (rise * (.35 + .65 * open)).toFixed(2);
     var t = range(p, .12, .55);
     title.style.opacity = (1 - t).toFixed(2); title.style.transform = 'scale(' + (1 - .06 * t) + ')';
+    title.parentNode.style.setProperty('--fade', range(p, .7, .97).toFixed(3));   // the wash fades into the white page
     cap.style.opacity = c.toFixed(2); cap.style.transform = 'translateY(' + (20 * (1 - c)) + 'px)';
   }
 
@@ -437,7 +439,6 @@ footer a { color: var(--ink-2); }
   //    (motion after liquid-dom's MenuDemo, MIT: the menu grows from a small round drop on the button on a bouncy
   //    position spring while its size eases and its corners settle; the button shrinks to half and slides to the
   //    menu's middle where the two bodies melt together; the content arrives from twice its size and blurred)
-  var menuState = { open: 0, rect: null, radius: 20 };
   function Spring(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; this.to = 0; }
   Spring.prototype.step = function (dt) {
     for (var t = 0; t < dt; t += 1 / 240) { var h = Math.min(1 / 240, dt - t);
@@ -455,60 +456,61 @@ footer a { color: var(--ink-2); }
   Ease.prototype.go = function (to, dur, fn) { this.from = this.x; this.to = to; this.t0 = performance.now(); this.dur = dur * 1000; this.fn = fn; };
   Ease.prototype.step = function () { var u = Math.min(1, (performance.now() - this.t0) / this.dur);
     this.x = this.from + (this.to - this.from) * this.fn(u); return u < 1; };
+  // ── the download menu: a glass panel that grows out of the button (the button's glass turns into it) and refracts
+  //    the page under it; its items fade in once it's nearly open ──
+  var menuFade = 0;   // how far the button has handed its glass to the menu (hero scene)
   function initMenu() {
     var btn = document.getElementById('ctaDownload'), label = btn.querySelector('span');
-    var menu = document.getElementById('ctaMenu'), inner = menu.querySelector('.cta-menu-in'), scene = menu.closest('.scene');
-    var mPos = new Spring(144, 14), bPos = new Spring(499, 22), bScale = new Spring(155, 24), content = new Spring(137, 20);
-    var mSize = new Ease(), mRad = new Ease(), blur = new Ease(), text = new Ease();
-    bScale.x = bScale.to = 1; text.x = 1;
-    var isOpen = false, running = false, last = 0, geo = null;
-    function measure() {   // button centre and the menu's open rect, in scene coordinates (button untransformed)
-      var sr = scene.getBoundingClientRect(), t = btn.style.transform; btn.style.transform = '';
-      var br = btn.getBoundingClientRect(); btn.style.transform = t;
-      var W = 264, H = inner.offsetHeight, bx = br.left - sr.left + br.width / 2, by = br.top - sr.top + br.height / 2;
-      var mx = Math.max(W / 2 + 12, Math.min(sr.width - W / 2 - 12, bx)), my = br.top - sr.top - 6 + H / 2;
-      return { bx: bx, by: by, bw: br.width, bh: br.height, mx: mx, my: my, W: W, H: H };
+    var menu = document.getElementById('ctaMenu'), inner = menu.querySelector('.cta-menu-in'), scene = menu.closest('.title');
+    var M = 24, sp = new Spring(190, 21), isOpen = false, running = false, last = 0, geo = null, glass = null;
+    function measure() {   // the button and the menu's open box, in .title coordinates
+      var sr = scene.getBoundingClientRect(), br = btn.getBoundingClientRect(), k = sr.width / scene.offsetWidth;   // the title's scroll scale
+      var b = { x: (br.left - sr.left) / k, y: (br.top - sr.top) / k, w: br.width / k, h: br.height / k };
+      var W = 264, H = inner.offsetHeight, cx = b.x + b.w / 2;
+      var mx = Math.max(12, Math.min(scene.offsetWidth - W - 12, cx - W / 2)), my = b.y - 6;
+      return { b: b, m: { x: mx, y: my, w: W, h: H } };
     }
     function set(open) {
-      if (open === isOpen) return; isOpen = open; menu.hidden = false; geo = measure();   // measured while shown
-      var dist = Math.hypot(geo.mx - geo.bx, geo.my - geo.by) || 1;
+      if (open === isOpen) return; isOpen = open;
       if (open) {
-        mPos.k = 144; mPos.c = 14; mPos.to = 1; mPos.v += 2400 / dist / 10;   // their initial push, in progress units
-        bPos.k = 499; bPos.c = 22; bPos.to = 1; bScale.to = .5; content.to = 1;
-        mSize.go(1, .3, bezier(.8, .3, .5, .8)); mRad.go(1, .7, easeOut); blur.go(1, .3, easeOut); text.go(0, .01, easeOut);
-        menu.hidden = false; menu.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+        menu.hidden = false; geo = measure();
+        menu.style.left = geo.m.x + 'px'; menu.style.top = geo.m.y + 'px'; menu.style.height = geo.m.h + 'px';
+        if (!glass) glass = LG.scene({ host: menu, mode: 3, margin: M, shapes: shapes });
+        sp.k = 190; sp.c = 21; sp.to = 1;
+        menu.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
         setTimeout(function () { var a = menu.querySelector('a'); a && a.focus({ preventScroll: true }); }, 60);
       } else {
-        mPos.k = 130; mPos.c = 18; mPos.to = 0;
-        bPos.k = 90; bPos.c = 20; bPos.to = 0; bPos.v -= 2400 / dist / 10; bScale.to = 1; content.to = 0;
-        mSize.go(0, .25, easeOut); mRad.go(0, .7, easeOut); blur.go(0, .3, easeOut); text.go(1, .15, easeIn);
+        sp.k = 300; sp.c = 34; sp.to = 0;
         menu.classList.remove('open'); btn.setAttribute('aria-expanded', 'false');
       }
-      btn.classList.add('morphing');
       if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); }
+    }
+    function panel() {   // the morphing panel, in the menu box's coordinates
+      var p = sp.x, q = Math.max(0, Math.min(1, p)), b = geo.b, m = geo.m;
+      var x = b.x + (m.x - b.x) * p, y = b.y + (m.y - b.y) * p, w = b.w + (m.w - b.w) * p, h = b.h + (m.h - b.h) * p;
+      return { x: x - m.x, y: y - m.y, w: w, h: h, r: h / 2 + (24 - h / 2) * Math.min(1, q * 1.4) };
+    }
+    function shapes() {
+      if (!geo) return [];
+      var q = Math.max(0, Math.min(1, sp.x)), P = panel(), p = sp.x;
+      var blue = Math.max(0, 1 - q * 2.2), t = [blue * 0 + (1 - blue), blue * .443 + (1 - blue), blue * .89 + (1 - blue), .9 * blue + .55 * (1 - blue)];
+      if (isOpen) glass && glass.keep();   // the hero's wash drifts on under it
+      return [{ rect: { x: P.x + M, y: P.y + M, w: P.w, h: P.h }, r: P.r,
+        tint: t, zone: 18, bend: 22, frost: 2.5, alpha: p > .002 ? 1 : 0 }];
     }
     function tick(now) {
       var dt = Math.min(.05, (now - last) / 1000); last = now;
-      var busy = [mPos.step(dt), bPos.step(dt), bScale.step(dt), content.step(dt), mSize.step(), mRad.step(), blur.step(), text.step()]
-        .some(Boolean);
-      var g = geo, p = mPos.x, s = Math.max(0, mSize.x);
-      var cx = g.bx + (g.mx - g.bx) * p, cy = g.by + (g.my - g.by) * p;
-      var w = 40 + (g.W - 40) * s, h = 40 + (g.H - 40) * s;
-      menuState.open = Math.min(1, s);
-      menuState.radius = Math.min(w, h) / 2 + (26 - Math.min(w, h) / 2) * Math.min(1, mRad.x);
-      menuState.rect = s > .001 || p > .001 ? { x: cx - w / 2, y: cy - h / 2, w: w, h: h } : null;
-      menu.style.left = cx + 'px'; menu.style.top = cy + 'px';
-      var c = content.x;
-      inner.style.transform = 'translate(-50%,-50%) scale(' + (2 - c) + ')';
-      inner.style.filter = 'blur(' + (8 * (1 - blur.x)).toFixed(2) + 'px)';
-      inner.style.opacity = Math.max(0, Math.min(1, c)).toFixed(3);
-      var bx = (g.mx - g.bx) * bPos.x, by = (g.my - g.by) * bPos.x;
-      btn.style.transform = 'translate(' + bx + 'px,' + by + 'px) scale(' + bScale.x + ')';
-      label.style.opacity = Math.max(0, Math.min(1, text.x)).toFixed(3);
+      var busy = sp.step(dt), q = Math.max(0, Math.min(1, sp.x));
+      menuFade = Math.min(1, q * 3);
+      label.style.opacity = (1 - menuFade).toFixed(3);
+      var c = Math.max(0, Math.min(1, (sp.x - .3) / .5));
+      inner.style.opacity = c.toFixed(3); inner.style.transform = 'scale(' + (.96 + .04 * c) + ')';
+      var R = panel();   // the items show only inside the growing glass
+      inner.style.clipPath = 'inset(' + [R.y, geo.m.w - R.x - R.w, geo.m.h - R.y - R.h, R.x].map(function (v) { return Math.max(0, v).toFixed(1) + 'px'; }).join(' ') + ' round ' + R.r.toFixed(1) + 'px)';
+      if (glass) glass.redraw();
       LG.redrawAll();
       if (busy) requestAnimationFrame(tick);
-      else { running = false; btn.classList.remove('morphing');
-        if (!isOpen) { menu.hidden = true; menuState.rect = null; btn.style.transform = ''; } }
+      else { running = false; if (!isOpen) { menu.hidden = true; menuFade = 0; label.style.opacity = ''; } }
     }
     btn.addEventListener('click', function (e) { e.preventDefault(); set(!isOpen); });
     document.addEventListener('pointerdown', function (e) {
@@ -524,18 +526,9 @@ footer a { color: var(--ink-2); }
   if (LG) {
     var cta = document.querySelectorAll('.title .cta .pill');
     var titleAlpha = function () { return title.style.opacity === '' ? 1 : +title.style.opacity; };
-    // the title "Liquidy" is glass too, drawn in the shader over the same wash (the image stays for layout and as the
-    // fallback without WebGL)
-    var titleImg = title.querySelector('img');
-    LG.scene({ host: document.querySelector('.scene'), mode: 0, animate: !reduce, base: [.961, .961, .969],
-      text: function () { return { el: titleImg, text: 'Liquidy', font: '800 100px Inter', share: Math.min(.74, .92 * window.innerWidth / Math.max(1, titleImg.offsetWidth)), cy: .46, rim: 9, round: .045,
-        spacing: -.035, alpha: titleAlpha(), onReady: function () { document.documentElement.classList.add('lg-title'); } }; },
-      shapes: function () {
-      var shapes = [{ el: cta[1], tint: [1, 1, 1, .16], zone: 14, bend: 20, alpha: titleAlpha() },   // under the menu
-                    { el: cta[0], tint: [0, .443, .89, .9 * (1 - menuState.open)], zone: 14, bend: 16, alpha: titleAlpha(), group: 1, melt: 26 }];
-      if (menuState.rect) shapes.push({ rect: menuState.rect, r: menuState.radius, tint: [1, 1, 1, .42], zone: 20, bend: 22,
-        alpha: titleAlpha(), group: 1 });
-      return shapes;
+    LG.scene({ host: document.querySelector('.scene'), mode: 0, animate: !reduce, base: [.961, .961, .969], shapes: function () {
+      return [{ el: cta[1], tint: [1, 1, 1, .16], zone: 14, bend: 20, alpha: titleAlpha() },
+              { el: cta[0], tint: [0, .443, .89, .9], zone: 14, bend: 16, alpha: titleAlpha() * (1 - menuFade) }];
     } });
     cta.forEach(LG.press);
     initMenu();
@@ -550,7 +543,8 @@ footer a { color: var(--ink-2); }
     var ico = dotEls.map(function (b) { var d = b.querySelector('path').getAttribute('d'); return { ink: svgImg(d, '#3a3a3c'), blue: svgImg(d, '#0071e3'), label: b.textContent }; });
     var mix = function (a, b, t) { return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(',') + ')'; };
     pager = LG.bar({ host: dots, items: dotEls, margin: 26,
-      target: function () { return pagerF; },
+      target: function () { return pagerF; }, rest: [0, 0, .02, .12],
+      bubble: function (s) { return { w: s.w + 12, h: s.h }; },
       pick: function (k) { goTo(k); },
       draw: function (g, k, cx, cy, a) {
         var withLabel = getComputedStyle(dotEls[0].querySelector('span')).display !== 'none', iy = cy - (withLabel ? 7 : 0);
@@ -572,12 +566,6 @@ footer a { color: var(--ink-2); }
         g.font = (pill ? '600' : '400') + ' 13px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillStyle = pill ? '#fff' : mix([110, 110, 115], [29, 29, 31], a); g.fillText(el.textContent.trim(), cx, cy + .5);
       } });
-    // the stats and plugin cards: glass over a calm pastel wash
-    LG.scene({ host: document.getElementById('calmZone'), mode: 2, animate: !reduce, base: [1, 1, 1], shapes: function () {
-      return Array.prototype.map.call(document.querySelectorAll('.stat, .plug'), function (el) {
-        return { el: el, r: 22, zone: 18, bend: 22, tint: [1, 1, 1, .42], frost: 3 };
-      });
-    } });
   }
   if (swipe.addEventListener) swipe.addEventListener('change', function () { sizeFeatures(); frame(); });
   window.addEventListener('resize', function () { sizeFeatures(); frame(); });

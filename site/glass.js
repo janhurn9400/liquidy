@@ -154,7 +154,7 @@
           } else if (n.nodeType === 1) walk(n);
         }
         if (words.length) {
-          var col = st.color; if (/rgba\(.*,\s*0\)$/.test(col)) col = '#8f72f2';   // gradient text
+          var col = st.color; if (/rgba\(.*,\s*0\)$/.test(col)) col = el.classList.contains('logo') ? 'rgba(255,255,255,.85)' : '#8f72f2';   // gradient text
           list.push({ k: 'text', el: el, words: words, w0: r.width || 1, size: parseFloat(st.fontSize), color: col,
             font: st.fontStyle + ' ' + st.fontWeight + ' {s}px ' + st.fontFamily, ls: parseFloat(st.letterSpacing) || 0 });
         }
@@ -486,12 +486,13 @@
     sc = scene({ host: host, mode: 3, margin: M, shapes: shapes, icons: icons });
     if (!sc) return null;
     host.classList.add('lg-on'); host.style.touchAction = 'pan-y';
-    host.addEventListener('pointerdown', function (e) { if (e.button) return; press = { x: e.clientX, id: e.pointerId }; });
+    host.addEventListener('pointerdown', function (e) {
+      if (e.button) return; press = { x: e.clientX, id: e.pointerId };
+      var G = geo(); drag = { f: index(G.it, e.clientX - G.o.left) };   // pressed: it lifts and heads for the finger
+      try { host.setPointerCapture(e.pointerId); } catch (er) {} sc.redraw();
+    });
     host.addEventListener('pointermove', function (e) {
       var G = geo(), x = e.clientX - G.o.left;
-      if (press && !drag && Math.abs(e.clientX - press.x) > 6) {
-        drag = { f: b.x }; try { host.setPointerCapture(press.id); } catch (er) {}
-      }
       if (drag) drag.f = index(G.it, x);
       else if (e.pointerType === 'mouse' && cfg.hover) { var hk = null;
         for (var k = 0; k < G.it.length; k++) { var r = G.it[k]; if (x >= r.x - 8 && x <= r.x + r.w + 8) hk = k; }
