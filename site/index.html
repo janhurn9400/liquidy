@@ -108,6 +108,7 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
 /* ── liquid glass (glass.js): canvases behind the content draw what the glass refracts ── */
 .lg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: -1; }
 .nav .wrap { position: relative; isolation: isolate; }
+.nav .wrap.lg-on .links a { color: transparent !important; background: transparent; }
 .nav .wrap.lg-on { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .title .cta .pill { background: transparent; box-shadow: none; transition: transform .6s cubic-bezier(.3,1.55,.5,1); }
 .title .cta .pill.ghost { color: var(--blue); } .title .cta .pill:hover { filter: none; }
@@ -418,15 +419,15 @@ footer a { color: var(--ink-2); }
   window.addEventListener('scroll', onScroll, { passive: true });
   track.addEventListener('scroll', onScroll, { passive: true });
   // the dots jump to their card (carousel)
-  for (var k = 0; k < cards.length; k++) (function (idx) {
-    dotEls[idx].addEventListener('click', function () {
-      if (!swipe.matches) {   // scroll-driven: go to where that card rests
-        window.scrollTo({ top: features.offsetTop + idx / (cards.length - 1) * (features.offsetHeight - window.innerHeight), behavior: 'smooth' });
-        return;
-      }
-      var c = cards[idx]; track.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - track.clientWidth / 2, behavior: 'smooth' });
-    });
-  })(k);
+  function goTo(idx) {
+    if (pager) pager.hold(idx);   // the bubble springs straight there instead of crawling along with the scroll
+    if (!swipe.matches) {   // scroll-driven: go to where that card rests
+      window.scrollTo({ top: features.offsetTop + idx / (cards.length - 1) * (features.offsetHeight - window.innerHeight), behavior: 'smooth' });
+      return;
+    }
+    var c = cards[idx]; track.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - track.clientWidth / 2, behavior: 'smooth' });
+  }
+  for (var k = 0; k < cards.length; k++) (function (idx) { dotEls[idx].addEventListener('click', function () { goTo(idx); }); })(k);
   // desktop: a sideways swipe on the trackpad also moves through the features (the page scrolls on)
   features.addEventListener('wheel', function (e) {
     if (swipe.matches || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
@@ -527,7 +528,7 @@ footer a { color: var(--ink-2); }
     // fallback without WebGL)
     var titleImg = title.querySelector('img');
     LG.scene({ host: document.querySelector('.scene'), mode: 0, animate: !reduce, base: [.961, .961, .969],
-      text: function () { return { el: titleImg, text: 'Liquidy', font: '800 100px Inter', share: Math.min(.74, .92 * window.innerWidth / Math.max(1, titleImg.offsetWidth)), cy: .46, rim: 11,
+      text: function () { return { el: titleImg, text: 'Liquidy', font: '800 100px Inter', share: Math.min(.74, .92 * window.innerWidth / Math.max(1, titleImg.offsetWidth)), cy: .46, rim: 9, round: .045,
         spacing: -.035, alpha: titleAlpha(), onReady: function () { document.documentElement.classList.add('lg-title'); } }; },
       shapes: function () {
       var shapes = [{ el: cta[1], tint: [1, 1, 1, .16], zone: 14, bend: 20, alpha: titleAlpha() },   // under the menu
@@ -538,65 +539,43 @@ footer a { color: var(--ink-2); }
     } });
     cta.forEach(LG.press);
     initMenu();
-    // tab bar: the bubble follows the current card (pagerF) on a spring; while it travels it lifts (bigger, clear,
-    // magnifying the symbols under it) and stretches with its speed, then settles back into the tinted pill
-    var bub = { x: 0, v: 0, lift: 0, lv: 0, t: performance.now() };
-    var tabC = function (host) {
-      var hr = dots.getBoundingClientRect(), x = [];
-      for (var k = 0; k < dotEls.length; k++) { var r = dotEls[k].getBoundingClientRect(); x.push(r.left + r.width / 2 - host.left); }
-      var r0 = dotEls[0].getBoundingClientRect();
-      return { x: x, y: r0.top + r0.height / 2 - host.top, w: r0.width, h: r0.height, bar: { x: hr.left - host.left, y: hr.top - host.top, w: hr.width, h: hr.height } };
-    };
-    var X = function (c, k) { var n = c.x.length, i = Math.max(0, Math.min(n - 2, Math.floor(k))), t = k - i; return c.x[i] + (c.x[i + 1] - c.x[i]) * t; };
+    // tab bar: a glass bar whose bubble follows the current card, can be grabbed and dragged, and snaps to a tab
     var svgImg = function (d, colour) {
       var im = new Image();
-      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="' + colour +
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="72" height="72" fill="none" stroke="' + colour +
         '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>');
       im.onload = function () { if (pager) pager.redraw(); };
       return im;
     };
     var ico = dotEls.map(function (b) { var d = b.querySelector('path').getAttribute('d'); return { ink: svgImg(d, '#3a3a3c'), blue: svgImg(d, '#0071e3'), label: b.textContent }; });
-    var host0 = null;
-    pager = LG.scene({ host: dots, mode: 3, margin: 26,
-      icons: function (g, w, h, host) {
-        var c = tabC(host), withLabel = getComputedStyle(dotEls[0].querySelector('span')).display !== 'none';
-        g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '600 10.5px Inter, system-ui, sans-serif';
-        for (var k = 0; k < ico.length; k++) {
-          var a = Math.max(0, 1 - Math.abs(bub.x - k)), cx = c.x[k], cy = c.y - (withLabel ? 7 : 0);
-          [[ico[k].ink, 1 - a], [ico[k].blue, a]].forEach(function (p) { if (p[1] > .01 && p[0].complete) { g.globalAlpha = p[1]; g.drawImage(p[0], cx - 12, cy - 12, 24, 24); } });
-          if (withLabel) {
-            g.globalAlpha = 1; g.fillStyle = 'rgb(' + Math.round(58 - 58 * a) + ',' + Math.round(58 + 55 * a) + ',' + Math.round(60 + 167 * a) + ')';
-            g.fillText(ico[k].label, cx, c.y + 20);
-          }
-        }
-        g.globalAlpha = 1;
-      },
-      shapes: function () {
-        var now = performance.now(), dt = Math.min(.5, (now - bub.t) / 1000); bub.t = now;   // substeps below keep long gaps stable
-        for (var t = 0; t < dt; t += 1 / 240) { var hh = Math.min(1 / 240, dt - t);
-          bub.v += (-260 * (bub.x - pagerF) - 25 * bub.v) * hh; bub.x += bub.v * hh;
-          var lt = Math.min(1, Math.abs(bub.v) / 2.2 + 2 * Math.abs(pagerF - Math.round(pagerF)));
-          bub.lv += (-220 * (bub.lift - lt) - 20 * bub.lv) * hh; bub.lift += bub.lv * hh; }
-        var moving = Math.abs(bub.x - pagerF) > .002 || Math.abs(bub.v) > .01 || Math.abs(bub.lift) > .005 || Math.abs(bub.lv) > .01;
-        if (moving) LG.follow(80);
-        var host = dots.getBoundingClientRect(); host = { left: host.left - 26, top: host.top - 26 };
-        var c = tabC(host), L = Math.max(0, Math.min(1.2, bub.lift)), sp = Math.min(1, Math.abs(bub.v) / 4);
-        var bw = c.w + 14 * L + 26 * sp, bh = c.h + 16 * L - 6 * sp, bx = X(c, bub.x);
-        return [{ rect: c.bar, tint: [1, 1, 1, .58], zone: 16, bend: 20, frost: 3 },
-                { rect: { x: bx - bw / 2, y: c.y - bh / 2, w: bw, h: bh }, layer: 1, frost: .8,
-                  tint: [0, 0, .02, .075 * (1 - Math.min(1, L))], zone: 12 + 8 * L, bend: 10 + 12 * L, mag: 1 + .22 * Math.min(1, L) }];
+    var mix = function (a, b, t) { return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(',') + ')'; };
+    pager = LG.bar({ host: dots, items: dotEls, margin: 26,
+      target: function () { return pagerF; },
+      pick: function (k) { goTo(k); },
+      draw: function (g, k, cx, cy, a) {
+        var withLabel = getComputedStyle(dotEls[0].querySelector('span')).display !== 'none', iy = cy - (withLabel ? 7 : 0);
+        [[ico[k].ink, 1 - a], [ico[k].blue, a]].forEach(function (p) { if (p[1] > .01 && p[0].complete) { g.globalAlpha = p[1]; g.drawImage(p[0], cx - 12, iy - 12, 24, 24); } });
+        if (withLabel) { g.globalAlpha = 1; g.textAlign = 'center'; g.font = '600 10.5px Inter, system-ui, sans-serif';
+          g.fillStyle = mix([58, 58, 60], [0, 113, 227], a); g.fillText(ico[k].label, cx, cy + 20); }
       } });
-    if (pager) dots.classList.add('lg-on');
-    // the nav capsule bends the page scrolling under it
-    var navWrap = document.querySelector('.nav .wrap');
-    if (LG.scene({ host: navWrap, mode: 3, margin: 22, shapes: function () {
-      var r = navWrap.getBoundingClientRect();
-      return [{ rect: { x: 22, y: 22, w: r.width, h: r.height }, tint: [1, 1, 1, .72], zone: 16, bend: 24, frost: 3 }];
-    } })) navWrap.classList.add('lg-on');
-    // the stats and plugin cards: glass over a calm wash
+    // the nav: a glass capsule; its links are drawn into the glass and a bubble follows the pointer between them
+    var navWrap = document.querySelector('.nav .wrap'), navItems = Array.prototype.slice.call(navWrap.querySelectorAll('.links a'));
+    var navPill = navWrap.querySelector('.pill');
+    LG.bar({ host: navWrap, items: navItems, margin: 22, hover: true,
+      target: function (h) { return h; }, pick: function (k) { navItems[k].click(); },
+      barShape: { tint: [1, 1, 1, .8], zone: 16, bend: 24, frost: 4 },
+      bubble: function (s) { return { w: s.w + 22, h: 34 }; }, rest: [0, 0, .02, .06],
+      extra: function (G) { var r = G.it[navItems.indexOf(navPill)];
+        return [{ rect: { x: r.x, y: r.y, w: r.w, h: r.h }, tint: [0, .443, .89, .92], zone: 10, bend: 10, frost: 1 }]; },
+      draw: function (g, k, cx, cy, a) {
+        var el = navItems[k], pill = el === navPill;
+        g.font = (pill ? '600' : '400') + ' 13px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = pill ? '#fff' : mix([110, 110, 115], [29, 29, 31], a); g.fillText(el.textContent.trim(), cx, cy + .5);
+      } });
+    // the stats and plugin cards: glass over a calm pastel wash
     LG.scene({ host: document.getElementById('calmZone'), mode: 2, animate: !reduce, base: [1, 1, 1], shapes: function () {
       return Array.prototype.map.call(document.querySelectorAll('.stat, .plug'), function (el) {
-        return { el: el, r: 22, zone: 28, bend: 38, tint: [1, 1, 1, .22], frost: 2.5 };
+        return { el: el, r: 22, zone: 18, bend: 22, tint: [1, 1, 1, .42], frost: 3 };
       });
     } });
   }
