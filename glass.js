@@ -99,7 +99,7 @@
     glassLoop(0, 'bgc'),
     '  return col; }',
     // the icon layer sits on layer-0 glass (the tab bar's symbols), under layer 1
-    'vec3 base1(vec2 p){ vec3 col=base0(p); if(icoOn>0.){ vec4 ic=texture(icoTex,clamp(p/res,0.,1.)); col=mix(col,ic.rgb/max(ic.a,1e-4),ic.a); } return col; }',
+    'vec3 base1(vec2 p){ vec3 col=base0(p); if(icoOn>0.){ vec4 ic=texture(icoTex,clamp(p/res,0.,1.)); col=mix(col,ic.rgb,ic.a); } return col; }',
     'float cover0(vec2 p){ float c=0.; for(int i=0;i<' + MAX + ';i++){ if(i>=count) break; if(lay[i]!=0||!lead(i)) continue;',
     '  c=max(c,clamp(.5-sdG(p,i)*dpr,0.,1.)*shp2[i].w); } return c; }',
     'float shade0(vec2 p){ float k=0.; for(int i=0;i<' + MAX + ';i++){ if(i>=count) break; if(!lead(i)) continue;',
