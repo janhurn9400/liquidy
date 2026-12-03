@@ -13,7 +13,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237B8CFF'/%3E%3Cstop offset='1' stop-color='%23F06292'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Cpath d='M32 14c7 9 12 16 12 23a12 12 0 0 1-24 0c0-7 5-14 12-23z' fill='white' fill-opacity='.9'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&family=Nunito:wght@800&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #FFFFFF; --bg-2: #F5F5F7; --card: #FFFFFF; --ink: #1D1D1F; --ink-2: #6E6E73; --ink-3: #86868B; --sep: rgba(0,0,0,.08);
@@ -50,11 +50,9 @@ img, video { display: block; max-width: 100%; }
 .intro { height: 420vh; position: relative; background: var(--bg-2); }
 .scene { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; perspective: 2400px; }
 .title { position: absolute; inset: 0; display: grid; grid-template-columns: 100%; place-items: center; text-align: center; padding-top: 30px; will-change: transform, opacity; }
-.logo { margin: 0 0 4vh; font-size: clamp(92px, 17vw, 236px); font-weight: 800; line-height: .95; letter-spacing: -0.055em; padding: .04em .06em .16em; margin-bottom: calc(4vh - .16em);
-  color: transparent; background: linear-gradient(180deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.62) 55%, rgba(255,255,255,.8) 100%);
-  -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 1.2px rgba(255,255,255,.95);
-  filter: drop-shadow(0 1px 1px rgba(70,50,140,.18)) drop-shadow(0 16px 40px rgba(90,70,170,.22));
-  animation: logoIn 1.4s cubic-bezier(.2,.8,.2,1) both; }
+.logo { display: block; width: min(980px, 90vw); height: auto; margin: -2vh auto 2vh; overflow: visible;
+  filter: drop-shadow(0 14px 34px rgba(90,70,170,.20)); animation: logoIn 1.4s cubic-bezier(.2,.8,.2,1) both; }
+.logo text { font-family: Nunito, ui-rounded, Inter, sans-serif; font-weight: 800; letter-spacing: .01em; }
 @keyframes logoIn { from { opacity: 0; filter: blur(18px); transform: scale(1.06); } }
 .title > div:first-child { width: 100%; display: flex; flex-direction: column; align-items: center; }   /* a title image wider than the screen overflows evenly */
 .title p, .title .cta { position: relative; z-index: 1; }
@@ -123,7 +121,7 @@ h2 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.05; letter-spacing: -0.
 /* the download menu: its glass is drawn by the hero scene (it melts out of the button); this is only its content */
 .cta-menu { position: absolute; z-index: 3; left: 0; top: 0; width: 264px; pointer-events: none; text-align: left; }
 .cta-menu.open { pointer-events: auto; }
-.cta-menu-in { position: relative; padding: 8px; transform-origin: 50% 0; opacity: 0; }
+.cta-menu-in { position: relative; padding: 8px; transform-origin: 50% 100%; opacity: 0; }
 .cta-menu a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px;
   color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; }
 .cta-menu a small { grid-column: 2; color: var(--ink-2); font-size: 13px; font-weight: 400; margin-top: 2px; }
@@ -163,7 +161,7 @@ footer a { color: var(--ink-2); }
   .track { top: 30vh; gap: 16px; }
   .feat { width: min(84vw, calc((100svh - 330px) * 1.42)); }
   .feat h3 { font-size: 21px; margin-top: 16px; } .feat p { font-size: 15px; }
-  .logo { margin-bottom: 3vh; }
+  .logo { width: 94vw; margin-bottom: 1vh; }
   .title p { font-size: 19px; margin-bottom: 20px; }
   .title .cta { gap: 10px; } .title .cta .pill { height: 40px; padding: 0 18px; font-size: 15px; }
   section.calm { padding: 80px 0; }
@@ -208,7 +206,21 @@ footer a { color: var(--ink-2); }
   <div class="scene">
     <div class="title" id="title">
       <div>
-        <h1 class="logo">Liquidy</h1>
+        <h1 style="margin:0"><svg class="logo" id="logo" viewBox="0 0 1000 300" role="img" aria-label="Liquidy">
+          <defs><filter id="glassText" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="soft"/>
+            <feSpecularLighting in="soft" surfaceScale="7" specularConstant="1.1" specularExponent="28" lighting-color="#fff" result="spec"><feDistantLight azimuth="235" elevation="38"/></feSpecularLighting>
+            <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+            <feMorphology in="SourceAlpha" operator="erode" radius="3" result="thin"/>
+            <feComposite in="SourceAlpha" in2="thin" operator="out" result="rimA"/>
+            <feFlood flood-color="#fff" flood-opacity=".75"/><feComposite in2="rimA" operator="in" result="rim"/>
+            <feOffset in="soft" dx="0" dy="6" result="lo"/><feComposite in="SourceAlpha" in2="lo" operator="out" result="edgeA"/>
+            <feFlood flood-color="#5a46a0" flood-opacity=".16"/><feComposite in2="edgeA" operator="in" result="edge"/>
+            <feMerge><feMergeNode in="edge"/><feMergeNode in="rim"/><feMergeNode in="specIn"/></feMerge>
+          </filter>
+          <linearGradient id="glassFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".6" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient></defs>
+          <text x="500" y="215" text-anchor="middle" font-size="230" fill="url(#glassFill)">Liquidy</text>
+          <text x="500" y="215" text-anchor="middle" font-size="230" fill="#fff" filter="url(#glassText)" aria-hidden="true">Liquidy</text></svg></h1>
         <p>The iOS 27 home screen, rebuilt for Android.</p>
         <div class="cta">
           <a class="pill" id="ctaDownload" href="https://github.com/janhurn9400/liquidy/releases/latest" aria-haspopup="menu" aria-expanded="false"><span>Download for Android</span></a>
@@ -270,7 +282,7 @@ footer a { color: var(--ink-2); }
     <p class="sub">Every spring comes from 60–120 fps recordings of the original: the moving edges are tracked in each frame, a spring is fitted to them, and our model is checked against the video before it ships.</p>
     <div class="stats">
       <div class="stat"><b>60+</b><span>mechanics measured — pages, folders, edit mode, Notification and Control Center, the volume bar</span></div>
-      <div class="stat"><b>1–2 pt</b><span>typical remaining error, listed for each mechanic in <a href="https://github.com/janhurn9400/liquidy/blob/main/docs/RESEARCH.md">RESEARCH.md</a></span></div>
+      <div class="stat"><b>1&thinsp;–&thinsp;2 pt</b><span>typical remaining error, listed for each mechanic in <a href="https://github.com/janhurn9400/liquidy/blob/main/docs/RESEARCH.md">RESEARCH.md</a></span></div>
       <div class="stat"><b>0</b><span>guesses passed off as measured — anything without a recording yet is marked as estimated</span></div>
     </div>
   </div>
@@ -465,9 +477,10 @@ footer a { color: var(--ink-2); }
     var M = 24, sp = new Spring(190, 21), isOpen = false, running = false, last = 0, geo = null, glass = null;
     function measure() {   // the button and the menu's open box, in .title coordinates
       var sr = scene.getBoundingClientRect(), br = btn.getBoundingClientRect(), k = sr.width / scene.offsetWidth;   // the title's scroll scale
-      var b = { x: (br.left - sr.left) / k, y: (br.top - sr.top) / k, w: br.width / k, h: br.height / k };
+      var bw = btn.offsetWidth, bh = btn.offsetHeight;   // its layout size: a press still scaling it must not end up in the panel
+      var b = { x: (br.left + br.width / 2 - sr.left) / k - bw / 2, y: (br.top + br.height / 2 - sr.top) / k - bh / 2, w: bw, h: bh };
       var W = 264, H = inner.offsetHeight, cx = b.x + b.w / 2;
-      var mx = Math.max(12, Math.min(scene.offsetWidth - W - 12, cx - W / 2)), my = b.y - 6;
+      var mx = Math.max(12, Math.min(scene.offsetWidth - W - 12, cx - W / 2)), my = b.y + b.h + 6 - H;   // opens upwards, over the subtitle it bends
       return { b: b, m: { x: mx, y: my, w: W, h: H } };
     }
     function set(open) {
@@ -475,7 +488,7 @@ footer a { color: var(--ink-2); }
       if (open) {
         menu.hidden = false; geo = measure();
         menu.style.left = geo.m.x + 'px'; menu.style.top = geo.m.y + 'px'; menu.style.height = geo.m.h + 'px';
-        if (!glass) glass = LG.scene({ host: menu, mode: 3, margin: M, shapes: shapes });
+        if (!glass) glass = LG.scene({ host: menu, mode: 3, margin: M, shapes: shapes, blur: 14, frosted: .92 });
         sp.k = 190; sp.c = 21; sp.to = 1;
         menu.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
         setTimeout(function () { var a = menu.querySelector('a'); a && a.focus({ preventScroll: true }); }, 60);
@@ -493,10 +506,10 @@ footer a { color: var(--ink-2); }
     function shapes() {
       if (!geo) return [];
       var q = Math.max(0, Math.min(1, sp.x)), P = panel(), p = sp.x;
-      var blue = Math.max(0, 1 - q * 2.2), t = [blue * 0 + (1 - blue), blue * .443 + (1 - blue), blue * .89 + (1 - blue), .9 * blue + .55 * (1 - blue)];
+      var blue = Math.max(0, 1 - q * 2.2), t = [blue * 0 + (1 - blue), blue * .443 + (1 - blue), blue * .89 + (1 - blue), .9 * blue + .3 * (1 - blue)];
       if (isOpen) glass && glass.keep();   // the hero's wash drifts on under it
       return [{ rect: { x: P.x + M, y: P.y + M, w: P.w, h: P.h }, r: P.r,
-        tint: t, zone: 18, bend: 22, frost: 2.5, alpha: p > .002 ? 1 : 0 }];
+        tint: t, zone: 26, bend: 34, frost: 2.2, alpha: Math.min(1, q * 3) }];   // hands over to the button's own glass
     }
     function tick(now) {
       var dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -521,8 +534,14 @@ footer a { color: var(--ink-2); }
     window.addEventListener('scroll', function () { if (isOpen && window.scrollY > 40) set(false); }, { passive: true });
   }
 
+  (function fitLogo() {
+    var svg = document.getElementById('logo'), t = svg.querySelector('text');   // the body; the light sits on a second copy
+    var fit = function () { try { var b = t.getBBox(); if (b.width) svg.setAttribute('viewBox', [b.x - 24, b.y - 10, b.width + 48, b.height + 20].map(function (v) { return v.toFixed(1); }).join(' ')); } catch (e) {} };
+    fit(); if (document.fonts) document.fonts.load('800 100px Nunito').then(fit);
+  })();
   // ── liquid glass ──
-  var LG = window.LiquidGlass;
+  var LG = /[?&]glass=0/.test(location.search) ? null : window.LiquidGlass;   // ?glass=0: no glass (to tell its glitches from others)
+  if (!LG) { document.querySelector('.scene').classList.add('lg-fallback'); dots.classList.add('lg-fallback'); }
   if (LG) {
     var cta = document.querySelectorAll('.title .cta .pill');
     var titleAlpha = function () { return title.style.opacity === '' ? 1 : +title.style.opacity; };
@@ -555,9 +574,9 @@ footer a { color: var(--ink-2); }
     // the nav: a glass capsule; its links are drawn into the glass and a bubble follows the pointer between them
     var navWrap = document.querySelector('.nav .wrap'), navItems = Array.prototype.slice.call(navWrap.querySelectorAll('.links a'));
     var navPill = navWrap.querySelector('.pill');
-    LG.bar({ host: navWrap, items: navItems, margin: 22, hover: true,
+    LG.bar({ host: navWrap, items: navItems, margin: 22, hover: true, blur: 12, frosted: .9,
       target: function (h) { return h; }, pick: function (k) { navItems[k].click(); },
-      barShape: { tint: [1, 1, 1, .8], zone: 16, bend: 24, frost: 4 },
+      barShape: { tint: [1, 1, 1, .55], zone: 16, bend: 24, frost: 2 },
       bubble: function (s) { return { w: s.w + 22, h: 34 }; }, rest: [0, 0, .02, .06],
       extra: function (G) { var r = G.it[navItems.indexOf(navPill)];
         return [{ rect: { x: r.x, y: r.y, w: r.w, h: r.h }, tint: [0, .443, .89, .92], zone: 10, bend: 10, frost: 1 }]; },
