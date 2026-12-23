@@ -831,6 +831,11 @@ object VolLayout {
  * (393 × 852 pt screens, fetched 2026-12-23); the rest [ESTIMATED] until compared with a recording.
  */
 object IslandLayout {
+    // Banner arriving (RESEARCH "Banner arrival", M-BANNER.appear): size it starts at, point it grows from, blur it sharpens from
+    const val BANNER_FROM = 0.2f       // [MEASURED]
+    const val BANNER_PIVOT_X = 0.09f   // [MEASURED] share of the width; vertically it grows from the middle
+    const val BANNER_BLUR = 12f        // [ESTIMATED]
+
     val top = tunable("T-ISLAND.top", "Island: top (no camera in the middle)", "Dynamic Island", 11f, 0f, 40f, "pt")
     val height = tunable("T-ISLAND.h", "Island: height", "Dynamic Island", 36.67f, 24f, 60f, "pt")           // [SOURCED]
     val idle = tunable("T-ISLAND.idle", "Island: width without activity", "Dynamic Island", 126f, 30f, 200f, "pt")

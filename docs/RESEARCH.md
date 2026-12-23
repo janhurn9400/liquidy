@@ -400,7 +400,11 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
 - Banners need Android's pop-ups off (`heads_up_notifications_enabled` = 0; sound stays): WRITE_SECURE_SETTINGS, root or Shizuku. Restored
   when banners are turned off or the service stops; someone who had pop-ups off before keeps them off. If Liquidy is uninstalled
   or killed for good while banners are on, the setting stays: `adb shell settings put global heads_up_notifications_enabled 1`.
-- Please check on the iPhone: pill size and spring when expanding, the split of the second activity, banner timing.
+- **Banner arrival** [MEASURED]: from an iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 5:36.8 to 5:37.1, filmed phone,
+  30 fps). The banner does not drop from the top: it starts at about a fifth of its size near its left end, faint and blurred,
+  and grows into place in about 0.3 s without overshoot (width 19 / 39 / 61 / 82 / 92 / 100 % after 1 / 3 / 4 / 6 / 7 / 9 frames).
+  The vertical centre stays put. The blur radius is [ESTIMATED]; how it leaves is not shown in the video.
+- Please check on the iPhone: pill size and spring when expanding, the split of the second activity, how long a banner stays and how it leaves.
 
 ### Control Center opening — user's iPhone recording 2026-11-29
 

@@ -533,8 +533,9 @@ object Motion {
     val islandHold = tunable("M-ISLAND.hold", "Island – hold until it expands", "Dynamic Island", 350f, 100f, 1000f, "ms")
     val islandAlert = tunable("M-ISLAND.alert", "Island – stays expanded on its own", "Dynamic Island", 5000f, 1000f, 15000f, "ms")
     val islandNotice = tunable("M-ISLAND.notice", "Island – system message stays", "Dynamic Island", 2500f, 1000f, 8000f, "ms")
-    // M-BANNER — a notification drops in from the top, stays, goes back up [ESTIMATED]
-    val bannerIn = iosSpring("M-BANNER.in", "Banner – drops in", response = 0.5f, dampingFraction = 0.82f)
+    // M-BANNER — a notification zooms out of its left end, stays, goes up
+    val bannerAppear = iosSpring("M-BANNER.appear", "Banner – zooms in from the left", response = 0.4f, dampingFraction = 1f) // [MEASURED] iOS 27 video, 30 fps
+    val bannerIn = iosSpring("M-BANNER.in", "Banner – back into place after a drag", response = 0.5f, dampingFraction = 0.82f) // [ESTIMATED]
     val bannerOut = iosSpring("M-BANNER.out", "Banner – goes up", response = 0.35f, dampingFraction = 1f)
     val bannerStay = tunable("M-BANNER.stay", "Banner – stays", "Notifications", 5000f, 1000f, 15000f, "ms")
 }
