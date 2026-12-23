@@ -91,6 +91,8 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.ShizukuShell.init(this)
         io.github.janhurn9400.liquidy.data.Quirks.load(this)
         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.load(this)
+        io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this)
+        io.github.janhurn9400.liquidy.data.FocusState.start(this)
         androidWidgets = io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost(this) // before onStart (startListening)
         android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener, android.os.Handler(mainLooper))
         refreshSystemWallpaperId()
@@ -128,6 +130,10 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 homeModel.onAndroidWidgetRemoved = { widgetHost.delete(it) }
                 homeModel.androidWidgetOffersXl = { id -> widgetHost.info(id)?.let { io.github.janhurn9400.liquidy.ui.home.WIDGET_XL in widgetHost.iosSizes(it) } == true }
+                val appWidgets = io.github.janhurn9400.liquidy.ui.widgets.AppWidgets(this@MainActivity, widgetHost)
+                homeModel.appWidgetSizes = appWidgets::sizes
+                homeModel.createAppWidget = { app, size, done -> appWidgets.create(this@MainActivity, app, size, done) }
+                homeModel.widgetPackage = appWidgets::packageOf
                 widgetHost.widgetKeyForId = { id -> homeModel.widgets.entries.firstOrNull { it.value.appWidgetId == id }?.key }
             }
             LaunchedEffect(Unit) {
@@ -284,7 +290,8 @@ class MainActivity : ComponentActivity() {
                 // into the playing recents transition, so our remote animation never ran (logcat "Transition was merged").
                 // Hold the launch until that animation is done (window focus back), at most RETURN_WAIT_MS.
                 val onLaunch: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->
-                    if (returnAnimating && io.github.janhurn9400.liquidy.data.AppLaunchTransition.enabled) {
+                    if (homeModel.needsUnlock(app)) io.github.janhurn9400.liquidy.data.AppLocks.unlock(this@MainActivity, app.label) { launchNow(app, bounds) }
+                    else if (returnAnimating && io.github.janhurn9400.liquidy.data.AppLaunchTransition.enabled) {
                         pendingLaunch = { launchNow(app, bounds) }
                         window.decorView.postDelayed({ runPendingLaunch() }, RETURN_WAIT_MS)
                     } else launchNow(app, bounds)
@@ -452,6 +459,7 @@ class MainActivity : ComponentActivity() {
         }
         androidWidgets?.applyLaunchAnimation()
         refreshSystemWallpaperId()
+        io.github.janhurn9400.liquidy.data.FocusState.refresh(this)
         model?.refreshSuggestions()
     }
 
@@ -695,6 +703,7 @@ class MainActivity : ComponentActivity() {
         runCatching { unregisterReceiver(screenReceiver) }
         unlockHandler.removeCallbacksAndMessages(null)
         if (::repository.isInitialized) {
+            io.github.janhurn9400.liquidy.data.FocusState.stop(this)
             repository.stop()
             android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(colorsListener)
         }

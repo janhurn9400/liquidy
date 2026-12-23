@@ -85,7 +85,8 @@ object LiveActivities {
     private val cache = HashMap<String, Cached>()
 
     internal fun update(c: Context, posted: Array<StatusBarNotification>) {
-        val next = posted.mapNotNull { sbn ->
+        // a locked or hidden app shows nothing of what it is doing
+        val next = posted.filter { AppLocks.of(c, it.packageName, it.user) == AppLocks.State.Open }.mapNotNull { sbn ->
             val old = cache[sbn.key]
             if (old != null && old.postTime == sbn.postTime) return@mapNotNull old.activity
             runCatching { read(c, sbn) }.getOrNull().also { cache[sbn.key] = Cached(sbn.postTime, it) }
@@ -195,7 +196,7 @@ object LiveActivities {
         val c = app ?: return
         SystemControls.refreshMedia(c)
         val m = SystemControls.media.value
-        if (m == null || m.title.isBlank()) { main.removeCallbacks(endMusic); music = null; return }
+        if (m == null || m.title.isBlank() || AppLocks.of(c, m.controller.packageName, android.os.Process.myUserHandle()) != AppLocks.State.Open) { main.removeCallbacks(endMusic); music = null; return }
         val before = music
         val key = "music:${m.controller.packageName}"
         if (m.playing) {

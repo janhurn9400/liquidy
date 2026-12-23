@@ -221,4 +221,4 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
 }
 
 /** Bump when the glyph computation changes, so old cached layers are recomputed. */
-private const val LAYER_CACHE_VERSION = 1
+private const val LAYER_CACHE_VERSION = 2

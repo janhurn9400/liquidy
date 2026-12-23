@@ -18,6 +18,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 class IconLayers(val glyph: ImageBitmap, val mono: ImageBitmap)
 
 object IconRenderer {
+    private const val DARK_GREY_MAX = 110 // [ESTIMATED], as the next ones
+    private const val MONO_FLOOR = 0.45f // [ESTIMATED]
+    private const val GREY_SPREAD = 30
+    private const val DARK_MOTIF_SHARE = 0.6f
     private const val LEGACY_SCALE = 0.8f // [ESTIMATED] iOS has no legacy icons
 
     /** [fullBleed]: glyph from an icon pack — fills the square (the squircle mask clips when drawing). */
@@ -67,6 +71,7 @@ object IconRenderer {
         knockOutPlate(hi)
         var glyph = hi
         while (glyph.width > sizePx) glyph = Bitmap.createScaledBitmap(glyph, glyph.width / 2, glyph.height / 2, true)
+        lightened(glyph)?.let { glyph = it }
         val inset = (sizePx * 0.25f).toInt()
         val monoLayer = (drawable as? AdaptiveIconDrawable)?.monochrome
         val mono = if (monoLayer != null) {
@@ -75,7 +80,40 @@ object IconRenderer {
             }
         } else glyph.copy(Bitmap.Config.ARGB_8888, true)
         Canvas(mono).drawColor(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+        // no layer of its own: brighter parts more opaque, so a motif of several colours doesn't become one flat shape
+        if (monoLayer == null) shadeByBrightness(mono, glyph)
         return IconLayers(glyph.frozen().asImageBitmap(), mono.frozen().asImageBitmap())
+    }
+
+    /**
+     * A motif that is mostly black or dark grey would vanish on the plates of Dark and Tinted: its dark greys are turned light,
+     * colours stay. null = the motif is fine as it is (dark details in a colourful motif are left alone).
+     */
+    private fun lightened(glyph: Bitmap): Bitmap? {
+        val w = glyph.width; val h = glyph.height
+        val px = IntArray(w * h).also { glyph.getPixels(it, 0, w, 0, 0, w, h) }
+        fun darkGrey(p: Int): Boolean {
+            val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
+            return maxOf(r, g, b) < DARK_GREY_MAX && maxOf(r, g, b) - minOf(r, g, b) < GREY_SPREAD
+        }
+        val motif = px.count { (it ushr 24) > 128 }
+        if (motif == 0 || px.count { (it ushr 24) > 128 && darkGrey(it) } < motif * DARK_MOTIF_SHARE) return null
+        for (i in px.indices) if (darkGrey(px[i])) px[i] = (px[i] and 0xFF000000.toInt()) or (px[i].inv() and 0xFFFFFF)
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /** Alpha of the white [mask] × [MONO_FLOOR]…1 by the brightness of [glyph], measured against its brightest part. */
+    private fun shadeByBrightness(mask: Bitmap, glyph: Bitmap) {
+        val w = glyph.width; val h = glyph.height
+        val px = IntArray(w * h).also { glyph.getPixels(it, 0, w, 0, 0, w, h) }
+        fun light(p: Int) = 0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)
+        val top = px.maxOf { if ((it ushr 24) > 128) light(it) else 0f }
+        if (top < 1f) return
+        for (i in px.indices) {
+            val a = (px[i] ushr 24) * (MONO_FLOOR + (1 - MONO_FLOOR) * (light(px[i]) / top).coerceAtMost(1f))
+            px[i] = (a.toInt() shl 24) or 0xFFFFFF
+        }
+        mask.setPixels(px, 0, w, 0, 0, w, h)
     }
 
     /**

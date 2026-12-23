@@ -413,6 +413,14 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                 Section(stringResource(R.string.settings_sec_pages)) {
                     LinkRow(stringResource(R.string.edit_pages)) { model.closeSettings(); model.pagesOverviewRequested = true }
                 }
+                Section(null, footer = stringResource(R.string.settings_focus_pages_footer)) {
+                    ToggleRow(stringResource(R.string.settings_focus_pages), model.focus != null) { model.linkFocus(it) }
+                }
+                Section(stringResource(R.string.settings_sec_new_apps), footer = stringResource(R.string.settings_new_apps_footer)) {
+                    ToggleRow(stringResource(R.string.settings_new_apps_library), io.github.janhurn9400.liquidy.data.HomeOptions.newAppsInLibraryOnly) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, it)
+                    }
+                }
                 Section(stringResource(R.string.settings_sec_search), footer = stringResource(R.string.settings_web_suggest_footer)) {
                     ToggleRow(stringResource(R.string.settings_web_suggest), io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.enabled) {
                         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.set(context, it)

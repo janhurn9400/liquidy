@@ -141,7 +141,7 @@ fun libraryHitTest(model: HomeModel, geo: LibraryGeometry, p: Offset, pageOffset
     model.library.forEachIndexed { i, cat ->
         val tl = geo.tileTopLeft(i)
         if (!Rect(tl, Size(geo.tile, geo.tile)).contains(c)) return@forEachIndexed
-        if (cat.isHidden) return LibraryHit.Empty
+        if (cat.isHidden) return LibraryHit.Category(i)
         for (k in 0 until 4) {
             val q = tl + geo.quadrantTopLeft(k)
             if (Rect(q, Size(geo.quadrant, geo.quadrant)).inflate(geo.iconGap / 2).contains(c)) {

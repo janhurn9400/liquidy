@@ -20,7 +20,16 @@ data class SavedLayout(
     val today: List<String>? = null,
     /** Pages hidden in the page overview: position in the overall order + content. */
     val hiddenPages: List<HiddenPage> = emptyList(),
+    /** Own set of pages during a Focus; null = not linked. */
+    val focus: FocusPages? = null,
 )
+
+/**
+ * Pages linked to a Focus (Do Not Disturb): which pages are hidden is remembered once with and once without it.
+ * [active] = the layout currently shows the Focus set; [hiddenOther] = contents of the pages hidden in the OTHER set (pages
+ * have no ids, they are recognised by what is on them).
+ */
+data class FocusPages(val active: Boolean, val hiddenOther: List<List<String>>)
 
 /** Hidden home page (iOS "Edit Pages"): [pos] = slot in the overview (visible + hidden). */
 data class HiddenPage(val pos: Int, val items: List<String>)
@@ -68,6 +77,9 @@ class LayoutStore(context: Context) {
                 hiddenPages = o.optJSONArray("hiddenPages")?.let { arr ->
                     List(arr.length()) { i -> arr.getJSONObject(i).let { h -> HiddenPage(h.getInt("pos"), h.getJSONArray("items").toList()) } }
                 } ?: emptyList(),
+                focus = o.optJSONObject("focus")?.let { f ->
+                    FocusPages(f.getBoolean("active"), f.getJSONArray("other").let { a -> List(a.length()) { a.getJSONArray(it).toList() } })
+                },
             )
         }.getOrNull()
     }
@@ -89,6 +101,7 @@ class LayoutStore(context: Context) {
         })
         o.put("hidden", JSONArray(layout.hidden.toList()))
         o.put("hiddenPages", JSONArray(layout.hiddenPages.map { JSONObject().put("pos", it.pos).put("items", JSONArray(it.items)) }))
+        layout.focus?.let { f -> o.put("focus", JSONObject().put("active", f.active).put("other", JSONArray(f.hiddenOther.map { JSONArray(it) }))) }
         prefs.edit().putString(KEY, o.toString()).apply()
     }
 

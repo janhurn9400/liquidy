@@ -339,6 +339,19 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
 - Mute (data/MutedApps): new notifications of a muted app are snoozed as they arrive, except calls, alarms and ongoing
   ones. The original delivers them silently to its Notification Center instead; a listener can't silence without hiding.
 
+## Home Screen gaps (2026-12-23, not yet tried on a phone)
+- **Lock / hide apps** (`data/AppLocks.kt`; app menu › Require Unlock): guards only what Liquidy opens and shows. Recents, other launchers,
+  Android's settings and its own shade still reach the app; no launcher can change that. Locked: launch, shortcuts and cards ask for the
+  screen lock, cards show no text, no Live Activity, the app's Android widgets are covered. Our own photo and calendar widgets are not covered.
+  Hidden: only in the App Library's Hidden folder, which always exists (so it gives nothing away) and closes when the home screen is left.
+- **Icon ↔ widget**: size bar in the icon's menu; our own widget for the calendar, clock and photos app, else the app's Android widget of
+  that size. Menu wording, order and the lock dialog's layout [ESTIMATED], needs a recording.
+- **Focus pages** = Android's Do Not Disturb (its modes switch it on too); Android tells no launcher which mode it is, so there is one
+  Focus set, not one per Focus. Pages have no ids: the other set is recognised by contents (at least half in common).
+- **New apps**: App Library only, or also the home screen (default).
+- **Dark / tinted icons**: a motif that is mostly black is turned light, otherwise it vanished on the dark and tinted plates; icons without
+  a monochrome layer keep light and dark parts in Clear and Tinted instead of one flat shape. Thresholds [ESTIMATED].
+
 ## Dynamic Island, Live Activities, banners (2026-12-23, not yet tried on a phone)
 Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `ActivityViews.kt`, `Banners.kt`. Phone style only, opt-in.
 | Value | | Source |

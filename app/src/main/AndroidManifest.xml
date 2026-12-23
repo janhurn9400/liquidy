@@ -4,6 +4,8 @@
 
     <!-- "Delete App" in edit mode (system uninstall dialog) -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Locked and hidden apps: fingerprint / face prompt -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Bug report screen recording (Settings › Advanced › Report a Problem): foreground service + its notification -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
@@ -139,6 +141,13 @@
             android:name=".data.BugRecorder"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <activity
+            android:name=".data.UnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".data.BugReportActivity"
             android:exported="false"

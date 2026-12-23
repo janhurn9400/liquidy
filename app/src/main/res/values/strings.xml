@@ -573,4 +573,16 @@
     <string name="island_end">End</string>
     <string name="island_answer">Answer</string>
     <string name="banner_now">now</string>
+    <string name="lock_require">Require Unlock</string>
+    <string name="lock_remove">Don\'t Require Unlock</string>
+    <string name="lock_hide">Hide and Require Unlock</string>
+    <string name="lock_title">Require Unlock for \"%1$s\"?</string>
+    <string name="lock_message">Opening it from Liquidy will ask for your fingerprint, face or screen lock, and its notifications here won\'t show their contents. If you hide it, you\'ll only find it in the Hidden folder of the App Library. Android\'s recent apps and settings can still open it.</string>
+    <string name="lock_needs_screen_lock">Set up a screen lock in Android\'s settings first.</string>
+    <string name="lock_notification">Notification</string>
+    <string name="settings_focus_pages">Own Pages in Do Not Disturb</string>
+    <string name="settings_focus_pages_footer">Remembers separately which pages are shown while Do Not Disturb or another Android mode is on. Turn it on, open Edit Pages and choose the pages for then.</string>
+    <string name="settings_sec_new_apps">New Apps</string>
+    <string name="settings_new_apps_library">App Library Only</string>
+    <string name="settings_new_apps_footer">Newly installed apps don\'t get an icon on the home screen.</string>
 </resources>

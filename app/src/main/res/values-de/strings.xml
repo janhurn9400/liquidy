@@ -573,4 +573,16 @@
     <string name="island_end">Beenden</string>
     <string name="island_answer">Annehmen</string>
     <string name="banner_now">jetzt</string>
+    <string name="lock_require">Entsperren verlangen</string>
+    <string name="lock_remove">Entsperren nicht verlangen</string>
+    <string name="lock_hide">Ausblenden und Entsperren verlangen</string>
+    <string name="lock_title">Entsperren für „%1$s“ verlangen?</string>
+    <string name="lock_message">Beim Öffnen aus Liquidy wird nach Fingerabdruck, Gesicht oder Displaysperre gefragt, und ihre Mitteilungen zeigen hier keinen Inhalt. Ausgeblendet findest du sie nur noch im Ordner „Ausgeblendet“ der App-Mediathek. Über Androids letzte Apps und Einstellungen lässt sie sich weiterhin öffnen.</string>
+    <string name="lock_needs_screen_lock">Richte zuerst in den Android-Einstellungen eine Displaysperre ein.</string>
+    <string name="lock_notification">Mitteilung</string>
+    <string name="settings_focus_pages">Eigene Seiten bei „Bitte nicht stören“</string>
+    <string name="settings_focus_pages_footer">Merkt sich getrennt, welche Seiten zu sehen sind, solange „Bitte nicht stören“ oder ein anderer Android-Modus an ist. Einschalten, dann „Seiten bearbeiten“ öffnen und die Seiten dafür auswählen.</string>
+    <string name="settings_sec_new_apps">Neue Apps</string>
+    <string name="settings_new_apps_library">Nur App-Mediathek</string>
+    <string name="settings_new_apps_footer">Neu installierte Apps bekommen kein Symbol auf dem Homescreen.</string>
 </resources>

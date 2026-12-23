@@ -149,7 +149,22 @@ fun RemoveAppAlert(
     onDelete: () -> Unit,
     onRemoveFromHome: () -> Unit,
     onCancel: () -> Unit,
-) {
+) = StackedAlert(stringResource(R.string.remove_title, appName), stringResource(R.string.remove_message), onCancel) {
+    if (canDelete) AlertButton(stringResource(R.string.delete_app), DesignTokens.destructive, false, onDelete)
+    AlertButton(stringResource(R.string.remove_from_home), DesignTokens.alertText, false, onRemoveFromHome)
+}
+
+/** "Require Unlock" from an app's menu: lock it, or lock and hide it. */
+@Composable
+fun LockAppAlert(appName: String, onLock: () -> Unit, onHide: () -> Unit, onCancel: () -> Unit) =
+    StackedAlert(stringResource(R.string.lock_title, appName), stringResource(R.string.lock_message), onCancel) {
+        AlertButton(stringResource(R.string.lock_require), DesignTokens.alertText, false, onLock)
+        AlertButton(stringResource(R.string.lock_hide), DesignTokens.alertText, false, onHide)
+    }
+
+/** Alert with capsules one below the other; Cancel is always the last. */
+@Composable
+private fun StackedAlert(title: String, message: String, onCancel: () -> Unit, buttons: @Composable () -> Unit) {
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, Motion.alert.spec()) }
     val noRipple = remember { MutableInteractionSource() }
@@ -183,18 +198,17 @@ fun RemoveAppAlert(
                 verticalArrangement = Arrangement.spacedBy(DesignTokens.alertButtonGap.dp),
             ) {
                 BasicText(
-                    stringResource(R.string.remove_title, appName),
+                    title,
                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.alertTitleSize.value.sp,
                         color = DesignTokens.alertText, textAlign = TextAlign.Center),
                 )
                 BasicText(
-                    stringResource(R.string.remove_message),
+                    message,
                     style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertBodySize.value.sp,
                         color = DesignTokens.alertSecondaryText, textAlign = TextAlign.Center),
                 )
                 Spacer(Modifier.height(DesignTokens.alertButtonGap.dp))
-                if (canDelete) AlertButton(stringResource(R.string.delete_app), DesignTokens.destructive, false, onDelete)
-                AlertButton(stringResource(R.string.remove_from_home), DesignTokens.alertText, false, onRemoveFromHome)
+                buttons()
                 AlertButton(stringResource(R.string.cancel), DesignTokens.alertText, true, onCancel)
             }
         }

@@ -83,17 +83,25 @@ object NotificationStore {
             val n = sbn.notification
             if (sbn.isOngoing || n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) continue
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && sbn.groupKey in childGroups) continue
+            val lock = AppLocks.of(c, sbn.packageName, sbn.user)
+            if (lock == AppLocks.State.Hidden) continue
             seen += sbn.key
             val old = cache[sbn.key]
             val item = if (old != null && old.postTime == sbn.postTime) old else runCatching { read(c, sbn) }
                 .onFailure { android.util.Log.w("NcStore", "can't read ${sbn.key}", it) }.getOrNull() ?: continue
             cache[sbn.key] = item
-            next += item
+            next += if (lock == AppLocks.State.Locked) veiled(c, item) else item
         }
         cache.keys.retainAll(seen)
         next.sortByDescending { it.time }
         items = next
     }
+
+    /** From a locked app: that there is something, not what. */
+    private fun veiled(c: Context, i: Item) = Item(i.key, i.pkg, i.user, i.appLabel, i.stackKey, title = i.appLabel,
+        text = c.getString(io.github.janhurn9400.liquidy.R.string.lock_notification), picture = null, largeIcon = null, appIcon = i.appIcon,
+        time = i.time, messages = emptyList(), actions = emptyList(), contentIntent = i.contentIntent, autoCancel = i.autoCancel,
+        clearable = i.clearable, postTime = i.postTime)
 
     private fun read(c: Context, sbn: StatusBarNotification): Item? {
         val n = sbn.notification
@@ -185,6 +193,10 @@ object NotificationStore {
     /** Tap on a card: the app's content intent; auto-cancel ones disappear like in Android's shade. */
     fun open(c: Context, item: Item): Boolean {
         val pi = item.contentIntent ?: return false
+        if (AppLocks.of(c, item.pkg, item.user) != AppLocks.State.Open) {
+            AppLocks.unlock(c, item.appLabel) { if (send(c, pi) && item.autoCancel) dismiss(item) }
+            return true
+        }
         val ok = send(c, pi)
         if (ok && item.autoCancel) dismiss(item)
         return ok

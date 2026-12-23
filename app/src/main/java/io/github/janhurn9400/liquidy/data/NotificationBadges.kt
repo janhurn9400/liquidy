@@ -19,8 +19,8 @@ import androidx.compose.runtime.mutableStateMapOf
  */
 class NotificationBadges : NotificationListenerService() {
 
-    override fun onListenerConnected() { NotificationStore.attach(this); LiveActivities.start(this); recount() }
-    override fun onListenerDisconnected() { counts.clear(); NotificationStore.attach(null); LiveActivities.stop() }
+    override fun onListenerConnected() { NotificationStore.attach(this); live = this; LiveActivities.start(this); recount() }
+    override fun onListenerDisconnected() { live = null; counts.clear(); NotificationStore.attach(null); LiveActivities.stop() }
     override fun onNotificationPosted(sbn: StatusBarNotification?, ranking: RankingMap?) {
         recount()
         if (sbn != null) io.github.janhurn9400.liquidy.ui.island.Banners.onPosted(this, sbn, ranking)
@@ -50,6 +50,10 @@ class NotificationBadges : NotificationListenerService() {
     }
 
     companion object {
+        private var live: NotificationBadges? = null
+        /** Read everything again (an app was locked or hidden). */
+        fun refresh() { live?.recount() }
+
         /** Package + user → count. */
         val counts = mutableStateMapOf<String, Int>()
 

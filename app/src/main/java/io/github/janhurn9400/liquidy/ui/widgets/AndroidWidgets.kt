@@ -199,6 +199,12 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         Box(modifier.background(Color(0xFF1C1C1E)))
         return
     }
+    // widget of a locked or hidden app: a cover instead of its content (no view, so taps don't reach it either)
+    val context = LocalContext.current
+    val covered = remember(io.github.janhurn9400.liquidy.data.AppLocks.states, info.provider) {
+        io.github.janhurn9400.liquidy.data.AppLocks.of(context, info.provider.packageName, info.profile) != io.github.janhurn9400.liquidy.data.AppLocks.State.Open
+    }
+    if (covered) { LockedWidget(modifier); return }
     val density = LocalDensity.current.density
     // Tinted icon style: like iOS for third-party widgets the whole widget is mapped by brightness — dark → deep tint,
     // middle → muted tint, light → almost white (measured on the user's iPhone 10-18, Spotify/Tesla widgets)
@@ -250,6 +256,19 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         )
     }
 }
+
+/** Padlock on a dark card. */
+@Composable
+private fun LockedWidget(modifier: Modifier) = Box(modifier.background(Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.Canvas(Modifier.requiredSize(LOCK_GLYPH.dp)) {
+        val w = size.width; val ink = Color.White.copy(alpha = 0.55f)
+        val line = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.1f)
+        drawArc(ink, 180f, 180f, false, androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.08f), androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.6f), style = line)
+        drawRoundRect(ink, androidx.compose.ui.geometry.Offset(w * 0.14f, w * 0.42f), androidx.compose.ui.geometry.Size(w * 0.72f, w * 0.52f),
+            androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
+    }
+}
+private const val LOCK_GLYPH = 34f
 
 /**
  * The home screen's gesture layer lies above all widgets and intercepts every touch — Android widgets would

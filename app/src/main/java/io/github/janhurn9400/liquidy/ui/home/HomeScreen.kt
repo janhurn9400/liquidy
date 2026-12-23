@@ -137,6 +137,13 @@ fun HomeScreen(
         (if (io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle && screenIsWide) 1 else 0)
 
     // Pages gone (empty page removed, app uninstalled, reload): don't leave the position behind the last page
+    // a Focus shows its own set of pages — switched only while nothing is being moved or edited
+    LaunchedEffect(model) {
+        androidx.compose.runtime.snapshotFlow {
+            io.github.janhurn9400.liquidy.data.FocusState.on.takeIf { model.layoutReady && model.focus != null && !model.editing && model.drag == null &&
+                !model.pagesOverviewOpen && model.resize == null && model.contextMenu == null }
+        }.collect { it?.let(model::setFocusActive) }
+    }
     LaunchedEffect(pager.pageCount) {
         val last = (pager.pageCount - 1).coerceAtLeast(0).toFloat()
         if (!pager.isDragging && pager.position.value > last) pager.position.animateTo(last, androidx.compose.animation.core.spring(1f, 380f))
@@ -1164,7 +1171,7 @@ fun HomeScreen(
                 .pointerInput(geo) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        if (model.pendingRemoval != null) return@awaitEachGesture
+                        if (model.pendingRemoval != null || model.pendingLock != null) return@awaitEachGesture
                         model.openFolder?.let { of ->
                             // compute fresh: the gesture arena is created only once (otherwise position of the FIRST opened folder)
                             handleFolderGesture(model, of, FolderGeometry(density, w, h, geo, of.iconTopLeft.x), down, density, onLaunch, scope,
@@ -1637,10 +1644,11 @@ fun HomeScreen(
                     model.prefetchShortcuts(libraryMenuKey(app.key, CATEGORY_SLOT), density)
                     model.openContextMenu(libraryMenuKey(app.key, CATEGORY_SLOT), tl, density, fromLibrary = true)
                 },
-                onDragStart = { app, p, tl -> model.collapseCategoryForDrag(); startLibraryDrag(app.key, p, tl) },
-                onDragMove = { p -> iconDragMove(p) },
+                // a hidden app stays where it is: there is no icon of it on the home screen
+                onDragStart = { app, p, tl -> if (!oc.category.isHidden) { model.collapseCategoryForDrag(); startLibraryDrag(app.key, p, tl) } },
+                onDragMove = { p -> if (!oc.category.isHidden) iconDragMove(p) },
                 // Category stayed open (invisibly) so its gesture keeps running → now close without animation
-                onDragEnd = { iconDragEnd(); model.closeCategoryNow() })
+                onDragEnd = { if (!oc.category.isHidden) { iconDragEnd(); model.closeCategoryNow() } })
         }
 
         val remindersAnim = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -1746,9 +1754,15 @@ fun HomeScreen(
 
         // ── Context menu (above the arena, own gestures) ──────────────────────────────
         model.contextMenu?.let { m ->
-            ContextMenuOverlay(model, m, w, h, density, onSize = { c, r -> model.setWidgetSize(m.key, c, r, geo) }) {
+            ContextMenuOverlay(model, m, w, h, density, onSize = { c, r ->
+                when {
+                    !isWidget(m.key) -> model.iconToWidget(m.key, c to r, geo)
+                    c to r == ICON_SIZE -> model.widgetToIcon(m.key)
+                    else -> model.setWidgetSize(m.key, c, r, geo)
+                }
+            }) {
                 if (isFolder(m.key) || isWidget(m.key)) Item(m.key, showLabel = false, inMenu = true)
-                else model.apps[m.key]?.let { app ->
+                else model.appOrHidden(m.key)?.let { app ->
                     AppIconView(
                         app = app, showLabel = false, wallpaper = wallpaper,
                         pressAlpha = { 0f }, jiggle = { 0f }, clockSeconds = { 0f },
@@ -1813,6 +1827,16 @@ fun HomeScreen(
                     onRemoveFromHome = { model.pendingRemoval = null; model.removeFromHome(key) },
                     onCancel = { model.pendingRemoval = null },
                 )
+            }
+        }
+
+        model.pendingLock?.let { key ->
+            model.apps[key]?.let { app ->
+                androidx.activity.compose.BackHandler { model.pendingLock = null }
+                LockAppAlert(app.label,
+                    onLock = { model.pendingLock = null; model.setLock(key, io.github.janhurn9400.liquidy.data.AppLocks.State.Locked) },
+                    onHide = { model.pendingLock = null; model.setLock(key, io.github.janhurn9400.liquidy.data.AppLocks.State.Hidden) },
+                    onCancel = { model.pendingLock = null })
             }
         }
 

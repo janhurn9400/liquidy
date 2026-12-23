@@ -79,6 +79,12 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
         IosWidgetTypes.PHOTOS -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
         else -> return
     }
+    val locks = io.github.janhurn9400.liquidy.data.AppLocks
+    val target = context.packageManager.resolveActivity(intent, 0)?.activityInfo
+    if (target != null && locks.of(context, target.packageName, android.os.Process.myUserHandle()) != io.github.janhurn9400.liquidy.data.AppLocks.State.Open) {
+        locks.unlock(context, target.loadLabel(context.packageManager).toString()) { runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        return
+    }
     // with the Animation Module: the app grows out of the widget (same card as for the icon, starting with widget corners)
     val opts = from?.let { io.github.janhurn9400.liquidy.data.AppLaunchTransition.optionsFor(it,
         io.github.janhurn9400.liquidy.design.DesignTokens.widgetCorner.value * io.github.janhurn9400.liquidy.design.UiScale.density(context), widgetKey) }
