@@ -910,6 +910,7 @@ object ShortcutsWidgetLayout {
     const val tilePad = 8f
     const val icon = 24f
     const val textSize = 12f            // sp
+    const val minTextSize = 8f
     const val hintAlpha = 0.65f
     const val refreshMs = 60_000L
     const val usageWindowMs = 7L * 24 * 60 * 60 * 1000

@@ -138,7 +138,10 @@ internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, 
                                 tile.icon?.let { Image(it, null, Modifier.size(L.icon.dp).clip(CircleShape)) }
                                 BasicText(tile.label, Modifier.align(Alignment.BottomStart),
                                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = L.textSize.sp, color = Color.White),
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    overflow = TextOverflow.Ellipsis,
+                                    // a single word gets one line and shrinks to it, rather than breaking in the middle
+                                    maxLines = if (' ' in tile.label.trim()) 2 else 1,
+                                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = L.minTextSize.sp, maxFontSize = L.textSize.sp))
                             }
                         }
                     }
