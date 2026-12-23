@@ -99,7 +99,9 @@ internal fun Minimal(a: LiveActivities.Activity) {
 }
 
 @Composable
-private fun Small(t: String, c: Color, size: Float = 13f) = BasicText(t, style = text(size, FontWeight.SemiBold, c), maxLines = 1, softWrap = false)
+private fun Small(t: String, c: Color, size: Float = 13f) = BasicText(t, style = text(size, FontWeight.SemiBold, c), maxLines = 1, softWrap = false,
+    // an app's status can be longer than the space beside the camera: smaller rather than cut off
+    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size.sp))
 
 /**
  * The expanded presentation: picture left, title + text, the clock or waveform right, below it progress and buttons.

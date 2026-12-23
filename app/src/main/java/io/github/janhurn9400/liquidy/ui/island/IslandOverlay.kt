@@ -202,7 +202,12 @@ object IslandOverlay {
         val o = OverlayOwner().also { owner = it; it.start() }
         val v = ComposeView(s).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
-            setContent { Island(d, top, width) }
+            setContent {
+                // the pill's size is fixed: a larger system font would cut its text off
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1f))) { Island(d, top, width) }
+            }
         }
         // a touch anywhere else collapses it (the window isn't touch modal: the app below still gets that touch)
         v.setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { expandedKey = null; true } else false }

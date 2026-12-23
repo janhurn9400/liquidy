@@ -597,19 +597,27 @@ fun LockWidget(id: String, modifier: Modifier = Modifier) {
     val small = NcLayout.widgetSmall.value.dp
     val shape = if (t.units == 1) CircleShape else RoundedCornerShape(NcLayout.widgetCorner.value.dp)
     val w = if (t.units == 1) small else small * 2 + NcLayout.widgetGap.value.dp
+    // a fixed frame like the home widgets: a larger system font would push its text out
+    val density = androidx.compose.ui.platform.LocalDensity.current
     Box(modifier.size(w, small).clip(shape).background(Color.White.copy(alpha = WIDGET_FILL)), contentAlignment = Alignment.Center) {
-        when (id) {
-            "battery" -> BatteryRing()
-            "weather" -> WeatherSmall()
-            "calendar" -> UpNext()
-            "weatherWide" -> WeatherWide()
-            "alarm" -> NextAlarm()
-            "date" -> DayOfMonth()
-            "reminders" -> OpenReminders()
-            "notes" -> LatestNote()
-            "screenTime" -> ScreenTimeSmall()
-            "wind" -> WindSmall()
-        }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+            androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1f))) { LockWidgetContent(id) }
+    }
+}
+
+@Composable
+private fun LockWidgetContent(id: String) {
+    when (id) {
+        "battery" -> BatteryRing()
+        "weather" -> WeatherSmall()
+        "calendar" -> UpNext()
+        "weatherWide" -> WeatherWide()
+        "alarm" -> NextAlarm()
+        "date" -> DayOfMonth()
+        "reminders" -> OpenReminders()
+        "notes" -> LatestNote()
+        "screenTime" -> ScreenTimeSmall()
+        "wind" -> WindSmall()
     }
 }
 
@@ -667,13 +675,17 @@ private fun WindSmall() {
 @Composable
 private fun WeatherWide() {
     val w = weather()
-    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (w != null) io.github.janhurn9400.liquidy.ui.widgets.WeatherIcon(w.code, w.day, null, 28.dp)
-        Column(Modifier.padding(start = 8.dp)) {
-            BasicText(w?.let { "${it.temp}° " + io.github.janhurn9400.liquidy.ui.widgets.conditionText(it.code, it.day) } ?: "Weather",
-                style = label(14f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(w?.let { "H:${it.high}° L:${it.low}°" } ?: "", style = label(13f, FontWeight.Normal), maxLines = 1)
+    // three short lines: with a large system font or a long condition, side by side got cut off
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (w != null) {
+                io.github.janhurn9400.liquidy.ui.widgets.WeatherIcon(w.code, w.day, null, 18.dp)
+                BasicText("${w.temp}°", Modifier.padding(start = 6.dp), style = label(15f, FontWeight.SemiBold), maxLines = 1)
+            }
         }
+        BasicText(w?.let { io.github.janhurn9400.liquidy.ui.widgets.conditionText(it.code, it.day) } ?: "Weather",
+            style = label(12f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(w?.let { "H:${it.high}° L:${it.low}°" } ?: "", style = label(12f, FontWeight.Normal), maxLines = 1)
     }
 }
 
@@ -683,7 +695,7 @@ private fun UpNext() {
     var ev by remember { mutableStateOf<io.github.janhurn9400.liquidy.ui.widgets.CalEvent?>(null) }
     LaunchedEffect(Unit) { ev = runCatching { io.github.janhurn9400.liquidy.ui.widgets.loadEvents(context).firstOrNull() }.getOrNull() }
     Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
-        BasicText(ev?.time ?: "No events", style = label(13f, FontWeight.SemiBold), maxLines = 1)
+        BasicText(ev?.let { it.time.ifEmpty { "All day" } } ?: "No events", style = label(13f, FontWeight.SemiBold), maxLines = 1)
         BasicText(ev?.title ?: "Today", style = label(14f, FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -733,8 +745,10 @@ private fun ScreenTimeSmall() {
         total = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context)?.total }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        BasicText(total?.let { io.github.janhurn9400.liquidy.data.ScreenTime.text(it) } ?: "--", style = label(13f, FontWeight.SemiBold), maxLines = 1)
-        BasicText("Screen", style = label(11f, FontWeight.Normal), maxLines = 1)
+        // the circle is too small for "3h 12m" on one line
+        val minutes = total?.let { it / 60_000 }
+        BasicText(minutes?.let { if (it >= 60) "${it / 60}h" else "${it}m" } ?: "--", style = label(17f, FontWeight.SemiBold), maxLines = 1)
+        BasicText(minutes?.takeIf { it >= 60 }?.let { "${it % 60}m" } ?: "Screen", style = label(11f, FontWeight.Normal), maxLines = 1)
     }
 }
 

@@ -625,14 +625,14 @@
     <string name="widget_screen_time_desc">Your time in apps today.</string>
     <string name="widget_screen_time_access">Tap to allow Usage access</string>
     <string name="widget_music">Music</string>
-    <string name="widget_music_desc">What is playing, with play and skip.</string>
+    <string name="widget_music_desc">Play, pause and skip.</string>
     <string name="widget_music_idle">Nothing playing</string>
     <string name="widget_shortcuts">Shortcuts</string>
-    <string name="widget_shortcuts_desc">Jump straight into things your apps can do.</string>
+    <string name="widget_shortcuts_desc">Quick app actions.</string>
     <string name="widget_shortcuts_empty">No app shortcuts found</string>
     <string name="widget_shortcuts_default">Set Liquidy as your home app to show shortcuts</string>
     <string name="widget_notes">Notes</string>
-    <string name="widget_notes_desc">Your latest notes, one tap away.</string>
+    <string name="widget_notes_desc">Your latest notes.</string>
     <string name="notes_none">No notes yet</string>
     <string name="notes_new">New</string>
     <string name="notes_delete">Delete</string>

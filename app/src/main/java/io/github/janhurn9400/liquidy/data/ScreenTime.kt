@@ -9,13 +9,24 @@ import java.util.Calendar
 object ScreenTime {
     class Day(val total: Long, val top: List<Pair<String, Long>>)
 
-    /** (package, time, resumed) in order → ms per package up to [now]. */
+    /** Stands for "the screen went off or locked": nothing is in front after it. */
+    const val NOTHING = ""
+
+    /**
+     * (package, time, resumed) in order → ms per package up to [now]. Only one app is in front at a time: Android does not
+     * report every pause, and apps left open that way added up to more hours than the day had.
+     */
     fun sum(events: List<Triple<String, Long, Boolean>>, now: Long): Map<String, Long> {
         val open = HashMap<String, Long>()
         val total = HashMap<String, Long>()
         for ((pkg, at, resumed) in events) {
+            val closing = when {
+                resumed -> open.keys.filter { it != pkg }
+                pkg == NOTHING -> open.keys.toList()
+                else -> listOf(pkg)
+            }
+            closing.forEach { p -> open.remove(p)?.let { total[p] = (total[p] ?: 0) + (at - it) } }
             if (resumed) open.putIfAbsent(pkg, at)
-            else open.remove(pkg)?.let { total[pkg] = (total[pkg] ?: 0) + (at - it) }
         }
         open.forEach { (pkg, since) -> total[pkg] = (total[pkg] ?: 0) + (now - since) }
         return total
@@ -36,6 +47,8 @@ object ScreenTime {
         while (events.getNextEvent(e)) {
             val resumed = e.eventType == UsageEvents.Event.ACTIVITY_RESUMED
             if (resumed || e.eventType == UsageEvents.Event.ACTIVITY_PAUSED) list += Triple(e.packageName, e.timeStamp, resumed)
+            else if (e.eventType == UsageEvents.Event.SCREEN_NON_INTERACTIVE || e.eventType == UsageEvents.Event.KEYGUARD_SHOWN ||
+                e.eventType == UsageEvents.Event.DEVICE_SHUTDOWN) list += Triple(NOTHING, e.timeStamp, false)
         }
         val per = sum(list, now).filterKeys { it != c.packageName }
         val pm = c.packageManager

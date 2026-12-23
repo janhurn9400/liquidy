@@ -63,6 +63,18 @@ internal fun shortcutOrder(items: List<Pair<String, Int>>, usage: Map<String, Lo
     return out
 }
 
+/** One colour or nothing where the glyph belongs (the middle of the icon). */
+internal fun isBlank(icon: android.graphics.Bitmap): Boolean {
+    val from = icon.width / 5; val to = icon.width - from
+    val first = icon.getPixel(icon.width / 2, icon.height / 2)
+    for (y in from until to) for (x in from until to) {
+        val p = icon.getPixel(x, y)
+        if (kotlin.math.abs((p ushr 24) - (first ushr 24)) > 24 || kotlin.math.abs((p shr 16 and 255) - (first shr 16 and 255)) > 24 ||
+            kotlin.math.abs((p shr 8 and 255) - (first shr 8 and 255)) > 24 || kotlin.math.abs((p and 255) - (first and 255)) > 24) return false
+    }
+    return true
+}
+
 /** null = not the default home app, so Android does not hand out other apps' shortcuts. */
 private fun loadTiles(context: Context, count: Int): List<ShortcutTile>? {
     val launcher = context.getSystemService(LauncherApps::class.java) ?: return null
@@ -78,13 +90,14 @@ private fun loadTiles(context: Context, count: Int): List<ShortcutTile>? {
         .mapValues { it.value.totalTimeInForeground } }.getOrDefault(emptyMap())
     return shortcutOrder(all.map { it.`package` to (if (it.isDeclaredInManifest) 0 else 100) + it.rank }, usage, count).map { i ->
         val s = all[i]
-        val icon = runCatching {
-            launcher.getShortcutIconDrawable(s, context.resources.displayMetrics.densityDpi)?.let { d ->
-                val px = (L.icon * context.resources.displayMetrics.density).toInt()
-                val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
-                d.setBounds(0, 0, px, px); d.draw(android.graphics.Canvas(b)); b.asImageBitmap()
-            }
-        }.getOrNull()
+        val px = (L.icon * context.resources.displayMetrics.density).toInt()
+        fun picture(d: android.graphics.drawable.Drawable?) = d?.let {
+            val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+            it.setBounds(0, 0, px, px); it.draw(android.graphics.Canvas(b)); b
+        }
+        // some shortcut icons come out as an empty disc: the app's own icon then
+        val icon = (runCatching { picture(launcher.getShortcutIconDrawable(s, context.resources.displayMetrics.densityDpi)) }.getOrNull()?.takeUnless { isBlank(it) }
+            ?: runCatching { picture(context.packageManager.getApplicationIcon(s.`package`)) }.getOrNull())?.asImageBitmap()
         ShortcutTile((s.shortLabel ?: s.longLabel ?: "").toString(), icon) {
             val start = { runCatching { launcher.startShortcut(s, null, null) }; Unit }
             if (AppLocks.of(context, s.`package`, me) == AppLocks.State.Open) start() else AppLocks.unlock(context, (s.shortLabel ?: "").toString(), start)
