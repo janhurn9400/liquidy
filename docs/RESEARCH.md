@@ -724,3 +724,4 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 - Screen Time widget: today's time from usage events. StandBy: an Android screen saver (Settings › Display › Screen saver), clock and date, red 22:00–6:00 [ESTIMATED]; the original's swipeable pages are not built.
 - A phone that reports more than 440 × 956 dp (small "Display size" setting, seen on a Pixel 9 Pro: 512 × 1142) is scaled up to the original's largest model (up to 125 %), so icons, dock and spacing keep their proportions.
 - Clear / Tinted: an icon whose plate cannot be removed is masked by contrast against its most common brightness, so it is not a blank or pale square [ESTIMATED].
+- Dark / Clear / Tinted take an adaptive icon's foreground layer as the motif. Seen on real apps before: a white figure on black came out inverted, a white drawing on a light plate nearly vanished.

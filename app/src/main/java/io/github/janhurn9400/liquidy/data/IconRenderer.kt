@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 class IconLayers(val glyph: ImageBitmap, val mono: ImageBitmap)
 
 object IconRenderer {
+    private const val FOREGROUND_MIN = 0.02f    // share of the icon [ESTIMATED]
+    private const val FOREGROUND_PLATE = 0.9f   // more: the foreground is a plate or picture itself [ESTIMATED]
     private const val TILE_MIN_SIZE = 0.4f      // share of the canvas [ESTIMATED], as the next ones
     private const val TILE_MIN_FILL = 0.9f
     private const val TILE_STRAY = 0.01f
@@ -62,7 +64,7 @@ object IconRenderer {
         // The plate is removed at GLYPH_SUPERSAMPLE× resolution and the result is box-filtered down in 2:1 steps —
         // anti-aliased motif edges instead of the pixel steps a per-pixel decision leaves at icon size.
         val big = sizePx * GLYPH_SUPERSAMPLE
-        val hi = Bitmap.createBitmap(big, big, Bitmap.Config.ARGB_8888)
+        var hi = Bitmap.createBitmap(big, big, Bitmap.Config.ARGB_8888)
         val c = Canvas(hi)
         val bigInset = (big * 0.25f).toInt()
         if (fullBleed && drawable !is AdaptiveIconDrawable) {
@@ -73,7 +75,16 @@ object IconRenderer {
             val sz = (big * LEGACY_SCALE).toInt(); val o = (big - sz) / 2
             drawable.setBounds(o, o, o + sz, o + sz); drawable.draw(c)
         }
-        knockOutPlate(hi)
+        // An adaptive icon says what is plate and what is motif: its foreground is taken as it is. Guessing from the flat
+        // picture turned a white figure on black inside out and erased a white drawing on a light plate. Only a
+        // foreground that carries a plate of its own (or draws nothing) still goes through the knock-out.
+        val foreground = (drawable as? AdaptiveIconDrawable)?.foreground?.let { layer ->
+            Bitmap.createBitmap(big, big, Bitmap.Config.ARGB_8888).also {
+                layer.setBounds(-bigInset, -bigInset, big + bigInset, big + bigInset); layer.draw(Canvas(it))
+            }
+        }
+        if (foreground != null && coverage(foreground) in FOREGROUND_MIN..FOREGROUND_PLATE) hi = foreground
+        else knockOutPlate(hi, rimmed = drawable !is AdaptiveIconDrawable)
         var glyph = hi
         while (glyph.width > sizePx) glyph = Bitmap.createScaledBitmap(glyph, glyph.width / 2, glyph.height / 2, true)
         lightened(glyph)?.let { glyph = it }
@@ -204,7 +215,14 @@ object IconRenderer {
      * contrast edge); enclosed plate-coloured holes (e.g. inside a ring) are then removed by comparing with the plate
      * colour of the same row.
      */
-    private fun knockOutPlate(bmp: Bitmap) {
+    private fun coverage(bmp: Bitmap): Float {
+        val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+        return px.count { (it ushr 24) > 128 } / px.size.toFloat()
+    }
+
+    /** [rimmed]: icon packs and old icons may draw a rim at the very edge, which goes with the plate; adaptive icons have
+     *  none, and writing that reaches the edge there must stay. */
+    private fun knockOutPlate(bmp: Bitmap, rimmed: Boolean = true) {
         val w = bmp.width; val h = bmp.height
         val px = IntArray(w * h).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
         val opaque = px.count { (it ushr 24) > 200 }
@@ -265,7 +283,7 @@ object IconRenderer {
         for (i in px.indices) {
             val x = i % w; val y = i / w
             val band = inset * PLATE_RIM_BAND
-            val rim = rowPlate[y] != NO_PLATE && (x < band || y < band || x >= w - band || y >= h - band)
+            val rim = rimmed && rowPlate[y] != NO_PLATE && (x < band || y < band || x >= w - band || y >= h - band)
             if (plate[i] || (rim && !solidMotif(px, i, w, plate, band))) { px[i] = 0; continue }
             // soft edge: the closer a pixel is to the plate colour, the more transparent it gets, and the plate's share is
             // taken out of its colour (anti-aliased motif edges otherwise became jagged steps with a dark plate-coloured seam)
