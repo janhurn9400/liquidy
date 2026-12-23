@@ -54,6 +54,7 @@ fun GlassSurface(
      * only the glass moves (otherwise the wallpaper in the folder icon would jiggle along in edit mode).
      */
     counterTransform: (() -> Triple<Float, Float, Float>)? = null,
+    rim: Boolean = true,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) } // only a trigger for redrawing on position change
@@ -84,7 +85,7 @@ fun GlassSurface(
             }
         }
         content()
-        GlassRim(shape, Modifier.matchParentSize())
+        if (rim) GlassRim(shape, Modifier.matchParentSize())
     }
 }
 
