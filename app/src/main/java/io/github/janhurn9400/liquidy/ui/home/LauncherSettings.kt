@@ -146,7 +146,7 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
                         }
                         Box(Modifier.fillMaxHeight().width(Dp(screenW - sideW - rightRoom))) {
                             AnimatedContent(selected, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) }, label = "cat") { c ->
-                                Detail(c ?: Category.General, model, tick, inlineTitle = true)
+                                Detail(c ?: Category.General, model, tick, inlineTitle = true) { selected = Category.Permissions }
                             }
                         }
                     }
@@ -156,7 +156,7 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
                         else slideInHorizontally(spring(1f, 380f)) { -it / 3 } togetherWith slideOutHorizontally(spring(1f, 380f)) { it }
                     }, label = "nav", modifier = Modifier.width(Dp(screenW - rightRoom))) { c ->
                         if (c == null) Box(Modifier.fillMaxSize().background(DETAIL_BG)) { CategoryList(tick, largeTitle = true) { selected = it } }
-                        else Box(Modifier.fillMaxSize().background(DETAIL_BG)) { Detail(c, model, tick, inlineTitle = true) }
+                        else Box(Modifier.fillMaxSize().background(DETAIL_BG)) { Detail(c, model, tick, inlineTitle = true) { selected = Category.Permissions } }
                     }
                 }
             }
@@ -271,7 +271,7 @@ private fun HeaderCard(compact: Boolean) {
 // ── Sections ────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolean) {
+private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolean, openPermissions: () -> Unit) {
     val context = LocalContext.current
     var subPage by remember { mutableStateOf(SubPage.None) }
     androidx.activity.compose.BackHandler(enabled = subPage != SubPage.None) { subPage = SubPage.None }
@@ -287,14 +287,14 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
                 SubPage.Font -> FontPage(categoryTitle(c), model) { subPage = SubPage.None }
                 SubPage.Module -> ModulePage(categoryTitle(c), tick) { subPage = SubPage.None }
                 SubPage.Report -> ReportPage(categoryTitle(c), onClose = { subPage = SubPage.None; model.closeSettings() }) { subPage = SubPage.None }
-                SubPage.None -> DetailBody(c, model, tick, inlineTitle) { subPage = it }
+                SubPage.None -> DetailBody(c, model, tick, inlineTitle, openPermissions) { subPage = it }
             }
         }
     }
 }
 
 @Composable
-private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolean, openSub: (SubPage) -> Unit) {
+private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolean, openPermissions: () -> Unit, openSub: (SubPage) -> Unit) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(TOP_PAD.dp))
@@ -403,7 +403,8 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                             Divider()
                             // needs Android's own pop-ups off, which only works with one of the unlocks
                             if (banners.enabled || banners.possible(context)) ToggleRow(stringResource(R.string.settings_banners), banners.enabled) { banners.set(context, it) }
-                            else LinkRow(stringResource(R.string.settings_banners), stringResource(R.string.settings_banners_locked)) {}
+                            // locked: the row leads to "Unlock once" under Permissions
+                            else LinkRow(stringResource(R.string.settings_banners), stringResource(R.string.settings_banners_locked), openPermissions)
                         }
                     }
                 }
@@ -1844,7 +1845,11 @@ private fun isDefaultHome(c: android.content.Context): Boolean {
     return c.packageManager.resolveActivity(h, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == c.packageName
 }
 
-private fun open(c: android.content.Context, i: android.content.Intent) { runCatching { c.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+/** A settings page this Android doesn't have (or refuses to show) falls back to Liquidy's App info. */
+private fun open(c: android.content.Context, i: android.content.Intent) {
+    if (runCatching { c.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+    if (i.action != android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS) openAppSettings(c)
+}
 private fun openInstallSources(c: android.content.Context) = open(c, android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
     android.net.Uri.fromParts("package", c.packageName, null)))
 private fun openAppSettings(c: android.content.Context) = open(c, android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
