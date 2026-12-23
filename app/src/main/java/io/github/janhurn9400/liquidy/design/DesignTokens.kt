@@ -812,6 +812,10 @@ object IslandLayout {
     const val PAD = 18f                // expanded: content inset
     const val ART = 60f                // expanded: artwork / picture
     const val COMPACT_ART = 24f
+    const val ROUND = 48f              // call / timer: round buttons and the caller's picture
+    /** Thin light line around the pill in dark mode ([SOURCED] HIG: "a key line appears around the Dynamic Island"). */
+    const val KEY_LINE = 0.75f
+    const val KEY_ALPHA = 0.22f
     const val BUTTON = 48f
     // banners: the notification card's metrics (T-NC) in a window of their own
     const val BANNER_TOP = 8f

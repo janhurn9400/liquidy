@@ -347,6 +347,9 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
 | Expanded | 371 pt wide (408 on 430 pt), 84–160 pt high, so 11 pt side margin | [SOURCED] / margin [DERIVED] |
 | Minimal (second activity) | circle 36.67 pt | [SOURCED] |
 | Pill without contents | 126 × 36.67 pt, 11 pt from the top; on Android centred on the camera when that is in the middle | [ESTIMATED] |
+| Key line around the island in dark mode | 0.75 pt, white 22 % | existence [SOURCED] HIG; values [ESTIMATED] |
+| Timer: round pause and X buttons and the time left; compact: ring and time | round 48 pt | parts [SOURCED] technobezz.com "How to use the Dynamic Island"; order and sizes [ESTIMATED] |
+| Call: one row, picture, line above the name, round red and green handset buttons right | round 48 pt | [ESTIMATED] from memory, no page with exact positions found; needs a recording |
 | Expanded corner, contents, all M-ISLAND and M-BANNER springs, hold 350 ms, banner 5 s, music stays 60 s after pausing | | [ESTIMATED] — needs a recording |
 
 - Which notifications count: ongoing + call (category or CallStyle), navigation, a chronometer that is a timer / stopwatch, or one the
@@ -357,6 +360,9 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
   shade or over our Notification Center, which lists the same activities as cards (swipe = Clear; music returns when played again).
 - Compose announces global state changes only once a ComposeView exists. After a boot the service may be alone, so
   IslandOverlay sends the apply notifications itself.
+- Timer buttons come from the clock app as words. Known words (`timerSign`, English and German) become a sign; anything else, such as
+  "+1 min", keeps its words in a capsule. A call gets round buttons only if its app says which button hangs up or answers.
+- Not like the original yet: a call's speaker and mute buttons, the star and audio-output buttons of the music card, a light card in light mode.
 - Banners need Android's pop-ups off (`heads_up_notifications_enabled` = 0; sound stays): WRITE_SECURE_SETTINGS, root or Shizuku. Restored
   when banners are turned off or the service stops; someone who had pop-ups off before keeps them off. If Liquidy is uninstalled
   or killed for good while banners are on, the setting stays: `adb shell settings put global heads_up_notifications_enabled 1`.

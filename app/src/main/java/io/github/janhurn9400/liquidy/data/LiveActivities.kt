@@ -53,6 +53,8 @@ object LiveActivities {
         val open: PendingIntent?,
         /** An incoming call: shown expanded right away. */
         val ringing: Boolean = false,
+        /** When this run of the clock was first seen (ms), for the ring of a countdown. */
+        val seen: Long = System.currentTimeMillis(),
     )
 
     private var fromNotifications by mutableStateOf<List<Activity>>(emptyList())
@@ -141,6 +143,9 @@ object LiveActivities {
             progress = if (max > 0 && !x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) (x.getInt(Notification.EXTRA_PROGRESS).toFloat() / max).coerceIn(0f, 1f) else null,
             actions = given + calls, open = n.contentIntent,
             ringing = kind == Kind.Call && answer != null,
+            // the same countdown posted again (many clocks do that every second) keeps its start
+            seen = cache[sbn.key]?.activity?.takeIf { x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) && kotlin.math.abs((it.clock ?: 0) - n.`when`) < SAME_RUN_MS }?.seen
+                ?: System.currentTimeMillis(),
         )
     }
 
@@ -218,6 +223,7 @@ object LiveActivities {
 
     private const val FLAG_PROMOTED = 0x40000 // Notification.FLAG_PROMOTED_ONGOING (Android 16)
     private const val EXTRA_REQUEST_PROMOTED = "android.requestPromotedOngoing"
+    private const val SAME_RUN_MS = 2000L
     private const val ICON_PX = 120
     private const val PICTURE_PX = 192
     private const val MUSIC_LINGER_MS = 60_000L // [ESTIMATED]

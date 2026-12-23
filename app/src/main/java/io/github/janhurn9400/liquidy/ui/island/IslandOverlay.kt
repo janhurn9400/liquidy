@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -252,6 +253,7 @@ object IslandOverlay {
         var bigH by remember { mutableFloatStateOf(L.expandedMin.value * d) }
         val bigW = minOf(screenW - 2 * L.expandedSide.value * d, L.MAX_W * d)
         val h0 = L.height.value * d
+        val dark = androidx.compose.foundation.isSystemInDarkTheme()
 
         /** The pill in this window's px ([w] = window width). */
         fun pill(w: Float): Rect {
@@ -322,7 +324,13 @@ object IslandOverlay {
                     drawRoundRect(Color.Black.copy(alpha = a), c.topLeft, c.size, CornerRadius(h0 / 2))
                 }
                 val corner = h0 / 2 + (L.expandedCorner.value * d - h0 / 2) * open.value.coerceIn(0f, 1f)
-                if (r.width > 1f) drawRoundRect(Color.Black, r.topLeft, r.size, CornerRadius(minOf(corner, r.height / 2)))
+                val round = CornerRadius(minOf(corner, r.height / 2))
+                if (r.width > 1f) drawRoundRect(Color.Black, r.topLeft, r.size, round)
+                if (r.width > 1f && dark) {
+                    val line = Stroke(L.KEY_LINE * d); val ink = Color.White.copy(alpha = L.KEY_ALPHA * exist.value.coerceIn(0f, 1f))
+                    drawRoundRect(ink, r.topLeft, r.size, round, line)
+                    if (split.value > 0.5f && open.value < 0.05f) circle(size.width).let { drawRoundRect(ink, it.topLeft, it.size, CornerRadius(h0 / 2), line) }
+                }
             }) {
             val small = { ((1f - open.value * 3f).coerceIn(0f, 1f) * ((show.value - 0.5f) * 2f).coerceIn(0f, 1f)) }
             if (open.value < 0.4f) {
