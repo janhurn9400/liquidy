@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -448,6 +449,11 @@ fun NotificationCenter(
     // stripes like the reference video's for 1:1 glass comparisons
     val lockId = if (NcDebug.stripes) "stripes" else io.github.janhurn9400.liquidy.data.LockStyle.wallpaper
     val lockVariant = io.github.janhurn9400.liquidy.data.LockStyle.variant
+    if (lockId == LockWallpapers.WEATHER) {
+        // fetched like for the widget; reading the state here redraws the sky when it arrives or changes
+        @Suppress("UNUSED_VARIABLE") val sky = io.github.janhurn9400.liquidy.data.WeatherRepository.state.collectAsState().value
+        LaunchedEffect(model.open) { io.github.janhurn9400.liquidy.data.WeatherRepository.refresh(context) }
+    }
     val shuffled = LockWallpapers.shuffleKey(lockId, lockVariant)
     val lockWall = remember(lockId, lockVariant, shuffled, screenW, screenH) { LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt()) }
     val homeWall = wallpaper

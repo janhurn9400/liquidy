@@ -357,12 +357,14 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
                 contentAlignment = Alignment.Center) { BasicText("Cancel", style = text(16f)) }
             Spacer(Modifier.height(ADD_NEW_ROW_GAP.dp))
             // categories: a compact left-aligned row of colourful round icons (38.2 s)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Photos", "Shuffle", "Colour", "Gradient", "Stripes").forEach { label ->
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Photos", "Shuffle", "Weather", "Astronomy", "Colour", "Gradient", "Stripes").forEach { label ->
                     Column(Modifier.width(56.dp).tap {
                         when (label) {
                             "Photos" -> photoPick = true
                             "Shuffle" -> shufflePick = true
+                            "Weather" -> model.startNewFace(LockWallpapers.WEATHER, 0, null)
+                            "Astronomy" -> model.startNewFace(LockWallpapers.ASTRONOMY, 0, null)
                             "Colour" -> model.startNewFace("colour", 0, null)
                             "Gradient" -> model.startNewFace("gradient", 0, null)
                             else -> model.startNewFace("stripes", 0, null)
@@ -413,6 +415,16 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCategory(kind: String) {
     val s = size.minDimension
     when (kind) {
+        "Weather" -> {
+            drawCircle(Color(0xFFFFD60A), s * 0.24f, Offset(s * 0.62f, s * 0.36f))
+            drawCircle(Color.White, s * 0.22f, Offset(s * 0.4f, s * 0.6f))
+            drawCircle(Color.White, s * 0.17f, Offset(s * 0.64f, s * 0.65f))
+            drawRect(Color.White, Offset(s * 0.4f, s * 0.6f), Size(s * 0.24f, s * 0.22f))
+        }
+        "Astronomy" -> {
+            drawCircle(Color(0xFFD9D6CF), s * 0.3f, center)
+            drawCircle(Color(0xFF2C2C2E), s * 0.27f, center + Offset(s * 0.16f, -s * 0.08f))
+        }
         // two photo cards, one behind the other
         "Shuffle" -> {
             val w = size.width * 0.62f; val h = size.height * 0.62f

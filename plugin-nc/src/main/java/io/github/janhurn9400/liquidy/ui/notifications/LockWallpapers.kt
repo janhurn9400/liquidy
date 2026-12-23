@@ -54,10 +54,23 @@ object LockWallpapers {
 
     /** Which photo a shuffle shows right now (0 for any other wallpaper). */
     fun shuffleKey(id: String, variant: Int): Int {
+        // the live ones are redrawn when what they show has moved on
+        if (id == WEATHER) return weatherNow().let { (code, day) -> code * 2 + if (day) 1 else 0 }
+        if (id == ASTRONOMY) return (System.currentTimeMillis() / HOUR_MS).toInt()
         val n = shuffleFiles(id).size
         if (n == 0) return 0
         val now = System.currentTimeMillis()
         return shuffleIndex(n, variant, opens, now, java.util.TimeZone.getDefault().getOffset(now))
+    }
+
+    const val WEATHER = "weather"
+    const val ASTRONOMY = "astronomy"
+    private val skies = listOf("Moon", "Solar System", "Stars")
+
+    /** Code and daylight where you are; without a location a clear sky by the clock. */
+    private fun weatherNow(): Pair<Int, Boolean> {
+        val w = (io.github.janhurn9400.liquidy.data.WeatherRepository.state.value as? io.github.janhurn9400.liquidy.data.WeatherRepository.State.Ready)?.w
+        return if (w != null) w.code to w.day else 0 to (java.time.LocalTime.now().hour in 7..18)
     }
 
     /** "Featured" in Add New: Home Screen, Stripes, then the gradients. */
@@ -66,6 +79,7 @@ object LockWallpapers {
 
     fun variants(id: String): List<String> = when {
         id == "gradient" -> gradients.map { it.first }
+        id == ASTRONOMY -> skies
         id == "colour" -> colours.map { it.first }
         id == "stripes" || id.startsWith("photo:") -> filters
         id.startsWith(SHUFFLE) -> frequencies
@@ -77,6 +91,8 @@ object LockWallpapers {
         id == "home" -> "HOME SCREEN"
         id == "stripes" -> "STRIPES"
         id == "gradient" -> "GRADIENTS"
+        id == WEATHER -> "WEATHER"
+        id == ASTRONOMY -> "ASTRONOMY"
         id == "colour" -> "COLOUR"
         id.startsWith("photo:") -> "PHOTO"
         id.startsWith(SHUFFLE) -> "PHOTO SHUFFLE"
@@ -100,6 +116,8 @@ object LockWallpapers {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)))
             }
             "gradient" -> drawRect(Brush.verticalGradient(gradients[variant.coerceIn(0, gradients.lastIndex)].second))
+            WEATHER -> weatherNow().let { (code, day) -> with(SkyWallpapers) { weather(code, day) } }
+            ASTRONOMY -> with(SkyWallpapers) { astronomy(variant, System.currentTimeMillis()) }
             "colour" -> drawRect(colours[variant.coerceIn(0, colours.lastIndex)].second)
         }
     }
