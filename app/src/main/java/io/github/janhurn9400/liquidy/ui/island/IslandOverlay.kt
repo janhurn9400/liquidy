@@ -286,7 +286,10 @@ object IslandOverlay {
                     if (!isOpen) anim.launch { press.animateTo(Motion.islandPressScale.value, Motion.islandPress.spec()) }
                     val slop = viewConfiguration.touchSlop
                     var moved = Offset.Zero; var up = false
-                    val held = withTimeoutOrNull(Motion.islandHold.value.toLong()) {
+                    val search = io.github.janhurn9400.liquidy.ui.search.SearchOverApps
+                    var searching = false; var done = false; var held = false
+                    try {
+                    held = withTimeoutOrNull(Motion.islandHold.value.toLong()) {
                         while (true) {
                             val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             moved = c.position - down.position
@@ -301,13 +304,17 @@ object IslandOverlay {
                     } else if (!up) while (true) { // a swipe: follow it to its end
                         val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                         moved = c.position - down.position
-                        if (!c.pressed) break
+                        if (!c.pressed) { up = true; break }
                         c.consume()
+                        // downwards: search, which follows the finger
+                        if (!isOpen && search.enabled && (searching || moved.y > slop && moved.y > abs(moved.x))) { searching = true; search.pull((moved.y - slop) / d) }
                     }
+                    if (searching) { search.release(open = moved.y / d > Motion.searchCommit.value); done = true }
+                    } finally { if (searching && !done) search.release(open = true) } // Android's top-edge gesture took it over
                     anim.launch { press.animateTo(1f, Motion.islandPress.spec()) }
                     val inwards = -moved.x * (down.position.x - w / 2)
                     when {
-                        held -> Unit
+                        held || searching -> Unit
                         moved.getDistance() <= slop -> if (list().isEmpty()) away = emptySet() else if (target != null) {
                             expandedKey = null
                             LiveActivities.open(this@IslandOverlay.host ?: return@awaitEachGesture, target)

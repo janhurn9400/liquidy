@@ -339,6 +339,15 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
 - Mute (data/MutedApps): new notifications of a muted app are snoozed as they arrive, except calls, alarms and ongoing
   ones. The original delivers them silently to its Notification Center instead; a listener can't silence without hiding.
 
+## Search (2026-12-23, not yet tried on a phone)
+- **Over any app** (`ui/search/SearchOverApps.kt`, opt-in, phone style): pull down in the middle of the status bar or from the Dynamic
+  Island. [SOURCED] MacStories and Beebom on iOS 27: the "Search or Ask" field opens from the Island in any app. Layout over apps reuses
+  our home search page [ESTIMATED], needs a recording. It shows a still picture of the app behind, not a live one.
+- **Show More** [SOURCED] MacStories: four suggested apps become eight.
+- **Shortcuts**: the apps' own Android shortcuts; only while Liquidy is the default home app. Locked and hidden apps offer none.
+- **Ask**: Android has no system assistant a launcher can query. A question opens the chosen app (Gemini, ChatGPT, Claude …) with the text
+  filled in; the user sends it there. No spoken input, answers or on-screen awareness.
+
 ## Home Screen gaps (2026-12-23, not yet tried on a phone)
 - **Lock / hide apps** (`data/AppLocks.kt`; app menu › Require Unlock): guards only what Liquidy opens and shows. Recents, other launchers,
   Android's settings and its own shade still reach the app; no launcher can change that. Locked: launch, shortcuts and cards ask for the

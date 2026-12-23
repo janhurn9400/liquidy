@@ -274,7 +274,7 @@ fun SearchPill(
                 Box(Modifier.weight(1f)) {
                     val style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.searchFieldFontSize.value.sp, color = DesignTokens.searchTextColor)
                     if (model.query.isEmpty()) {
-                        BasicText(stringResource(R.string.search), style = style.copy(color = DesignTokens.searchPlaceholderColor), maxLines = 1)
+                        BasicText(io.github.janhurn9400.liquidy.ui.search.searchPlaceholder(), style = style.copy(color = DesignTokens.searchPlaceholderColor), maxLines = 1)
                     }
                     BasicTextField(
                         value = model.query,
@@ -285,11 +285,7 @@ fun SearchPill(
                         // Focus without opening automatically — the KeyboardDriver controls the keyboard
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = false),
                         keyboardActions = KeyboardActions(onSearch = {
-                            // iOS: input opens the best match — an app whose name starts like that, otherwise the web search
-                            val app = model.searchResults(1).firstOrNull()?.takeIf { it.label.startsWith(model.query.trim(), ignoreCase = true) }
-                            if (app != null) onLaunch(app, Rect.Zero)
-                            else if (model.query.isNotBlank()) io.github.janhurn9400.liquidy.data.UniversalSearch.searchWeb(context, model.query)
-                            model.closeSearch(animated = false)
+                            io.github.janhurn9400.liquidy.ui.search.submitSearch(context, model, onLaunch)
                         }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )

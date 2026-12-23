@@ -585,4 +585,17 @@
     <string name="settings_sec_new_apps">Neue Apps</string>
     <string name="settings_new_apps_library">Nur App-Mediathek</string>
     <string name="settings_new_apps_footer">Neu installierte Apps bekommen kein Symbol auf dem Homescreen.</string>
+    <string name="show_less">Weniger anzeigen</string>
+    <string name="search_or_ask">Suchen oder fragen</string>
+    <string name="search_ask">%1$s fragen</string>
+    <string name="search_shortcuts">Kurzbefehle</string>
+    <string name="settings_search_page">Weitere Suchoptionen</string>
+    <string name="settings_search_over">Suche über Apps</string>
+    <string name="settings_search_over_footer">Ziehe in der Mitte der Statusleiste oder an der Dynamic Island nach unten, um in jeder App zu suchen.</string>
+    <string name="settings_search_ask">Fragen</string>
+    <string name="settings_search_ask_off">Aus</string>
+    <string name="settings_search_ask_footer">Fragen, die du in der Suche eingibst, öffnen sich fertig eingetragen in dieser App. Abschicken musst du sie dort selbst.</string>
+    <string name="settings_search_ask_none">Keine Assistenten-App installiert, die Text annimmt.</string>
+    <string name="settings_search_show">In der Suche zeigen</string>
+    <string name="settings_search_show_footer">Ausgeschaltete Apps werden in der Suche weder gefunden noch vorgeschlagen. Auf dem Home-Bildschirm und in der App-Mediathek bleiben sie.</string>
 </resources>

@@ -223,7 +223,7 @@ class HomeModel(
     private val store: LayoutStore,
     val repository: AppRepository,
     private val scope: CoroutineScope,
-) {
+) : io.github.janhurn9400.liquidy.ui.search.SearchHost {
     var apps by mutableStateOf<Map<String, AppEntry>>(AppMap(emptyMap()))
         private set
     var pages by mutableStateOf<List<List<String>>>(listOf(emptyList()))
@@ -1011,9 +1011,9 @@ class HomeModel(
     val searchProgress = Animatable(0f)
     /** 0 = closed, 1 = open (dimming/blur/scale of the open state, independent of the offset). */
     val searchOpenAmount = Animatable(0f)
-    var searchOpen by mutableStateOf(false)
+    override var searchOpen by mutableStateOf(false)
         private set
-    var query by mutableStateOf("")
+    override var query by mutableStateOf("")
     var recents by mutableStateOf(store.loadRecents())
         private set
 
@@ -2088,7 +2088,7 @@ class HomeModel(
         scope.launch { searchBlockOffset.animateTo(0f, Motion.search.spec()) }
     }
 
-    fun closeSearch(animated: Boolean = true) {
+    override fun closeSearch(animated: Boolean) {
         morphTarget = -1f
         morphTo(0f, Motion.searchClose)
         if (!animated) scope.launch { searchMorph.snapTo(0f) }
@@ -2126,14 +2126,14 @@ class HomeModel(
     }
 
     /** Blur share of the suggestions block 1 → 0 (M-SEARCH-BLOCK.sharp*); sharp when open. */
-    fun searchBlockBlurFraction(): Float {
+    override fun searchBlockBlurFraction(): Float {
         fun pull(h: Float) = 1f - smooth(h, Motion.searchBlockSharpStart.value, Motion.searchBlockSharpEnd.value)
         // opening after release: sharpen from the blur at release instead of jumping to sharp in one frame (icons flashed)
         return if (searchOpen) pull(searchReleaseH) * (1f - searchOpenAmount.value.coerceIn(0f, 1f)) else pull(searchProgress.value)
     }
 
     /** Visibility of the suggestions block 0…1 (smoothstep over M-SEARCH-BLOCK.fadeStart…End); always 1 when open. */
-    fun searchBlockAlpha(): Float {
+    override fun searchBlockAlpha(): Float {
         val h = searchProgress.value
         val x = ((h - Motion.searchBlockFadeStart.value) / (Motion.searchBlockFadeEnd.value - Motion.searchBlockFadeStart.value)).coerceIn(0f, 1f)
         val open = searchOpenAmount.value.coerceIn(0f, 1f)
@@ -2169,13 +2169,15 @@ class HomeModel(
         (ranked.mapNotNull { apps[it] } + recents.mapNotNull { apps[it] } + apps.values.sortedBy { it.label.lowercase() })
             .distinct().take(count)
 
-    fun searchResults(count: Int): List<AppEntry> {
-        val q = query.trim()
-        if (q.isEmpty()) return emptyList()
-        return apps.values.filter { it.label.contains(q, ignoreCase = true) }
-            .sortedBy { if (it.label.startsWith(q, ignoreCase = true)) 0 else 1 }
-            .take(count)
+    override fun searchResults(count: Int): List<AppEntry> = io.github.janhurn9400.liquidy.data.AppSearch.match(apps.values, query, count)
+    override fun searchSuggestions(count: Int): List<AppEntry> {
+        val out = io.github.janhurn9400.liquidy.data.AppSearch.excluded
+        return suggestions(count + out.size).filter { it.key !in out }.take(count)
     }
+    override val blockOffset get() = searchBlockOffset.value
+    override val searchRepository get() = repository
+    override val searchableApps: Collection<AppEntry> get() = apps.values
+    override val inActivity get() = true
 
     fun noteLaunch(key: String) {
         recents = (listOf(key) + recents.filter { it != key }).take(RECENTS_MAX)

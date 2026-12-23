@@ -585,4 +585,17 @@
     <string name="settings_sec_new_apps">New Apps</string>
     <string name="settings_new_apps_library">App Library Only</string>
     <string name="settings_new_apps_footer">Newly installed apps don\'t get an icon on the home screen.</string>
+    <string name="show_less">Show Less</string>
+    <string name="search_or_ask">Search or Ask</string>
+    <string name="search_ask">Ask %1$s</string>
+    <string name="search_shortcuts">Shortcuts</string>
+    <string name="settings_search_page">More Search Options</string>
+    <string name="settings_search_over">Search over Apps</string>
+    <string name="settings_search_over_footer">Pull down from the middle of the status bar, or from the Dynamic Island, to search in any app.</string>
+    <string name="settings_search_ask">Ask</string>
+    <string name="settings_search_ask_off">Off</string>
+    <string name="settings_search_ask_footer">Questions you type in search open in this app, already filled in. You send them there yourself.</string>
+    <string name="settings_search_ask_none">No assistant app that accepts text is installed.</string>
+    <string name="settings_search_show">Show in Search</string>
+    <string name="settings_search_show_footer">Apps you turn off are not found or suggested in search. They stay on the Home Screen and in the App Library.</string>
 </resources>

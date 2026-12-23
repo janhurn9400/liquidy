@@ -18,6 +18,7 @@ class PowerButtonService : AccessibilityService() {
         instance = this; StatusOverlay.attach(this)
         io.github.janhurn9400.liquidy.ui.island.IslandOverlay.attach(this)
         io.github.janhurn9400.liquidy.ui.island.Banners.attach(this)
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.attach(this)
         // the key filter follows the volume plugin being loaded / switched off / removed
         scope.launch {
             androidx.compose.runtime.snapshotFlow {
@@ -33,6 +34,7 @@ class PowerButtonService : AccessibilityService() {
             StatusOverlay.onForeground(event.packageName?.toString(), event.contentChangeTypes)
     }
     private fun detachAll() {
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.detach()
         io.github.janhurn9400.liquidy.ui.island.Banners.detach()
         io.github.janhurn9400.liquidy.ui.island.IslandOverlay.detach()
         StatusOverlay.detach()
@@ -40,6 +42,7 @@ class PowerButtonService : AccessibilityService() {
     override fun onInterrupt() {}
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig); StatusOverlay.onConfigChanged(); io.github.janhurn9400.liquidy.ui.island.IslandOverlay.onConfigChanged()
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.onConfigChanged()
     }
 
     /** Volume keys go to the volume plugin while it is loaded (the filter is only requested then). */

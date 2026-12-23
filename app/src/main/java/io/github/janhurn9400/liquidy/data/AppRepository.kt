@@ -12,6 +12,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +98,7 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
                     }
             }
             val collator = Collator.getInstance()
-            _apps.value = apps.sortedWith { a, b -> collator.compare(a.label, b.label) }
+            _apps.value = apps.sortedWith { a, b -> collator.compare(a.label, b.label) }.also { latest = it }
         }
     }
 
@@ -213,7 +215,25 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
         launcherApps.startMainActivity(app.component, app.user, sourceBounds, options)
     }
 
+    /** Labels of every shortcut of [apps], for the search (glyphs only for what is shown: [shortcut]). */
+    fun shortcutIndex(apps: Collection<AppEntry>): List<Triple<AppEntry, String, android.content.pm.ShortcutInfo>> {
+        if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) return emptyList()
+        val q = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC)
+        return apps.groupBy { it.user }.flatMap { (user, own) ->
+            val byComponent = own.associateBy { it.component }
+            runCatching { launcherApps.getShortcuts(q, user) }.getOrNull().orEmpty().filter { it.isEnabled }.sortedBy { it.rank }
+                .mapNotNull { s -> byComponent[s.activity]?.let { Triple(it, (s.shortLabel ?: s.longLabel ?: "").toString(), s) } }
+        }
+    }
+
+    fun shortcut(label: String, s: android.content.pm.ShortcutInfo, glyphPx: Int): AppShortcut =
+        AppShortcut(label, runCatching { launcherApps.getShortcutIconDrawable(s, context.resources.displayMetrics.densityDpi) }
+            .getOrNull()?.let { IconRenderer.glyph(it, glyphPx) }, s)
+
     companion object {
+        /** Last loaded list in this process, for the search over apps. */
+        var latest by androidx.compose.runtime.mutableStateOf<List<AppEntry>?>(null)
+            private set
         const val MAX_SHORTCUTS = 4
         /** MainActivity renders icons at 1.5× size (for enlarging); style layers are fine at display size. */
         const val ICON_OVERSAMPLE = 1.5f

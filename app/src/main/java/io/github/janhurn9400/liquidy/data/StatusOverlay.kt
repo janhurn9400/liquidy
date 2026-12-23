@@ -189,7 +189,7 @@ object StatusOverlay {
      */
     private fun androidIcons(hide: Boolean) { iconsHidden = hide; sendFlags() }
 
-    private fun blockExpand(on: Boolean) { if (expandBlocked != on) { expandBlocked = on; sendFlags() } }
+    internal fun blockExpand(on: Boolean) { if (expandBlocked != on) { expandBlocked = on; sendFlags() } }
 
     private fun sendFlags() {
         val flags = buildList {
@@ -465,13 +465,13 @@ object StatusOverlay {
     }
 
     /** Phone style: the zones are exactly as tall as the status bar, so the app's own toolbar below stays reachable. */
-    private fun statusBarPx(wm: WindowManager, d: Float): Int {
+    internal fun statusBarPx(wm: WindowManager, d: Float): Int {
         val top = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars()).top
         return if (top > 0) top else (L.PHONE_ZONE_FALLBACK_H * d).roundToInt()
     }
 
     /** Phone style: an app that hides the status bar (video, game) gets its top edge back — the zone lets touches through. */
-    private fun followStatusBar(t: android.view.View, wm: WindowManager) {
+    internal fun followStatusBar(t: android.view.View, wm: WindowManager) {
         t.setOnApplyWindowInsetsListener { v, insets ->
             val lp = v.layoutParams as? WindowManager.LayoutParams
             if (lp != null) {
@@ -487,17 +487,18 @@ object StatusOverlay {
      * Phone style without root / Shizuku: [blockExpand] can't stop Android's shade from opening on the same pull. It
      * opens below our panel (an accessibility overlay lies above it) → dismiss it there, before the panel is closed.
      */
-    private fun dropShade(s: AccessibilityService) {
+    internal fun dropShade(s: AccessibilityService, force: Boolean = false) {
         if (!phone || Privileged.via != Privileged.Via.None) return
         SHADE_DROP_MS.forEach { ms ->
             main.postDelayed({
-                if (ccView != null || ncView != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                if (force || ccView != null || ncView != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
             }, ms)
         }
     }
 
     /** Phone style: how wide a pull zone is — half the status bar without the Dynamic Island in the middle. */
-    private fun zoneW(screenW: Int) = (screenW * L.PHONE_ZONE_SHARE - io.github.janhurn9400.liquidy.ui.island.IslandOverlay.reachPx).roundToInt()
+    private fun zoneW(screenW: Int) = (screenW * L.PHONE_ZONE_SHARE - io.github.janhurn9400.liquidy.ui.island.IslandOverlay.reachPx
+        .coerceAtLeast(io.github.janhurn9400.liquidy.ui.search.SearchOverApps.reachPx)).roundToInt()
 
     /** The island appeared, changed its width or left: the pull zones make room. */
     fun placeZones() {
@@ -774,6 +775,7 @@ object StatusOverlay {
      */
     fun onHomeShown() {
         if (phone) ccModel?.let { if (it.open) it.hide() }
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.onHomeShown()
         ncModel?.let { if (it.open || it.shown > 0f) it.hide(0f, unlock = false) }
     }
 

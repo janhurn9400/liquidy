@@ -159,6 +159,7 @@ object Motion {
     // The control variable is the home offset h (pt). Finger → h with UIScrollView rubber band (M-RUBBER, d = screen height) [DERIVED].
     // NOTHING opens while dragging (not even the keyboard); only on release h ≥ commit decides.
     val searchCommit = tunable("M-SEARCH.commit", "Search opens on release from h", "Search", 60f, 20f, 150f, "pt") // 40 pt cancels, 90 pt opens
+    val searchFling = tunable("M-SEARCH.fling", "Search over apps opens on a flick from", "Search", 500f, 100f, 2000f, "pt/s") // [ESTIMATED]
     val searchBlurRamp = tunable("M-SEARCH.blurRamp", "Full blur from h", "Search", 12f, 1f, 60f, "pt") // blur starts almost immediately
     // Block fades in AND sharpens meanwhile; visual comparison: at h ≈ 52 half visible + strongly blurred, at h ≈ 90 sharp (same back and forth)
     val searchBlockFadeStart = tunable("M-SEARCH-BLOCK.fadeStart", "Suggestions fade in from h", "Search", 15f, 0f, 150f, "pt")

@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.load(this)
         io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this)
         io.github.janhurn9400.liquidy.data.FocusState.start(this)
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.load(this)
         androidWidgets = io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost(this) // before onStart (startListening)
         android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener, android.os.Handler(mainLooper))
         refreshSystemWallpaperId()
@@ -128,6 +129,7 @@ class MainActivity : ComponentActivity() {
             val view = LocalView.current
             LaunchedEffect(apps) { apps?.let { homeModel.onAppsLoaded(it) } }
             LaunchedEffect(Unit) {
+                io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = { if (!homeModel.searchOpen) homeModel.openSearch() }
                 homeModel.onAndroidWidgetRemoved = { widgetHost.delete(it) }
                 homeModel.androidWidgetOffersXl = { id -> widgetHost.info(id)?.let { io.github.janhurn9400.liquidy.ui.home.WIDGET_XL in widgetHost.iosSizes(it) } == true }
                 val appWidgets = io.github.janhurn9400.liquidy.ui.widgets.AppWidgets(this@MainActivity, widgetHost)
@@ -703,7 +705,7 @@ class MainActivity : ComponentActivity() {
         runCatching { unregisterReceiver(screenReceiver) }
         unlockHandler.removeCallbacksAndMessages(null)
         if (::repository.isInitialized) {
-            io.github.janhurn9400.liquidy.data.FocusState.stop(this)
+            io.github.janhurn9400.liquidy.data.FocusState.stop(this); io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = null
             repository.stop()
             android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(colorsListener)
         }

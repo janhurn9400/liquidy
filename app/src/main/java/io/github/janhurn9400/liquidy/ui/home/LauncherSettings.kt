@@ -282,6 +282,7 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
                 SubPage.IconPacks -> IconPackPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.Glass -> GlassPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.StatusOverApps -> StatusOverAppsPage(categoryTitle(c), model) { subPage = SubPage.None }
+                SubPage.Search -> SearchSettingsPage(categoryTitle(c), model, tick) { subPage = SubPage.None }
                 SubPage.Font -> FontPage(categoryTitle(c), model) { subPage = SubPage.None }
                 SubPage.Module -> ModulePage(categoryTitle(c), tick) { subPage = SubPage.None }
                 SubPage.Report -> ReportPage(categoryTitle(c), onClose = { subPage = SubPage.None; model.closeSettings() }) { subPage = SubPage.None }
@@ -425,6 +426,8 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     ToggleRow(stringResource(R.string.settings_web_suggest), io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.enabled) {
                         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.set(context, it)
                     }
+                    Divider()
+                    LinkRow(stringResource(R.string.settings_search_page)) { openSub(SubPage.Search) }
                 }
             }
             Category.Quirks -> {
@@ -1274,7 +1277,76 @@ private fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) {
     }
 }
 
-private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps }
+private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search }
+
+/** Subpage "Search": over apps, who answers questions, which apps search finds. */
+@Composable
+private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val noRipple = remember { MutableInteractionSource() }
+    val over = io.github.janhurn9400.liquidy.ui.search.SearchOverApps
+    val search = io.github.janhurn9400.liquidy.data.AppSearch
+    val service = remember(tick) { io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context) }
+    val assistants = remember(tick) { search.assistants(context) }
+    val apps = remember(model.apps) { model.apps.values.sortedBy { it.label.lowercase() } }
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        item {
+            Spacer(Modifier.height(TOP_PAD.dp))
+            Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(10.dp, 17.dp)) {
+                    val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
+                    drawLine(c, Offset(size.width * 0.9f, size.height * 0.05f), Offset(size.width * 0.1f, size.height * 0.5f), sw, StrokeCap.Round)
+                    drawLine(c, Offset(size.width * 0.1f, size.height * 0.5f), Offset(size.width * 0.9f, size.height * 0.95f), sw, StrokeCap.Round)
+                }
+                Spacer(Modifier.width(6.dp))
+                BasicText(backLabel, style = LABEL.copy(color = Color(0xFF007AFF)))
+            }
+            BasicText(stringResource(R.string.settings_sec_search), Modifier.padding(bottom = 18.dp),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+            if (!FoldableStyle.duoStyle) Section(null, footer = stringResource(R.string.settings_search_over_footer)) {
+                if (service) ToggleRow(stringResource(R.string.settings_search_over), over.enabled) { over.set(context, it) }
+                else LinkRow(stringResource(R.string.settings_search_over), stringResource(R.string.settings_status_over_apps_service)) {
+                    open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+            }
+            Section(stringResource(R.string.settings_search_ask), footer = stringResource(if (assistants.isEmpty()) R.string.settings_search_ask_none else R.string.settings_search_ask_footer)) {
+                (listOf(null) + assistants).forEachIndexed { i, a ->
+                    if (i > 0) Divider()
+                    // a chosen assistant that was uninstalled counts as none
+                    val chosen = if (a == null) assistants.none { it.pkg == search.assistant } else search.assistant == a.pkg
+                    Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { search.setAssistant(context, a?.pkg) }.padding(start = 20.dp, end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(a?.label ?: stringResource(R.string.settings_search_ask_off), Modifier.weight(1f), style = LABEL)
+                        if (chosen) Canvas(Modifier.size(15.dp)) {
+                            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+                            drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.37f, size.height * 0.88f), sw, StrokeCap.Round)
+                            drawLine(c, Offset(size.width * 0.37f, size.height * 0.88f), Offset(size.width * 0.95f, size.height * 0.12f), sw, StrokeCap.Round)
+                        }
+                    }
+                }
+            }
+            BasicText(stringResource(R.string.settings_search_show), Modifier.padding(start = 20.dp, bottom = 8.dp),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = GREY))
+        }
+        items(apps.size, key = { apps[it].key }) { i ->
+            val a = apps[i]
+            val top = if (i == 0) GROUP_CORNER.dp else 0.dp; val end = if (i == apps.lastIndex) GROUP_CORNER.dp else 0.dp
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, end, end)).background(Color.White)) {
+                Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.Image(a.icon, null, Modifier.size(APP_ROW_ICON.dp).clip(RoundedCornerShape((APP_ROW_ICON * 0.24f).dp)))
+                    Spacer(Modifier.width(12.dp))
+                    BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 1)
+                    GlassToggle(a.key !in search.excluded, { search.setShown(context, a.key, it) })
+                }
+                if (i != apps.lastIndex) Divider(start = 16f + APP_ROW_ICON + 12f)
+            }
+        }
+        item {
+            BasicText(stringResource(R.string.settings_search_show_footer), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
+                style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+        }
+    }
+}
 
 /**
  * Subpage "Symbols over Apps" (Duo): on/off, position sliders (the symbols float over this page meanwhile, so the
