@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.data
 
+import androidx.compose.runtime.remember
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -53,12 +54,14 @@ fun rememberStatusInfo(): State<StatusInfo> {
     val context = LocalContext.current
     // start from the last values read anywhere: a freshly opened window (Control Center over apps, settings) would else
     // show a placeholder (no Wi-Fi, full battery) for a few frames — a visible flicker
-    return produceState(lastStatus?.copy(time = timeNow(context)) ?: StatusInfo(time = timeNow(context))) {
+    val info = remember { mutableStateOf(lastStatus?.copy(time = timeNow(context)) ?: StatusInfo(time = timeNow(context))) }
+    LaunchedWhileStarted {
         while (true) {
-            value = withContext(Dispatchers.IO) { read(context) }.also { lastStatus = it }
+            info.value = withContext(Dispatchers.IO) { read(context) }.also { lastStatus = it }
             delay(STATUS_POLL_MS)
         }
     }
+    return info
 }
 
 @Volatile private var lastStatus: StatusInfo? = null

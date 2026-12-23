@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -59,7 +59,7 @@ internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: Weat
     val places by WeatherRepository.places.collectAsState()
     // fixed location (widget setting) or the current location
     val state = if (place != null) places[place.key] ?: WeatherRepository.State.Loading else here
-    LaunchedEffect(place) {
+    LaunchedWhileStarted(place) {
         while (true) {
             if (place != null) {
                 WeatherRepository.refreshPlace(place)
