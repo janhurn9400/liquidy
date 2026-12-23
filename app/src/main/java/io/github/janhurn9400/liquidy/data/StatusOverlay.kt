@@ -135,7 +135,9 @@ object StatusOverlay {
         s.registerReceiver(lockReceiver, android.content.IntentFilter().apply {
             addAction(android.content.Intent.ACTION_SCREEN_OFF); addAction(android.content.Intent.ACTION_SCREEN_ON)
             addAction(android.content.Intent.ACTION_USER_PRESENT)
-        }, Context.RECEIVER_NOT_EXPORTED)
+        // exported: USER_PRESENT comes from System UI, not from the system's own uid, and would never arrive otherwise
+        // (all three are protected broadcasts, no app can fake them)
+        }, Context.RECEIVER_EXPORTED)
         locked = keyguardLocked(s)
         update(s)
     }
@@ -162,15 +164,19 @@ object StatusOverlay {
     private fun keyguardLocked(c: Context) = c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
     private val lockReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, i: android.content.Intent) {
-            locked = when (i.action) {
+            markLocked(when (i.action) {
                 android.content.Intent.ACTION_SCREEN_OFF -> true
                 android.content.Intent.ACTION_USER_PRESENT -> false
                 else -> keyguardLocked(c)
-            }
-            if (!phone) return
-            if (locked) { closeCc(); closeNc() }
-            host?.let { update(it) }
+            })
         }
+    }
+
+    private fun markLocked(on: Boolean) {
+        locked = on
+        if (!phone) return
+        if (on) { closeCc(); closeNc() }
+        host?.let { update(it) }
     }
 
     /** Rotated / resized: the zones and open panels were laid out for the old size. */
@@ -273,6 +279,8 @@ object StatusOverlay {
     fun onForeground(pkg: String?, changes: Int = 0) {
         val s = host ?: return
         if (pkg.isNullOrEmpty()) return
+        // a missed unlock broadcast must not leave the pull zones off for good: an app coming up asks the keyguard again
+        if (locked && !keyguardLocked(s)) markLocked(false)
         if (phone) checkStatusBar()
         // System UI: the shade reports "pane appeared" when it opens and "pane disappeared" when it closes (measured in
         // the emulator); after closing, the app below reports itself again
