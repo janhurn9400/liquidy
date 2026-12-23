@@ -18,6 +18,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 class IconLayers(val glyph: ImageBitmap, val mono: ImageBitmap)
 
 object IconRenderer {
+    private const val TILE_MIN_SIZE = 0.4f      // share of the canvas [ESTIMATED], as the next ones
+    private const val TILE_MIN_FILL = 0.9f
+    private const val TILE_STRAY = 0.01f
+    private const val TILE_MIN_CONTRAST = 24
+    private const val TILE_PLATE_ALPHA = 0.1f
     private const val DARK_GREY_MAX = 110 // [ESTIMATED], as the next ones
     private const val MONO_FLOOR = 0.45f // [ESTIMATED]
     private const val GREY_SPREAD = 30
@@ -81,7 +86,7 @@ object IconRenderer {
         } else glyph.copy(Bitmap.Config.ARGB_8888, true)
         Canvas(mono).drawColor(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
         // no layer of its own: brighter parts more opaque, so a motif of several colours doesn't become one flat shape
-        if (monoLayer == null) shadeByBrightness(mono, glyph)
+        if (monoLayer == null && !contrastTile(mono, glyph)) shadeByBrightness(mono, glyph)
         return IconLayers(glyph.frozen().asImageBitmap(), mono.frozen().asImageBitmap())
     }
 
@@ -100,6 +105,42 @@ object IconRenderer {
         if (motif == 0 || px.count { (it ushr 24) > 128 && darkGrey(it) } < motif * DARK_MOTIF_SHARE) return null
         for (i in px.indices) if (darkGrey(px[i])) px[i] = (px[i] and 0xFF000000.toInt()) or (px[i].inv() and 0xFFFFFF)
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * An icon whose plate could not be removed (a picture or a panel with writing on it) would be a pale or blank square
+     * in Clear and Tinted: the mask then follows the contrast against its most common brightness, so the writing shows
+     * and the panel stays faint. false = not such a tile, or one without anything on it.
+     */
+    private fun contrastTile(mask: Bitmap, glyph: Bitmap): Boolean {
+        val w = glyph.width; val h = glyph.height
+        val px = IntArray(w * h).also { glyph.getPixels(it, 0, w, 0, 0, w, h) }
+        var left = w; var right = -1; var top = h; var bottom = -1; var solid = 0
+        for (i in px.indices) if ((px[i] ushr 24) > 128) {
+            solid++
+            left = minOf(left, i % w); right = maxOf(right, i % w); top = minOf(top, i / w); bottom = maxOf(bottom, i / w)
+        }
+        if (solid == 0) return false
+        val box = (right - left + 1) * (bottom - top + 1)
+        if (box < w * h * TILE_MIN_SIZE || solid < box * TILE_MIN_FILL) return false
+        fun light(p: Int) = (0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)).toInt()
+        val histogram = IntArray(256)
+        for (p in px) if ((p ushr 24) > 128) histogram[light(p).coerceIn(0, 255)]++
+        var seen = 0
+        val plate = histogram.indices.first { seen += histogram[it]; seen * 2 >= solid }
+        // the strongest contrast that more than a few stray pixels reach
+        val differences = IntArray(256)
+        for (p in px) if ((p ushr 24) > 128) differences[kotlin.math.abs(light(p) - plate).coerceIn(0, 255)]++
+        var above = 0
+        val strongest = (255 downTo 0).firstOrNull { above += differences[it]; above > solid * TILE_STRAY } ?: 0
+        if (strongest < TILE_MIN_CONTRAST) return false
+        for (i in px.indices) {
+            val t = (kotlin.math.abs(light(px[i]) - plate) / strongest.toFloat()).coerceAtMost(1f)
+            val a = (px[i] ushr 24) * (TILE_PLATE_ALPHA + (1 - TILE_PLATE_ALPHA) * t)
+            px[i] = (a.toInt() shl 24) or 0xFFFFFF
+        }
+        mask.setPixels(px, 0, w, 0, 0, w, h)
+        return true
     }
 
     /** Alpha of the white [mask] × [MONO_FLOOR]…1 by the brightness of [glyph], measured against its brightest part. */
