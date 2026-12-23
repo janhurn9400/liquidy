@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.geometry.Rect
@@ -450,6 +451,14 @@ fun NotificationCenter(
     val shuffled = LockWallpapers.shuffleKey(lockId, lockVariant)
     val lockWall = remember(lockId, lockVariant, shuffled, screenW, screenH) { LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt()) }
     val homeWall = wallpaper
+    // Depth Effect: only a photo has a subject to cut out; the compact clock is too small to stand behind anything
+    val depthPhoto = lockWall?.takeIf { io.github.janhurn9400.liquidy.data.LockStyle.depth && !io.github.janhurn9400.liquidy.data.LockStyle.compact && (lockId.startsWith("photo:") || lockId.startsWith(LockWallpapers.SHUFFLE)) }
+    val subject by androidx.compose.runtime.produceState<ImageBitmap?>(null, depthPhoto) {
+        value = null
+        if (depthPhoto != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            io.github.janhurn9400.liquidy.data.DepthCutout.of(context, depthPhoto.asAndroidBitmap())?.asImageBitmap()
+        }
+    }
     @Suppress("NAME_SHADOWING") val wallpaper = lockWall ?: wallpaper
     LaunchedEffect(Unit) {
         io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context)
@@ -686,6 +695,8 @@ fun NotificationCenter(
                 val pull = ((p() - Motion.ncClockFrom.value) / (Motion.ncClockTo.value - Motion.ncClockFrom.value)).coerceIn(0f, 1f)
                 if (model.editing) 1f else pull
             }
+            // the subject of the photo, exactly where the wallpaper has it, over the clock and under everything else
+            subject?.let { cut -> Canvas(Modifier.fillMaxSize()) { drawImage(cut, Offset(0f, -(p() - 1f) * sheetH), alpha = sheetCover()) } }
             // under the clock the widgets scroll away with it; at the bottom they stay put
             if (!model.editing) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {

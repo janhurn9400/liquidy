@@ -8,6 +8,8 @@ android {
     compileSdk = 37
 
     defaultConfig {
+        // the Depth Effect's model runtime ships native code: phones and the 64-bit emulator, no 32-bit x86
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         applicationId = "io.github.janhurn9400.liquidy"
         // 33: RenderEffect blur (31) + AGSL RuntimeShader (33), see docs/ARCHITECTURE.md
         minSdk = 33
@@ -72,4 +74,5 @@ dependencies {
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.hiddenapibypass)
+    implementation(libs.litert)
 }

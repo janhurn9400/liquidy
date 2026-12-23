@@ -220,6 +220,9 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         GlassCapsule(if (model.adding) "Add" else "Done", Modifier.align(Alignment.TopEnd).padding(end = 20.dp).offset(y = y)) {
             if (model.adding) model.confirmAdd() else model.finishEdit(true, context)
         }
+        // Depth Effect on / off, offered for photos (above the bottom buttons)
+        if (!LockStyle.compact && (LockStyle.wallpaper.startsWith("photo:") || LockStyle.wallpaper.startsWith(LockWallpapers.SHUFFLE))) GlassCapsule(
+            if (LockStyle.depth) "Depth Effect: On" else "Depth Effect: Off", Modifier.align(Alignment.BottomCenter).padding(bottom = DEPTH_BUTTON_BOTTOM.dp)) { LockStyle.depth = !LockStyle.depth }
         // the date gets its own box (20.2 s)
         Box(Modifier.padding(horizontal = NcLayout.editBoxSide.value.dp + 4.dp).offset(y = NcLayout.dateBoxTop.value.dp).fillMaxWidth()
             .height(NcLayout.dateBoxH.value.dp).border(1.5.dp, Color.White.copy(alpha = BOX_LINE), CircleShape)
@@ -643,6 +646,7 @@ private const val GALLERY_FADE_FROM = 0.1f   // gallery progress where the chrom
 private const val GALLERY_FADE_SPAN = 0.45f  // … and is fully there (≈ 0.18 s into the 0.33 s spring)
 private const val GALLERY_CARD_TOP = 127f   // [MEASURED] card top at 28.3 s (874 pt screen)
 private const val BOX_LINE = 0.55f
+private const val DEPTH_BUTTON_BOTTOM = 36   // [ESTIMATED]
 private const val EDIT_BOX_PAD = 14f
 private const val EDIT_BOX_CORNER = 22f
 // Font & Colour face row [MEASURED user's screenshots 11-30, 920 px = 402 pt]

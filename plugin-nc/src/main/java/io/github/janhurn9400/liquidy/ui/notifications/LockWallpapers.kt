@@ -38,7 +38,7 @@ object LockWallpapers {
     private val filters = listOf("Natural", "Mono", "Dim")
     /** Photo Shuffle's variants: how often the photo changes. */
     private val frequencies = listOf("Each Time", "Hourly", "Daily")
-    private const val SHUFFLE = "shuffle:"
+    const val SHUFFLE = "shuffle:"
     private const val SEPARATOR = '|'
     /** Counts the openings, for "Each Time". */
     var opens by androidx.compose.runtime.mutableIntStateOf(0)
