@@ -247,6 +247,10 @@ object StatusOverlay {
     var shadeOpen by mutableStateOf(false)
         private set
 
+    /** Everything that decides whether something shows over apps (`adb shell dumpsys activity service …PowerButtonService`). */
+    fun state(): String = "StatusOverlay host=${host != null} enabled=$enabled phone=$phone locked=$locked shadeOpen=$shadeOpen home=$home " +
+        "foreground=$foreground roomy=${host?.let { roomy(it) }} excluded=${excluded.size} windows: touch=${touch?.isAttachedToWindow} ncTouch=${ncTouch?.isAttachedToWindow}"
+
     /** From TYPE_WINDOW_STATE_CHANGED: the package now in front ([changes] = AccessibilityEvent.contentChangeTypes). */
     fun onForeground(pkg: String?, changes: Int = 0) {
         val s = host ?: return
@@ -254,7 +258,11 @@ object StatusOverlay {
         // System UI: the shade reports "pane appeared" when it opens and "pane disappeared" when it closes (measured in
         // the emulator); after closing, the app below reports itself again
         if (pkg == SYSTEM_UI) {
-            val open = changes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED == 0
+            // only a pane appearing or going says anything about the shade; System UI also reports windows of its own
+            // (status chips, volume, toasts) with neither, and each of those used to hide the island and the pull zones
+            val gone = changes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED != 0
+            val open = !gone && changes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_APPEARED != 0
+            if (!open && !gone) return
             if (open && phone && (ccView != null || ncView != null)) dropShade(s)
             if (open != shadeOpen) { shadeOpen = open; update(s) }
             return
@@ -461,7 +469,7 @@ object StatusOverlay {
             v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
         }
         if (ph) followStatusBar(t, wm)
-        runCatching { wm.addView(t, lp); touch = t }
+        runCatching { wm.addView(t, lp); touch = t }.onFailure { android.util.Log.w("StatusOverlay", "addView touch", it) }
     }
 
     /** Phone style: the zones are exactly as tall as the status bar, so the app's own toolbar below stays reachable. */
@@ -712,7 +720,7 @@ object StatusOverlay {
             v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
         }
         if (ph) followStatusBar(t, wm)
-        runCatching { wm.addView(t, lp); ncTouch = t }
+        runCatching { wm.addView(t, lp); ncTouch = t }.onFailure { android.util.Log.w("StatusOverlay", "addView ncTouch", it) }
     }
 
     private fun openNc(s: AccessibilityService) {

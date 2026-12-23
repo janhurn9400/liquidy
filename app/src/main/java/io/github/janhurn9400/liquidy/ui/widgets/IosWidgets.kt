@@ -141,6 +141,14 @@ private fun tintEffect(plate: Color, glyph: Color): androidx.compose.ui.graphics
 
 @Composable
 private fun IosWidgetContent(type: String, cols: Int, rows: Int, modifier: Modifier, config: String?) {
+    // a widget is a fixed frame: a larger system font would push its lower rows out (seen with the weather's hour row)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+        androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1f))) { IosWidgetBody(type, cols, rows, modifier, config) }
+}
+
+@Composable
+private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier, config: String?) {
     when (type) {
         IosWidgetTypes.WEATHER -> WeatherWidget(cols, rows, modifier, io.github.janhurn9400.liquidy.data.WeatherRepository.Place.decode(config))
         IosWidgetTypes.PHOTOS -> PhotoWidget(modifier, config)

@@ -123,6 +123,9 @@ object IslandOverlay {
 
     fun detach() { scope?.cancel(); scope = null; writes?.dispose(); writes = null; remove(); host = null }
 
+    fun state(): String = "Island host=${host != null} enabled=$enabled covered=$covered running=${running().map { it.kind.name + ":" + it.pkg }} " +
+        "away=${away.size} wanted=${wanted()} window=${view?.isAttachedToWindow}"
+
     fun onConfigChanged() { expandedKey = null; remove(); screenTick++ }
 
     /** What may stand in the island right now: not the app in front, it shows that itself. */

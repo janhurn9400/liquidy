@@ -30,8 +30,21 @@ class PowerButtonService : AccessibilityService() {
     override fun onDestroy() { scope.cancel(); detachAll(); instance = null; super.onDestroy() }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         // only the package and the kind of change are used — never the event's text
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (recent.size >= RECENT) recent.removeFirst()
+            recent.addLast("${android.os.SystemClock.uptimeMillis()} ${event.packageName} ${event.className} changes=${event.contentChangeTypes}")
             StatusOverlay.onForeground(event.packageName?.toString(), event.contentChangeTypes)
+        }
+    }
+
+    /** The last window events, kept in memory only, for [dump]. */
+    private val recent = ArrayDeque<String>()
+
+    override fun dump(fd: java.io.FileDescriptor, writer: java.io.PrintWriter, args: Array<out String>?) {
+        writer.println(StatusOverlay.state())
+        writer.println(io.github.janhurn9400.liquidy.ui.island.IslandOverlay.state())
+        writer.println("notifications=${NotificationStore.items.size} liveActivities=${LiveActivities.all.size} now=${android.os.SystemClock.uptimeMillis()}")
+        recent.forEach { writer.println(it) }
     }
     private fun detachAll() {
         io.github.janhurn9400.liquidy.ui.search.SearchOverApps.detach()
@@ -54,6 +67,7 @@ class PowerButtonService : AccessibilityService() {
     }
 
     companion object {
+        private const val RECENT = 40
         @Volatile private var instance: PowerButtonService? = null
 
         /**
