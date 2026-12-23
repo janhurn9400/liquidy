@@ -17,12 +17,9 @@ import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -151,12 +148,13 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
                         }
                     }
                 } else {
-                    AnimatedContent(selected, transitionSpec = {
-                        if (targetState != null) slideInHorizontally(spring(1f, 380f)) { it } togetherWith slideOutHorizontally(spring(1f, 380f)) { -it / 3 }
-                        else slideInHorizontally(spring(1f, 380f)) { -it / 3 } togetherWith slideOutHorizontally(spring(1f, 380f)) { it }
-                    }, label = "nav", modifier = Modifier.width(Dp(screenW - rightRoom))) { c ->
-                        if (c == null) Box(Modifier.fillMaxSize().background(DETAIL_BG)) { CategoryList(tick, largeTitle = true) { selected = it } }
-                        else Box(Modifier.fillMaxSize().background(DETAIL_BG)) { Detail(c, model, tick, inlineTitle = true) { selected = Category.Permissions } }
+                    // same push as the subpages and setup pages (M-PUSH)
+                    AnimatedContent(selected, transitionSpec = { io.github.janhurn9400.liquidy.ui.welcome.pushTransform(targetState != null) },
+                        label = "nav", modifier = Modifier.width(Dp(screenW - rightRoom))) { c ->
+                        Box(Modifier.fillMaxSize().then(pushDecor(selected != null, DETAIL_BG))) {
+                            if (c == null) CategoryList(tick, largeTitle = true) { selected = it }
+                            else Detail(c, model, tick, inlineTitle = true) { selected = Category.Permissions }
+                        }
                     }
                 }
             }
