@@ -431,6 +431,9 @@ class HomeModel(
         }
     }
 
+    /** The widget added last, with the pages before and after: removing it again brings back what it pushed away. */
+    private var lastAdded: Triple<String, List<List<String>>, List<List<String>>>? = null
+
     /** New widget; returns its ID (for the landing animation). */
     fun addWidget(spec: WidgetSpec, page: Int): String {
         val id = WIDGET_PREFIX + java.util.UUID.randomUUID().toString()
@@ -438,8 +441,10 @@ class HomeModel(
         val p = pages.toMutableList()
         val target = page.coerceIn(0, p.lastIndex.coerceAtLeast(0))
         if (p.isEmpty()) p += emptyList<String>()
+        val before = pages
         p[target] = listOf(id) + p[target]
         pages = GridPlacement.flow(p, ::sizeOf)
+        lastAdded = Triple(id, before, pages)
         save()
         return id
     }
@@ -565,7 +570,10 @@ class HomeModel(
         if (spec.appWidgetId >= 0) onAndroidWidgetRemoved(spec.appWidgetId)
         spec.stack.forEach { if (it.appWidgetId >= 0) onAndroidWidgetRemoved(it.appWidgetId) }
         widgets = widgets - id
-        pages = pagesWithHole(id)
+        // nothing moved since it was added: back to how it was (otherwise its place stays empty)
+        val undo = lastAdded?.takeIf { it.first == id && it.third == pages }
+        lastAdded = null
+        pages = undo?.second ?: pagesWithHole(id)
         pruneEmptyPages()
         today = today - id
         anims.remove(id)

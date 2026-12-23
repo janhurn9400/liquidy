@@ -756,3 +756,4 @@ All dimensions and colours are [ESTIMATED] (design/DesignTokens.kt); nothing was
 Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change), News from the
 Google News RSS feed of the device's language and country, Contacts from the starred entries of the address book.
 Own widgets sit under the home screen's gesture layer, so their tappable parts register in `ui/widgets/WidgetTaps`.
+- Removing a widget right after adding it (nothing moved since) restores the pages, so apps it pushed to the next page come back. A choice for this launcher; not measured on the original.
