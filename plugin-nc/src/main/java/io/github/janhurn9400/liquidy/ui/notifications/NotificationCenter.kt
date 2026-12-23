@@ -459,10 +459,20 @@ fun NotificationCenter(
     val homeWall = wallpaper
     // Depth Effect: only a photo has a subject to cut out; the compact clock is too small to stand behind anything
     val depthPhoto = lockWall?.takeIf { io.github.janhurn9400.liquidy.data.LockStyle.depth && !io.github.janhurn9400.liquidy.data.LockStyle.compact && (lockId.startsWith("photo:") || lockId.startsWith(LockWallpapers.SHUFFLE)) }
-    val subject by androidx.compose.runtime.produceState<ImageBitmap?>(null, depthPhoto) {
+    val cutout by androidx.compose.runtime.produceState<ImageBitmap?>(null, depthPhoto) {
         value = null
         if (depthPhoto != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             io.github.janhurn9400.liquidy.data.DepthCutout.of(context, depthPhoto.asAndroidBitmap())?.asImageBitmap()
+        }
+    }
+    // Depth Effect steps back when the subject would hide too much of the time
+    val subject = remember(cutout, io.github.janhurn9400.liquidy.data.LockStyle.height, io.github.janhurn9400.liquidy.data.LockStyle.font) {
+        cutout?.takeIf {
+            val lock = io.github.janhurn9400.liquidy.data.LockStyle
+            val w = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
+            val top = NcLayout.clockTop.value * density
+            io.github.janhurn9400.liquidy.data.DepthCutout.coverage(it.asAndroidBitmap(), ((screenW - w) / 2).toInt(), top.toInt(), ((screenW + w) / 2).toInt(),
+                (top + NcLayout.clockHeight.value * density * lock.heightFor(lock.font, lock.height)).toInt()) <= io.github.janhurn9400.liquidy.data.DepthCutout.MAX_CLOCK_COVER
         }
     }
     @Suppress("NAME_SHADOWING") val wallpaper = lockWall ?: wallpaper

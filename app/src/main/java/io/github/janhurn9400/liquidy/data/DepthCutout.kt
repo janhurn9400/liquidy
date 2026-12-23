@@ -57,6 +57,18 @@ object DepthCutout {
         }
     }
 
+    /** Most of the clock that the subject may hide; past that the time could not be read [ESTIMATED]. */
+    const val MAX_CLOCK_COVER = 0.5f
+
+    /** Share of the given area (the clock's) that the cut-out subject covers, 0…1. */
+    fun coverage(cut: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Float {
+        val l = left.coerceIn(0, cut.width); val r = right.coerceIn(l, cut.width)
+        val t = top.coerceIn(0, cut.height); val b = bottom.coerceIn(t, cut.height)
+        if (r == l || b == t) return 0f
+        val px = IntArray((r - l) * (b - t)).also { cut.getPixels(it, 0, r - l, l, t, r - l, b - t) }
+        return px.count { (it ushr 24) > 127 } / px.size.toFloat()
+    }
+
     /** [photo] with the mask (a square grid stretched over it) as its alpha, edges following the photo. */
     fun compose(photo: Bitmap, mask: FloatArray): Bitmap? {
         val share = mask.count { it > 0.5f } / mask.size.toFloat()
