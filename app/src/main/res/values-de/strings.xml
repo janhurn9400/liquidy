@@ -610,4 +610,18 @@
     <string name="settings_summary_remove">Entfernen</string>
     <string name="settings_summary_apps">Apps in der Übersicht</string>
     <string name="photos_use">%1$d Fotos verwenden</string>
+    <string name="standby_name">Liquidy StandBy</string>
+    <string name="cc_dnd">Nicht stören</string>
+    <string name="cc_focus_hour">1 Stunde lang</string>
+    <string name="cc_focus_evening">Bis heute Abend</string>
+    <string name="cc_focus_settings">Fokus-Einstellungen</string>
+    <string name="cc_torch_bright">Hell</string>
+    <string name="cc_torch_medium">Mittel</string>
+    <string name="cc_torch_low">Schwach</string>
+    <string name="cc_minutes">%1$d Min.</string>
+    <string name="cc_photo">Foto aufnehmen</string>
+    <string name="cc_video">Video aufnehmen</string>
+    <string name="widget_screen_time">Bildschirmzeit</string>
+    <string name="widget_screen_time_desc">Deine Zeit in Apps heute.</string>
+    <string name="widget_screen_time_access">Tippen, um Nutzungszugriff zu erlauben</string>
 </resources>

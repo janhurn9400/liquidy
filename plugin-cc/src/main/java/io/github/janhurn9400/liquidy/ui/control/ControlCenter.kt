@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -230,6 +231,7 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
 
     override fun hide(velocity: Float) {
         open = false
+        menu = null
         revealTo(false, closing = true)
         unfoldTo(false)
         // edit chrome (− badges, gallery) fades with the closing sheet instead of popping off while it still moves
@@ -246,8 +248,12 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
         releaseFollow(velocity)
     }
 
+    /** The options a held control offers ([CcMenu]). */
+    var menu by mutableStateOf<CcMenu?>(null)
+
     /** Back/home: the gallery closes first, then edit mode, a big module, then the Control Center. */
     override fun back() { when {
+        menu != null -> menu = null
         gallery -> closeGallery()
         editing -> exitEdit()
         expanded != null && expand.targetValue == 1f -> collapse()
@@ -595,6 +601,75 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
     }
     if (model.editing || model.edit.value > 0.001f) AddControlButton(model, grid, screenPt)
     if (model.gallery || model.galleryAmount.value > 0.001f) Gallery(context, model, wPt, screenPt, density)
+    model.menu?.let { MenuCard(it) { model.menu = null } }
+}
+
+// ── options of a held control ───────────────────────────────────────────────────────
+
+class CcMenu(val title: String, val rows: List<CcMenuRow>)
+class CcMenuRow(val label: String, val checked: Boolean = false, val run: () -> Unit)
+
+/** A glass card in the middle over a dimmed Control Center; a tap on a row or beside the card closes it. */
+@Composable
+private fun MenuCard(menu: CcMenu, onClose: () -> Unit) {
+    val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(none, null, onClick = onClose),
+        contentAlignment = Alignment.Center) {
+        val shape = RoundedCornerShape(DesignTokens.ccCorner.dp)
+        androidx.compose.foundation.layout.Column(Modifier.width(MENU_W.dp).clip(shape).background(MENU_FILL)) {
+            BasicText(menu.title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f)))
+            menu.rows.forEach { row ->
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.15f)))
+                Row(Modifier.fillMaxWidth().height(52.dp).clickable { onClose(); row.run() }.padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(row.label, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
+                    if (row.checked) BasicText("✓", style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
+                }
+            }
+        }
+    }
+}
+
+private const val MENU_W = 270f
+private val MENU_FILL = Color(0xF22C2C2E)
+
+/** What holding the control [id] offers; null = nothing to choose. */
+private fun menuFor(context: Context, model: ControlCenterModel, id: String): CcMenu? {
+    val c = SystemControls
+    val timers = io.github.janhurn9400.liquidy.data.FocusTimer
+    fun text(r: Int) = context.getString(r)
+    fun open(i: Intent) { launch(context, i); model.hide() }
+    return when (id) {
+        "focus" -> {
+            fun on(until: Long?) {
+                if (!c.dnd.value) c.toggleDnd(context)
+                timers.cancel(context)
+                if (until != null && c.dnd.value) timers.schedule(context, until)
+            }
+            CcMenu(text(R.string.cc_focus), listOfNotNull(
+                CcMenuRow(text(R.string.cc_dnd), c.dnd.value) { if (c.dnd.value) { timers.cancel(context); c.toggleDnd(context) } else on(null) },
+                CcMenuRow(text(R.string.cc_focus_hour)) { on(System.currentTimeMillis() + 3_600_000L) },
+                timers.evening()?.let { at -> CcMenuRow(text(R.string.cc_focus_evening)) { on(at) } },
+                CcMenuRow(text(R.string.cc_focus_settings)) { open(Intent(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)) },
+            ))
+        }
+        "torch" -> c.torchLevels(context).takeIf { it > 1 }?.let { max ->
+            CcMenu(text(R.string.cc_torch), listOf(R.string.cc_torch_bright to max, R.string.cc_torch_medium to (max + 1) / 2, R.string.cc_torch_low to 1)
+                .map { (label, level) -> CcMenuRow(text(label)) { c.torchAt(context, level) } })
+        }
+        "timer" -> CcMenu(text(R.string.cc_timer), listOf(1, 5, 10, 30, 60).map { minutes ->
+            CcMenuRow(context.getString(R.string.cc_minutes, minutes)) {
+                launch(context, Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true))
+            }
+        })
+        "camera" -> CcMenu(text(R.string.cc_camera), listOf(
+            CcMenuRow(text(R.string.cc_photo)) { open(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
+            CcMenuRow(text(R.string.cc_video)) { open(Intent(android.provider.MediaStore.INTENT_ACTION_VIDEO_CAMERA)) },
+        ))
+        else -> null
+    }
 }
 
 // ── compact page ─────────────────────────────────────────────────────────────────────
@@ -706,6 +781,9 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
     fun big(m: CcExpand) { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); model.expandModule(m) }
     fun vis(m: CcExpand) = if (model.expanded == m) Modifier.graphicsLayer { alpha = 0f } else Modifier
     val full = Modifier.fillMaxSize()
+    fun held(control: String): () -> Unit = {
+        menuFor(context, model, control)?.let { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); model.menu = it }
+    }
     when (id) {
         "connectivity" -> Box(full.then(vis(CcExpand.Connectivity))) { ConnectivityCompact(context) { big(CcExpand.Connectivity) } }
         "media" -> Box(full.then(vis(CcExpand.Media)).ccGlassPress(RoundedCornerShape(DesignTokens.ccCorner.dp), onTap = {}, onLong = { big(CcExpand.Media) })) { MediaCompact() }
@@ -713,11 +791,12 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
             onLong = { big(CcExpand.Volume) }) { v -> c.setVolume(context, v) }
         "brightness" -> Slider(full.then(vis(CcExpand.Brightness)), c.brightness.floatValue, Icons.sun, YELLOW,
             onLong = { big(CcExpand.Brightness) }) { v -> c.setBrightness(context, v) }
-        "focus" -> if (w == 2 && h == 1) FocusModule(full, c.dnd.value) { c.toggleDnd(context) }
-            else ControlModule(full, g, CcIcon.Vector(Icons.moon), stringResource(R.string.cc_focus), c.dnd.value, PURPLE) { c.toggleDnd(context) }
+        "focus" -> if (w == 2 && h == 1) FocusModule(full, c.dnd.value, held("focus")) { c.toggleDnd(context) }
+            else ControlModule(full, g, CcIcon.Vector(Icons.moon), stringResource(R.string.cc_focus), c.dnd.value, PURPLE, held("focus")) { c.toggleDnd(context) }
         else -> {
             val b = builtIn(id)
-            if (b != null) ControlModule(full, g, CcIcon.Vector(b.icon()), stringResource(b.label), b.on(), b.active) { b.tap(context) }
+            if (b != null) ControlModule(full, g, CcIcon.Vector(b.icon()), stringResource(b.label), b.on(), b.active,
+                held(id).takeIf { id in HELD }) { b.tap(context) }
             else {
                 val t = remember(id) { io.github.janhurn9400.liquidy.data.QsTiles.find(context, id) }
                 if (t != null) ControlModule(full, g, CcIcon.Bitmap(t.icon), t.label, false, Color.Black) {
@@ -749,6 +828,9 @@ private fun builtIn(id: String): BuiltIn? {
         else -> null
     }
 }
+
+/** Controls that offer more when held. */
+private val HELD = setOf("torch", "timer", "camera")
 
 /** Label and glyph of any control for the gallery (built-ins only; Android tiles carry their own). */
 private fun builtInGlyph(id: String): Pair<Int, Path>? = when (id) {
@@ -788,7 +870,8 @@ private enum class CcKind(val cols: Int, val rows: Int) { Round(1, 1), Wide(2, 1
  * sharp on a size, most blurred halfway, where the text layout swaps unseen.
  */
 @Composable
-private fun ControlModule(m: Modifier, g: CcGrid, icon: CcIcon, label: String, on: Boolean, active: Color, tap: () -> Unit) {
+private fun ControlModule(m: Modifier, g: CcGrid, icon: CcIcon, label: String, on: Boolean, active: Color,
+                          held: (() -> Unit)? = null, tap: () -> Unit) {
     val fill = if (on) Color.White else Color.White.copy(alpha = DesignTokens.ccFill.value)
     val glyphColor = if (on) active else Color.White
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -808,7 +891,7 @@ private fun ControlModule(m: Modifier, g: CcGrid, icon: CcIcon, label: String, o
     Box(m.layout { meas, c ->
         boxW = c.maxWidth / density; boxH = c.maxHeight / density
         val p = meas.measure(c); layout(p.width, p.height) { p.place(0, 0) }
-    }.ccGlassPress(RoundedCornerShape(radius.dp), fill, onTap = tap)) {
+    }.ccGlassPress(RoundedCornerShape(radius.dp), fill, onTap = tap, onLong = held)) {
         // the glyph: same size and place as on the 1×1 tile, whatever the size
         // requiredSize: never squeezed with the tile when it's pushed below 1×1
         CcGlyph(Modifier.requiredSize(g.cell.dp), icon, glyphColor, CcLayout.MODULE_GLYPH_SHARE)
@@ -1212,11 +1295,13 @@ private fun ConnectivityCompact(context: Context, onLong: () -> Unit) {
 @Composable
 private fun MediaCompact() {
     val media = SystemControls.media.value
+    val context = LocalContext.current
     val inset = DesignTokens.ccInnerInset.value
     Box(Modifier.fillMaxSize()) {
         // output button top right like the original
         Glyph(Modifier.align(Alignment.TopEnd).padding(top = inset.dp, end = inset.dp).size(34.dp).clip(CircleShape)
-            .background(Color.White.copy(alpha = DesignTokens.ccFill.value)), Icons.output, Color.White, 0.5f)
+            .background(Color.White.copy(alpha = DesignTokens.ccFill.value)).ccPress(onTap = { SystemControls.openOutput(context) }),
+            Icons.output, Color.White, 0.5f)
         // nothing to play: no empty artwork box, the words centred over the buttons like the original
         val idle = media?.title.isNullOrEmpty() && media?.art == null
         Column(Modifier.fillMaxSize().padding(inset.dp), horizontalAlignment = if (idle) Alignment.CenterHorizontally else Alignment.Start) {
@@ -1257,8 +1342,8 @@ private fun RoundToggle(m: Modifier, icon: Path, on: Boolean, activeGlyph: Color
 }
 
 @Composable
-private fun FocusModule(m: Modifier, on: Boolean, tap: () -> Unit) {
-    Box(m.ccGlassPress(CircleShape, if (on) Color.White else Color.White.copy(alpha = DesignTokens.ccFill.value), onTap = tap)) {
+private fun FocusModule(m: Modifier, on: Boolean, held: () -> Unit, tap: () -> Unit) {
+    Box(m.ccGlassPress(CircleShape, if (on) Color.White else Color.White.copy(alpha = DesignTokens.ccFill.value), onTap = tap, onLong = held)) {
         Row(Modifier.fillMaxSize().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Glyph(Modifier.size(38.dp).clip(CircleShape).background(if (on) PURPLE else Color.White.copy(alpha = 0.9f)), Icons.moon, if (on) Color.White else PURPLE, 0.6f)
             Spacer(Modifier.size(10.dp))
@@ -1500,7 +1585,7 @@ private fun MediaBig(context: Context) {
         }
         Spacer(Modifier.height(22.dp))
         Row(Modifier.align(Alignment.CenterHorizontally).height(32.dp).ccGlassPress(CircleShape, Color.White.copy(alpha = DesignTokens.ccFill.value),
-                onTap = { launch(context, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }, plain = true).padding(horizontal = 14.dp),
+                onTap = { SystemControls.openOutput(context) }, plain = true).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Glyph(Modifier.size(16.dp), Icons.output, Color.White, 1f)
             Spacer(Modifier.width(6.dp))

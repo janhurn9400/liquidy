@@ -716,3 +716,9 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 ## Phones larger than 402 × 874 pt
 
 - Seen on a Pixel 9 Pro (427 × 952 dp): the grid stuck to the left with a wider right margin, because columns and rows had fixed positions. Columns now spread so both side margins stay equal (up to 60 pt extra), rows spread by up to 12 pt each; widgets follow. Icons keep their size [ESTIMATED from the original's larger models].
+
+## Finishing
+
+- Holding Focus, Flashlight, Timer or Camera in the Control Center offers choices, as a card in the middle (the original grows the control itself). Focus: Do Not Disturb, one hour, until 19:00 (FocusTimer switches it off; Android may be a few minutes late). Android does not let an app list or switch other modes.
+- The output button opens Android's output switcher (Android 14+), else the volume panel.
+- Screen Time widget: today's time from usage events. StandBy: an Android screen saver (Settings › Display › Screen saver), clock and date, red 22:00–6:00 [ESTIMATED]; the original's swipeable pages are not built.

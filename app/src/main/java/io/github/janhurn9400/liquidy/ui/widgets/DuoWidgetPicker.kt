@@ -269,6 +269,9 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     val m = androidx.compose.ui.graphics.Path().apply { moveTo(s * 0.24f, s * 0.7f); lineTo(s * 0.44f, s * 0.48f); lineTo(s * 0.56f, s * 0.6f); lineTo(s * 0.64f, s * 0.52f); lineTo(s * 0.76f, s * 0.7f); close() }
                     drawPath(m, Color(0xFF34C759))
                 }
+                IosWidgetTypes.SCREEN_TIME -> listOf(0.3f, 0.5f, 0.38f).forEachIndexed { i, h -> // three bars
+                    drawRoundRect(Color(0xFF5E5CE6), Offset(s * (0.24f + 0.2f * i), s * (0.74f - h)), Size(s * 0.13f, s * h), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
+                }
                 else -> { // calendar: red header bar + day number
                     drawRect(Color(0xFFFF3B30), Offset.Zero, Size(s, s * 0.28f))
                     drawCircle(Color(0xFF1C1C1E), s * 0.05f, Offset(s * 0.35f, s * 0.6f))
@@ -385,6 +388,7 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     IosWidgetTypes.WEATHER -> stringResource(R.string.widget_weather_long)
     IosWidgetTypes.PHOTOS -> stringResource(R.string.widget_photos_long)
     IosWidgetTypes.REMINDERS -> stringResource(R.string.widget_reminders_long)
+    IosWidgetTypes.SCREEN_TIME -> stringResource(R.string.widget_screen_time)
     else -> e.subtitle
 }
 

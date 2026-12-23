@@ -3,6 +3,8 @@ package io.github.janhurn9400.liquidy.ui.widgets
 import androidx.compose.ui.text.drawText
 import android.Manifest
 import android.content.Context
+import io.github.janhurn9400.liquidy.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -61,7 +63,8 @@ object IosWidgetTypes {
     const val WEATHER = "ios:weather"
     const val PHOTOS = "ios:photos"
     const val REMINDERS = "ios:reminders"
-    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS)
+    const val SCREEN_TIME = "ios:screentime"
+    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
     val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
 }
@@ -76,6 +79,8 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
         IosWidgetTypes.CLOCK -> context.packageManager.resolveActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)
             ?.activityInfo?.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
             ?: Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+        IosWidgetTypes.SCREEN_TIME -> Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            .takeIf { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) == null } ?: Intent("android.settings.DIGITAL_WELLBEING_SETTINGS")
         IosWidgetTypes.PHOTOS -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
         else -> return
     }
@@ -143,6 +148,7 @@ private fun IosWidgetContent(type: String, cols: Int, rows: Int, modifier: Modif
         IosWidgetTypes.CLOCK -> ClockWidget(modifier, io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config))
         IosWidgetTypes.CALENDAR -> if (rows >= 4) CalendarList(rows, modifier, config) else CalendarWidget(cols, modifier, config)
         IosWidgetTypes.BATTERY -> BatteryWidget(modifier)
+        IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }
 }
@@ -376,6 +382,35 @@ private fun BatteryWidget(modifier: Modifier) {
                 androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = Stroke(sw, cap = StrokeCap.Round))
         }
         BasicText("$level %", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = Color.White))
+    }
+}
+
+/** Today's time in apps; the wide one names the three most used. Without "Usage access" it says so (tap opens it). */
+@Composable
+private fun ScreenTimeWidget(cols: Int, modifier: Modifier) {
+    val context = LocalContext.current
+    val day by produceState<io.github.janhurn9400.liquidy.data.ScreenTime.Day?>(null) {
+        while (true) { value = withContext(Dispatchers.Default) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) }; delay(60_000) }
+    }
+    val tinted = LocalWidgetTinted.current
+    val ink = if (tinted) Color.White else Color.Black
+    Row(modifier.background(widgetBackground(Color.White)).padding(WIDGET_PAD.dp)) {
+        Column(Modifier.weight(1f)) {
+            BasicText(stringResource(R.string.widget_screen_time), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp, color = ink.copy(alpha = 0.55f)), maxLines = 1)
+            BasicText(day?.let { io.github.janhurn9400.liquidy.data.ScreenTime.text(it.total) } ?: stringResource(R.string.widget_screen_time_access),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = if (day == null) 14.sp else 30.sp, color = ink))
+        }
+        if (cols >= 4) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            day?.top?.forEach { (name, ms) ->
+                Row {
+                    BasicText(name, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = ink), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    BasicText(io.github.janhurn9400.liquidy.data.ScreenTime.text(ms),
+                        style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = ink.copy(alpha = 0.55f)))
+                }
+            }
+        }
     }
 }
 

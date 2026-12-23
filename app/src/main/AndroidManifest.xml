@@ -56,6 +56,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- with our own status bar: pulling down from the top left opens Android's notifications -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- own status bar: Wi-Fi signal of the active network -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Weather widget: Open-Meteo + coarse location -->
@@ -134,6 +135,18 @@
         </service>
         <!-- In-app update: PackageInstaller result (confirmation dialog / outcome), see data/AppUpdater -->
         <receiver android:name=".data.InstallResultReceiver" android:exported="false" />
+        <receiver android:name=".data.FocusTimer$Receiver" android:exported="false" />
+        <!-- StandBy: Android's screen saver -->
+        <service
+            android:name=".data.StandByService"
+            android:exported="true"
+            android:label="@string/standby_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
         <!-- Debug test: quick reply target for the Notification Center's test notification -->
         <receiver android:name=".data.TestNotifications" android:exported="false" />
         <!-- Bug report screen recording + the invisible step that opens the GitHub issue after stopping -->

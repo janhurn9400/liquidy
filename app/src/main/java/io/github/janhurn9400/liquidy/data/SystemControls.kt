@@ -216,6 +216,24 @@ object SystemControls {
         else openSystem(c, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
     }
 
+    /** Android's output switcher (14+), else the volume panel. */
+    fun openOutput(c: Context) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            runCatching { android.media.MediaRouter2.getInstance(c).showSystemOutputSwitcher() }.getOrDefault(false)) return
+        openSystem(c, Settings.Panel.ACTION_VOLUME)
+    }
+
+    /** How many brightness steps the flashlight has (1 = only on / off). */
+    fun torchLevels(c: Context): Int = torchId?.let { id ->
+        runCatching { c.getSystemService(CameraManager::class.java)?.getCameraCharacteristics(id)?.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) }.getOrNull()
+    } ?: 1
+
+    fun torchAt(c: Context, level: Int) {
+        val id = torchId ?: return
+        runCatching { c.getSystemService(CameraManager::class.java)?.turnOnTorchWithStrengthLevel(id, level.coerceAtLeast(1)) }
+            .onSuccess { torch.value = true }
+    }
+
     fun toggleSilent(c: Context) {
         val on = !silent.value
         val am = c.getSystemService(AudioManager::class.java)

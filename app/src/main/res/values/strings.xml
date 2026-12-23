@@ -610,4 +610,18 @@
     <string name="settings_summary_remove">Remove</string>
     <string name="settings_summary_apps">Apps in Summary</string>
     <string name="photos_use">Use %1$d Photos</string>
+    <string name="standby_name">Liquidy StandBy</string>
+    <string name="cc_dnd">Do Not Disturb</string>
+    <string name="cc_focus_hour">For 1 Hour</string>
+    <string name="cc_focus_evening">Until This Evening</string>
+    <string name="cc_focus_settings">Focus Settings</string>
+    <string name="cc_torch_bright">Bright</string>
+    <string name="cc_torch_medium">Medium</string>
+    <string name="cc_torch_low">Low</string>
+    <string name="cc_minutes">%1$d min</string>
+    <string name="cc_photo">Take Photo</string>
+    <string name="cc_video">Record Video</string>
+    <string name="widget_screen_time">Screen Time</string>
+    <string name="widget_screen_time_desc">Your time in apps today.</string>
+    <string name="widget_screen_time_access">Tap to allow Usage access</string>
 </resources>

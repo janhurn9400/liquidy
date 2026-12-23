@@ -110,6 +110,7 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit) {
             Triple(R.string.widget_weather, R.string.widget_weather_desc, IosWidgetTypes.WEATHER),
             Triple(R.string.widget_photos, R.string.widget_photos_desc, IosWidgetTypes.PHOTOS),
             Triple(R.string.widget_reminders, R.string.widget_reminders_desc, IosWidgetTypes.REMINDERS),
+            Triple(R.string.widget_screen_time, R.string.widget_screen_time_desc, IosWidgetTypes.SCREEN_TIME),
         ).flatMap { (title, desc, type) ->
             (if (type in IosWidgetTypes.extraLarge) WIDGET_SIZES + WIDGET_XL else WIDGET_SIZES).map { (c, r) -> PickerEntry(context.getString(title), context.getString(desc), c, r, type) }
         }
