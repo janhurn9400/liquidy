@@ -1153,7 +1153,8 @@ private fun StatusRow(m: Modifier) {
             if (c.wifiConnected.value) { Spacer(Modifier.width(6.dp)); Glyph(Modifier.size(16.dp), Icons.wifi, Color.White, 1f) }
         }
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("${c.batteryPercent.value} %", style = style)
+            // the language decides whether there is a space before the sign
+            BasicText(java.text.NumberFormat.getPercentInstance().format(c.batteryPercent.value / 100.0), style = style)
             Spacer(Modifier.width(6.dp))
             Canvas(Modifier.size(25.dp, 12.dp)) {
                 val body = Size(size.width - 2.5f * density, size.height)
@@ -1165,6 +1166,16 @@ private fun StatusRow(m: Modifier) {
                     androidx.compose.ui.geometry.CornerRadius(2f * density))
                 drawRoundRect(Color.White.copy(alpha = 0.4f), Offset(body.width + 0.8f * density, size.height * 0.33f), Size(1.6f * density, size.height * 0.34f),
                     androidx.compose.ui.geometry.CornerRadius(1f * density))
+                if (c.charging.value) {
+                    // the bolt in the middle of the cell, with a dark edge so it reads on the green fill and on the empty part
+                    val h = size.height * 1.15f; val w = h * 0.55f; val x = (body.width - w) / 2; val y = (size.height - h) / 2
+                    val bolt = Path().apply {
+                        moveTo(x + w * 0.65f, y); lineTo(x, y + h * 0.58f); lineTo(x + w * 0.45f, y + h * 0.58f)
+                        lineTo(x + w * 0.35f, y + h); lineTo(x + w, y + h * 0.42f); lineTo(x + w * 0.55f, y + h * 0.42f); close()
+                    }
+                    drawPath(bolt, Color.Black.copy(alpha = 0.55f), style = Stroke(1.6f * density))
+                    drawPath(bolt, Color.White)
+                }
             }
         }
     }
@@ -1206,13 +1217,15 @@ private fun MediaCompact() {
         // output button top right like the original
         Glyph(Modifier.align(Alignment.TopEnd).padding(top = inset.dp, end = inset.dp).size(34.dp).clip(CircleShape)
             .background(Color.White.copy(alpha = DesignTokens.ccFill.value)), Icons.output, Color.White, 0.5f)
-        Column(Modifier.fillMaxSize().padding(inset.dp)) {
-            Artwork(media, DesignTokens.ccArt.value)
+        // nothing to play: no empty artwork box, the words centred over the buttons like the original
+        val idle = media?.title.isNullOrEmpty() && media?.art == null
+        Column(Modifier.fillMaxSize().padding(inset.dp), horizontalAlignment = if (idle) Alignment.CenterHorizontally else Alignment.Start) {
+            if (!idle) Artwork(media, DesignTokens.ccArt.value)
             Spacer(Modifier.weight(1f))
             val title = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White)
             BasicText(media?.title?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.cc_not_playing), style = title, maxLines = 1, softWrap = false)
-            BasicText(media?.artist.orEmpty(), style = title.copy(fontWeight = FontWeight.Normal, color = Color.White.copy(alpha = 0.55f)), maxLines = 1, softWrap = false)
-            Spacer(Modifier.size(6.dp))
+            if (!idle) BasicText(media?.artist.orEmpty(), style = title.copy(fontWeight = FontWeight.Normal, color = Color.White.copy(alpha = 0.55f)), maxLines = 1, softWrap = false)
+            Spacer(Modifier.size(if (idle) 18.dp else 6.dp))
             TransportRow(media, 26f)
         }
     }

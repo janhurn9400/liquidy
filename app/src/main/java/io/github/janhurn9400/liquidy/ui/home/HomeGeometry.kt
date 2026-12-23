@@ -87,8 +87,18 @@ class HomeGeometry(
     val duoDotsHomeX: Float get() = px(openCenter)
     val duoDotsTodayX: Float get() = px(rightGridCenter)
 
-    private val colPitch get() = if (unfolded) openColPitch else if (duo) DUO_COL_PITCH else DesignTokens.gridColPitch.value
-    private val rowPitch get() = if (duo) DUO_ROW_PITCH else DesignTokens.gridRowPitch.value
+    // Phones wider or taller than the measured 402 × 874 pt (e.g. Pixel 9 Pro, 427 × 952): the columns spread so both
+    // side margins stay equal and the rows spread a little, as the original does on its larger models. Icons keep
+    // their size; on very wide screens the grid stops growing and stays centred.
+    private val widthExtra get() = width / density - PHONE_W
+    private val columnsExtra get() = widthExtra.coerceIn(-PHONE_MAX_NARROWER, PHONE_MAX_WIDER)
+    private val rowExtra get() = ((height / density - PHONE_H) / DesignTokens.GRID_ROWS).coerceIn(0f, PHONE_MAX_ROW_EXTRA)
+    private val phoneLeft get() = DesignTokens.gridSide.value + (widthExtra - columnsExtra) / 2
+    private val phoneColPitch get() = DesignTokens.gridColPitch.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
+    private val phoneRowPitch get() = DesignTokens.gridRowPitch.value + rowExtra
+
+    private val colPitch get() = if (unfolded) openColPitch else if (duo) DUO_COL_PITCH else phoneColPitch
+    private val rowPitch get() = if (duo) DUO_ROW_PITCH else phoneRowPitch
     // Taller than the Duo (unfolded or folded) (e.g. Z Fold after matching the width, design/UiScale): grid vertically
     // centred in the extra space instead of sticking to the top
     private val row0 get() = DUO_ROW0 + ((height / density - if (unfolded) DUO_HEIGHT_PT else DUO_FOLDED_HEIGHT_PT) / 2f).coerceAtLeast(0f)
@@ -106,8 +116,8 @@ class HomeGeometry(
         val row = slot / DesignTokens.GRID_COLUMNS
         if (duo) return Offset(px(firstColCenter + colPitch * col) - icon / 2, px(row0 + rowPitch * row) - icon / 2)
         return Offset(
-            px(DesignTokens.gridSide.value + DesignTokens.gridColPitch.value * col),
-            px(DesignTokens.gridTop.value + DesignTokens.gridRowPitch.value * row),
+            px(phoneLeft + phoneColPitch * col),
+            px(DesignTokens.gridTop.value + phoneRowPitch * row),
         )
     }
 
@@ -118,9 +128,9 @@ class HomeGeometry(
             val r = ((center.y - px(row0)) / px(rowPitch)).roundToInt().coerceIn(0, DesignTokens.GRID_ROWS - 1)
             return (r * DesignTokens.GRID_COLUMNS + c).coerceAtMost(count)
         }
-        val col = ((center.x - px(DesignTokens.gridSide.value) - icon / 2) / px(DesignTokens.gridColPitch.value))
+        val col = ((center.x - px(phoneLeft) - icon / 2) / px(phoneColPitch))
             .roundToInt().coerceIn(0, DesignTokens.GRID_COLUMNS - 1)
-        val row = ((center.y - px(DesignTokens.gridTop.value) - icon / 2) / px(DesignTokens.gridRowPitch.value))
+        val row = ((center.y - px(DesignTokens.gridTop.value) - icon / 2) / px(phoneRowPitch))
             .roundToInt().coerceIn(0, DesignTokens.GRID_ROWS - 1)
         return (row * DesignTokens.GRID_COLUMNS + col).coerceAtMost(count)
     }
@@ -140,8 +150,8 @@ class HomeGeometry(
             val h = small + (rows - 2).coerceAtLeast(0) * rowPitch
             return Size(px(w), px(h))
         }
-        val w = if (cols >= 4) DesignTokens.widgetWide.value else DesignTokens.widgetSmall.value
-        val h = DesignTokens.widgetSmall.value + (rows - 2).coerceAtLeast(0) * DesignTokens.gridRowPitch.value
+        val w = if (cols >= 4) DesignTokens.widgetWide.value + columnsExtra else DesignTokens.widgetSmall.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
+        val h = DesignTokens.widgetSmall.value + rowExtra + (rows - 2).coerceAtLeast(0) * phoneRowPitch
         return Size(px(w), px(h))
     }
 
@@ -286,6 +296,11 @@ class HomeGeometry(
 private const val DOCK_ABOVE_NAV = 8f // pt gap between dock and gesture bar area [ESTIMATED]
 
 // iPhone Duo dimensions [MEASURED] Device Hub recordings 10-08 21:28/21:29 (simulator iPhone Duo, iOS 27.1; 0.634 pt/px)
+private const val PHONE_W = 402f
+private const val PHONE_H = 874f
+private const val PHONE_MAX_WIDER = 60f        // columns stop spreading there [ESTIMATED]
+private const val PHONE_MAX_NARROWER = 24f
+private const val PHONE_MAX_ROW_EXTRA = 12f    // ≈ the original's row spread on its largest phone [ESTIMATED]
 private const val DUO_CONTENT_CENTER = 0.4803f // grid centre ÷ dock column centre (434 / 904 pt)
 private const val DUO_STRIDE_SHARE = 0.4176f   // grid distance ÷ width (397 / 951 pt)
 private const val DUO_SIDE_SHARE = 0.4711f     // Today/App Library per page ÷ width (448 / 951 pt)

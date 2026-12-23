@@ -712,3 +712,7 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 - Photo Shuffle: chosen photos; changes each opening, hourly or daily. The original also changes on tap; not built.
 - Focus link: one Lock Screen, shown while Do Not Disturb is on (Android's counterpart of a Focus); the earlier one comes back afterwards.
 - Depth Effect (subject in front of the clock) is not built: it needs on-device subject segmentation, which Android does not ship without an extra library.
+
+## Phones larger than 402 × 874 pt
+
+- Seen on a Pixel 9 Pro (427 × 952 dp): the grid stuck to the left with a wider right margin, because columns and rows had fixed positions. Columns now spread so both side margins stay equal (up to 60 pt extra), rows spread by up to 12 pt each; widgets follow. Icons keep their size [ESTIMATED from the original's larger models].
