@@ -712,7 +712,7 @@ fun NotificationCenter(
                 if (model.editing) 1f else pull
             }
             // the subject of the photo, exactly where the wallpaper has it, over the clock and under everything else
-            subject?.let { cut -> Canvas(Modifier.fillMaxSize()) { drawImage(cut, Offset(0f, -(p() - 1f) * sheetH), alpha = sheetCover()) } }
+            subject?.let { cut -> SpatialSubject(cut, model.open, density, { -(p() - 1f) * sheetH }, sheetCover) }
             // under the clock the widgets scroll away with it; at the bottom they stay put
             if (!model.editing) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {
@@ -791,6 +791,25 @@ fun NotificationCenter(
     LockSheets(model)
     }
     }
+}
+
+/** The cut-out subject in front of the clock; tilting the phone moves it a little (a two-layer "spatial" photo). */
+@Composable
+private fun SpatialSubject(cut: ImageBitmap, listening: Boolean, density: Float, top: () -> Float, alpha: () -> Float) {
+    val context = LocalContext.current
+    var tilt by remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
+    androidx.compose.runtime.DisposableEffect(listening) {
+        val parallax = io.github.janhurn9400.liquidy.data.TiltParallax(context) { x, y -> tilt = Offset(x, y) }
+        if (listening) parallax.start()
+        onDispose { parallax.stop() }
+    }
+    val spatial = io.github.janhurn9400.liquidy.design.SpatialLayout
+    Canvas(Modifier.fillMaxSize().graphicsLayer {
+        scaleX = spatial.scale; scaleY = spatial.scale
+        // the side tilted away comes towards you: the near layer slides against the far one
+        translationX = -tilt.x * spatial.shift * density
+        translationY = tilt.y * spatial.shift * density
+    }) { drawImage(cut, Offset(0f, top()), alpha = alpha()) }
 }
 
 @Composable

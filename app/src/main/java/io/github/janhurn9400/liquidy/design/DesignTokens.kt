@@ -921,3 +921,10 @@ object NotesLayout {
     const val link = 16f
     const val field = 17f
 }
+
+/** Depth Effect with tilt: the subject moves a little against its background, all [ESTIMATED]. */
+object SpatialLayout {
+    /** Slightly larger than the photo, so that the shifted subject still covers its own place in it. */
+    const val scale = 1.03f
+    const val shift = 3f
+}
