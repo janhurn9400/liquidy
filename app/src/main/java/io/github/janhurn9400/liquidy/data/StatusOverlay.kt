@@ -621,7 +621,11 @@ object StatusOverlay {
                     when {
                         tap -> m.show()
                         pendingRelease == OPEN_ON_CANCEL -> { m.pull(pullPt, h / d); m.show(); pendingRelease = null }
-                        pendingRelease != null -> { m.pull(pullPt, h / d); m.release(pendingRelease ?: 0f); pendingRelease = null }
+                        // release decides by how far the panel is, and pull only gets it there on the next frame
+                        pendingRelease != null -> {
+                            m.pull(pullPt, h / d); androidx.compose.runtime.withFrameNanos { }
+                            m.release(pendingRelease ?: 0f); pendingRelease = null
+                        }
                         else -> m.pull(pullPt, h / d)
                     }
                     androidx.compose.runtime.snapshotFlow { m.visible }.first { it }
@@ -769,7 +773,10 @@ object StatusOverlay {
                 androidx.compose.runtime.LaunchedEffect(m) {
                     when {
                         ncPending == OPEN_ON_CANCEL -> { m.pull(ncPullPt, h / d); m.show(); ncPending = null }
-                        ncPending != null -> { m.pull(ncPullPt, h / d); m.release(ncPending ?: 0f, h / d); ncPending = null }
+                        ncPending != null -> { // as in openCc: the pull has to be on screen before release judges it
+                            m.pull(ncPullPt, h / d); androidx.compose.runtime.withFrameNanos { }
+                            m.release(ncPending ?: 0f, h / d); ncPending = null
+                        }
                         else -> m.pull(ncPullPt, h / d)
                     }
                     // gone again (closed, or released too early): drop the window
