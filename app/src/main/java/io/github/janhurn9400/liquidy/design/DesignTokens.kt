@@ -401,9 +401,9 @@ object DesignTokens {
     const val TINT_ICON_FLOOR = 0.35f
 
     // ── Liquid Glass on app icons (T-ICON-GLASS) [ESTIMATED] after published descriptions of iOS 27 (sharper layers,
-    // highlights along the top and bottom edges); widths and offsets are shares of the icon's edge
+    // highlights along the top and bottom edges; edge ≈ 1–1.5 pt and near-black Dark plates from a filmed phone, youtu.be/GngAGGNcT7U); widths and offsets are shares of the icon's edge
     const val ICON_GLASS_PX = 256          // the overlay is drawn once at this size
-    const val ICON_GLASS_EDGE_W = 0.014f
+    const val ICON_GLASS_EDGE_W = 0.018f
     const val ICON_GLASS_EDGE_TOP = 0.85f
     const val ICON_GLASS_EDGE_SIDE = 0.16f
     const val ICON_GLASS_EDGE_BOTTOM = 0.55f
