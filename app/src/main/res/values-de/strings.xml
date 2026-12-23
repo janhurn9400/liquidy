@@ -564,4 +564,13 @@
     <string name="settings_secure">Einmal freischalten</string>
     <string name="settings_secure_why">Damit schaltet Liquidy Nachtmodus und Standort selbst und hält seinen Bedienungshilfe-Dienst an – dauerhaft, auch nach einem Neustart. Passiert mit Root oder Shizuku von selbst; ohne beides einmal am Computer ausführen (tippen zum Kopieren):\n%1$s</string>
     <string name="settings_secure_copied">Befehl kopiert</string>
+    <string name="settings_sec_island">Dynamic Island und Banner</string>
+    <string name="settings_island">Dynamic Island</string>
+    <string name="settings_island_access">Mitteilungszugriff erlauben</string>
+    <string name="settings_banners">Mitteilungsbanner</string>
+    <string name="settings_banners_locked">Berechtigung nötig</string>
+    <string name="settings_island_footer">Die Dynamic Island zeigt Musik, Timer, Anrufe und Wegbeschreibungen rund um die Kamera. Tippe darauf, um die App zu öffnen, halte sie für die Steuerung, wische zur Mitte, um sie auszublenden. Banner ersetzen Androids eigene Mitteilungs-Pop-ups; dafür braucht Liquidy die einmalige Freischaltung (Einstellungen › Berechtigungen), Root oder Shizuku.</string>
+    <string name="island_end">Beenden</string>
+    <string name="island_answer">Annehmen</string>
+    <string name="banner_now">jetzt</string>
 </resources>

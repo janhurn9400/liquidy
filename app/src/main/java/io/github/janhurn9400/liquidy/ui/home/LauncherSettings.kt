@@ -384,6 +384,27 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         }
                     }
                 }
+                if (!FoldableStyle.duoStyle) Section(stringResource(R.string.settings_sec_island), footer = stringResource(R.string.settings_island_footer)) {
+                    val service = remember(tick) { io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context) }
+                    val access = remember(tick) { io.github.janhurn9400.liquidy.data.NotificationBadges.hasAccess(context) }
+                    val island = io.github.janhurn9400.liquidy.ui.island.IslandOverlay
+                    val banners = io.github.janhurn9400.liquidy.ui.island.Banners
+                    when {
+                        !service -> LinkRow(stringResource(R.string.settings_island), stringResource(R.string.settings_status_over_apps_service)) {
+                            open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                        !access -> LinkRow(stringResource(R.string.settings_island), stringResource(R.string.settings_island_access)) {
+                            open(context, android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }
+                        else -> {
+                            ToggleRow(stringResource(R.string.settings_island), island.enabled) { island.set(context, it) }
+                            Divider()
+                            // needs Android's own pop-ups off, which only works with one of the unlocks
+                            if (banners.enabled || banners.possible(context)) ToggleRow(stringResource(R.string.settings_banners), banners.enabled) { banners.set(context, it) }
+                            else LinkRow(stringResource(R.string.settings_banners), stringResource(R.string.settings_banners_locked)) {}
+                        }
+                    }
+                }
             }
             Category.HomeScreen -> {
                 if (FoldableStyle.supportsDuo(context)) Section(stringResource(R.string.settings_sec_layout), footer = stringResource(R.string.settings_duo_footer)) {

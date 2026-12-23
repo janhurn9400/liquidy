@@ -93,6 +93,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.janhurn9400.liquidy.data.LiveActivities
 import io.github.janhurn9400.liquidy.data.NotificationStore
 import io.github.janhurn9400.liquidy.data.SystemControls
 import io.github.janhurn9400.liquidy.design.NcLayout
@@ -431,6 +432,11 @@ fun NotificationCenter(
     overApp: Boolean = false,
 ) {
     if (!model.visible) return
+    // the sheet lists the Live Activities itself: no Dynamic Island and no banners over it
+    androidx.compose.runtime.LaunchedEffect(model) {
+        androidx.compose.runtime.snapshotFlow { model.shown > 0.5f }.collect { io.github.janhurn9400.liquidy.ui.island.IslandOverlay.cover(model, it) }
+    }
+    androidx.compose.runtime.DisposableEffect(model) { onDispose { io.github.janhurn9400.liquidy.ui.island.IslandOverlay.cover(model, false) } }
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // its own lock-screen wallpaper (LockStyle.wallpaper; "home" = the home's). Debug `--ez testbg true` forces the
@@ -825,10 +831,13 @@ private fun NotificationList(
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
     val items = NotificationStore.items
+    // Now Playing and other Live Activities stand above the notifications
+    val live = LiveActivities.onLockScreen
+    val nothing = items.isEmpty() && live.isEmpty()
     val stacks = remember(items) { items.groupBy { it.stackKey } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // nothing left: no hidden list to bring back
-    androidx.compose.runtime.LaunchedEffect(items.isEmpty()) { if (items.isEmpty()) { model.listHidden = false; model.listDrop.snapTo(0f) } }
+    androidx.compose.runtime.LaunchedEffect(nothing) { if (nothing) { model.listHidden = false; model.listDrop.snapTo(0f) } }
     val maxW = NcLayout.maxWidth.value.dp
     val rootWin = remember { floatArrayOf(0f, 0f) }   // this box in window px (tap-outside test for an open swipe)
     var listWidthPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -841,7 +850,7 @@ private fun NotificationList(
     /** How far (edge steps) the list's first card is past the lower edge — see [tuck]. */
     fun firstCardEdge(): Float {
         val info = listState.layoutInfo
-        val first = info.visibleItemsInfo.firstOrNull { it.key != "section" && (it.key as? String)?.startsWith("h:") != true } ?: return 0f
+        val first = info.visibleItemsInfo.firstOrNull { it.key != "section" && (it.key as? String)?.let { k -> k.startsWith("h:") || k.startsWith("live:") } != true } ?: return 0f
         val limit = info.viewportSize.height + info.viewportStartOffset - listBottom * density - model.listDrop.value * density
         return ((first.offset + first.size - limit) / (EDGE_STEP * density)).coerceAtLeast(0f)
     }
@@ -891,7 +900,7 @@ private fun NotificationList(
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                if (!model.open || model.editing || model.gallery.value > 0f || items.isEmpty()) return@awaitEachGesture
+                if (!model.open || model.editing || model.gallery.value > 0f || nothing) return@awaitEachGesture
                 val hidden = model.listHidden
                 val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
                 // the bottom edge belongs to closing the sheet
@@ -944,6 +953,15 @@ private fun NotificationList(
             },
             verticalArrangement = Arrangement.spacedBy(NcLayout.gap.value.dp),
         ) {
+            live.forEach { a ->
+                val k = "live:${a.key}"
+                item(key = k) {
+                    Box(Modifier.animateItem(placementSpec = null)
+                        .tuck(listState, k, density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density })) {
+                        NcSwipe(wallpaper, "Clear", onClear = { LiveActivities.clear(a) }, onOptions = null) { LiveCard(model, a) }
+                    }
+                }
+            }
             // "Notification Center" with × (→ Clear → clears all), like the original's lock screen [recording 12-01]
             if (stacks.isNotEmpty()) item(key = "section") {
                 // pushed down, the header goes soft and fades (4.2–5.2 s)
@@ -1021,7 +1039,7 @@ private fun NotificationList(
             }
             // a short list still scrolls far enough to push a stretched clock down to its normal height (the original
             // does it with any number of notifications [recording 12-01 11:48, 4.5 s])
-            if (pushRoomPx > 0f && stacks.isNotEmpty()) item(key = "room") {
+            if (pushRoomPx > 0f && !nothing) item(key = "room") {
                 androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().layout { m, c ->
                     val info = listState.layoutInfo
                     val others = info.visibleItemsInfo.filter { it.key != "room" }
@@ -1036,6 +1054,21 @@ private fun NotificationList(
             }
         }
         options?.let { list -> OptionsMenu(list, wallpaper, onDismiss = { options = null }) }
+    }
+}
+
+/** A Live Activity / Now Playing on the lock screen: the island's expanded contents on notification glass; tap = its app. */
+@Composable
+private fun LiveCard(model: NotificationCenterModel, a: LiveActivities.Activity) {
+    val context = LocalContext.current
+    val now by androidx.compose.runtime.rememberUpdatedState(a)
+    CardGlass(Modifier.fillMaxWidth().padding(horizontal = NcLayout.side.value.dp).pointerInput(a.key) {
+        detectTapGestures { if (LiveActivities.open(context, now)) model.hide(unlock = false) }
+    }, white = cardLook().white) {
+        // apps' Live Activities stand on a dark card, Now Playing on plain glass
+        if (a.kind != LiveActivities.Kind.Music) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = NcLayout.liveDark.value),
+            io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.cardCorner.value.dp)))
+        io.github.janhurn9400.liquidy.ui.island.ActivityCard(a, Modifier.padding(NcLayout.padH.value.dp))
     }
 }
 

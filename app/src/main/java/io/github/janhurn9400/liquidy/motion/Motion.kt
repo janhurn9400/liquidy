@@ -522,4 +522,17 @@ object Motion {
     val volTapWidth = iosSpring("M-VOL.tapWidth", "Tapped: width grows into the pill", response = 0.5f, dampingFraction = 0.95f)
     val volTapLen = iosSpring("M-VOL.tapLen", "Tapped: length grows into the pill", response = 0.38f, dampingFraction = 0.85f)
     val volSnap = iosSpring("M-VOL.snap", "Volume setup: bar snaps to the nearest edge", response = 0.4f, dampingFraction = 0.78f) // [ESTIMATED]
+
+    // M-ISLAND — Dynamic Island: compact ↔ expanded, appearing, second activity splitting off [ESTIMATED]
+    val islandOpen = iosSpring("M-ISLAND.open", "Island – expand", response = 0.42f, dampingFraction = 0.76f)
+    val islandClose = iosSpring("M-ISLAND.close", "Island – collapse", response = 0.38f, dampingFraction = 0.86f)
+    val islandShow = iosSpring("M-ISLAND.show", "Island – activity appears / leaves", response = 0.45f, dampingFraction = 0.78f)
+    val islandPress = iosSpring("M-ISLAND.press", "Island – swells while held", response = 0.3f, dampingFraction = 0.8f)
+    val islandPressScale = tunable("M-ISLAND.pressScale", "Island – size while held", "Dynamic Island", 1.05f, 1f, 1.2f, "×")
+    val islandHold = tunable("M-ISLAND.hold", "Island – hold until it expands", "Dynamic Island", 350f, 100f, 1000f, "ms")
+    val islandAlert = tunable("M-ISLAND.alert", "Island – stays expanded on its own", "Dynamic Island", 5000f, 1000f, 15000f, "ms")
+    // M-BANNER — a notification drops in from the top, stays, goes back up [ESTIMATED]
+    val bannerIn = iosSpring("M-BANNER.in", "Banner – drops in", response = 0.5f, dampingFraction = 0.82f)
+    val bannerOut = iosSpring("M-BANNER.out", "Banner – goes up", response = 0.35f, dampingFraction = 1f)
+    val bannerStay = tunable("M-BANNER.stay", "Banner – stays", "Notifications", 5000f, 1000f, 15000f, "ms")
 }

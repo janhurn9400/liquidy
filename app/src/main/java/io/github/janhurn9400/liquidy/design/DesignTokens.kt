@@ -660,6 +660,7 @@ object NcLayout {
     // cards [ESTIMATED]
     val side = tunable("T-NC-CARD.side", "Card: side margin", "Notification Center", 15f, 0f, 30f, "pt")
     val cardCorner = tunable("T-NC-CARD.corner", "Card: corner radius", "Notification Center", 20f, 8f, 40f, "pt")
+    val liveDark = tunable("T-NC.liveDark", "Live Activity card: black over the glass", "Notification Center", 0.55f, 0f, 1f, "α") // [ESTIMATED]
     val padH = tunable("T-NC-CARD.padH", "Card: padding across", "Notification Center", 14f, 6f, 24f, "pt")
     val padV = tunable("T-NC-CARD.padV", "Card: padding down", "Notification Center", 12f, 6f, 24f, "pt")
     val icon = tunable("T-NC-CARD.icon", "Card: app icon", "Notification Center", 38f, 20f, 50f, "pt")
@@ -790,6 +791,31 @@ object VolLayout {
     val touchSlop = tunable("T-VOL.touch", "Volume bar: extra touch room around it", "Volume", 16f, 0f, 40f, "pt")
     /** Thin bar's centre along its edge when nothing is set and the device is unknown (0 = top / left). */
     val defaultAlong = tunable("T-VOL.along", "Volume bar: default position along the edge", "Volume", 0.365f, 0f, 1f) // [MEASURED] iPhone 319 / 874 pt
+}
+
+/**
+ * T-ISLAND — Dynamic Island. Compact / minimal / expanded sizes [SOURCED] Apple's design guidelines for Live Activities
+ * (393 × 852 pt screens, fetched 2026-12-23); the rest [ESTIMATED] until compared with a recording.
+ */
+object IslandLayout {
+    val top = tunable("T-ISLAND.top", "Island: top (no camera in the middle)", "Dynamic Island", 11f, 0f, 40f, "pt")
+    val height = tunable("T-ISLAND.h", "Island: height", "Dynamic Island", 36.67f, 24f, 60f, "pt")           // [SOURCED]
+    val idle = tunable("T-ISLAND.idle", "Island: width without activity", "Dynamic Island", 126f, 30f, 200f, "pt")
+    val side = tunable("T-ISLAND.side", "Island: leading / trailing width", "Dynamic Island", 52.33f, 20f, 90f, "pt") // [SOURCED]
+    val halfInset = tunable("T-ISLAND.inset", "Island: content inset at both ends", "Dynamic Island", 8f, 0f, 24f, "pt")
+    val expandedSide = tunable("T-ISLAND.margin", "Island expanded: side margin", "Dynamic Island", 11f, 0f, 40f, "pt") // [DERIVED] (393 − 371) / 2
+    val expandedCorner = tunable("T-ISLAND.corner", "Island expanded: corner", "Dynamic Island", 44f, 10f, 60f, "pt")
+    val expandedMin = tunable("T-ISLAND.minH", "Island expanded: least height", "Dynamic Island", 84f, 60f, 160f, "pt") // [SOURCED]
+    val gap = tunable("T-ISLAND.gap", "Island: gap to the second activity", "Dynamic Island", 6f, 0f, 20f, "pt")
+    const val MAX_W = 408f             // [SOURCED] widest expanded presentation
+    const val WINDOW_H = 260f          // room for the expanded island + its overshoot
+    const val PAD = 18f                // expanded: content inset
+    const val ART = 60f                // expanded: artwork / picture
+    const val COMPACT_ART = 24f
+    const val BUTTON = 48f
+    // banners: the notification card's metrics (T-NC) in a window of their own
+    const val BANNER_TOP = 8f
+    const val BANNER_WINDOW_H = 220f
 }
 
 /**

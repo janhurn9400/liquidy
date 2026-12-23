@@ -339,6 +339,29 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
 - Mute (data/MutedApps): new notifications of a muted app are snoozed as they arrive, except calls, alarms and ongoing
   ones. The original delivers them silently to its Notification Center instead; a listener can't silence without hiding.
 
+## Dynamic Island, Live Activities, banners (2026-12-23, not yet tried on a phone)
+Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `ActivityViews.kt`, `Banners.kt`. Phone style only, opt-in.
+| Value | | Source |
+|---|---|---|
+| Compact leading / trailing | 52.33 × 36.67 pt each | [SOURCED] developer.apple.com, HIG "Live Activities", 393 × 852 pt |
+| Expanded | 371 pt wide (408 on 430 pt), 84–160 pt high, so 11 pt side margin | [SOURCED] / margin [DERIVED] |
+| Minimal (second activity) | circle 36.67 pt | [SOURCED] |
+| Pill without contents | 126 × 36.67 pt, 11 pt from the top; on Android centred on the camera when that is in the middle | [ESTIMATED] |
+| Expanded corner, contents, all M-ISLAND and M-BANNER springs, hold 350 ms, banner 5 s, music stays 60 s after pausing | | [ESTIMATED] — needs a recording |
+
+- Which notifications count: ongoing + call (category or CallStyle), navigation, a chronometer that is a timer / stopwatch, or one the
+  app asks to promote (Android 16 Live Updates). Music comes from the media session. Order: call, navigation, timer, other, music.
+- The island's window is only as large as the pill (the status bar beside it stays touchable, StatusOverlay's pull zones shrink by
+  `reachPx`); it grows before the pill expands and shrinks after it has collapsed. No activity = no window.
+- An activity is left out while its own app is in front; no island on Android's lock screen, in landscape, under Android's
+  shade or over our Notification Center, which lists the same activities as cards (swipe = Clear; music returns when played again).
+- Compose announces global state changes only once a ComposeView exists. After a boot the service may be alone, so
+  IslandOverlay sends the apply notifications itself.
+- Banners need Android's pop-ups off (`heads_up_notifications_enabled` = 0; sound stays): WRITE_SECURE_SETTINGS, root or Shizuku. Restored
+  when banners are turned off or the service stops; someone who had pop-ups off before keeps them off. If Liquidy is uninstalled
+  or killed for good while banners are on, the setting stays: `adb shell settings put global heads_up_notifications_enabled 1`.
+- Please check on the iPhone: pill size and spring when expanding, the split of the second activity, banner timing.
+
 ### Control Center opening — user's iPhone recording 2026-11-29
 
 | ID | Value | Status |

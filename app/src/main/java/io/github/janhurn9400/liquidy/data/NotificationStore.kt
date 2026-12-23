@@ -179,10 +179,13 @@ object NotificationStore {
         ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
     else null
 
+    /** Fires an app's PendingIntent from the launcher or an overlay of the accessibility service. */
+    fun send(c: Context, pi: PendingIntent): Boolean = runCatching { pi.send(c, 0, null, null, null, null, sendOptions()) }.isSuccess
+
     /** Tap on a card: the app's content intent; auto-cancel ones disappear like in Android's shade. */
     fun open(c: Context, item: Item): Boolean {
         val pi = item.contentIntent ?: return false
-        val ok = runCatching { pi.send(c, 0, null, null, null, null, sendOptions()) }.isSuccess
+        val ok = send(c, pi)
         if (ok && item.autoCancel) dismiss(item)
         return ok
     }
@@ -236,7 +239,7 @@ object NotificationStore {
 
     /** Any other action button (e.g. "Mark as read"). */
     fun perform(c: Context, action: Action): Boolean =
-        runCatching { action.intent.send(c, 0, null, null, null, null, sendOptions()) }.isSuccess
+        send(c, action.intent)
 
     /** The separate Notification Tester app (module :notiftest): its made-up apps get their own stacks too. */
     const val TESTER_PKG = "io.github.janhurn9400.liquidy.notiftest"

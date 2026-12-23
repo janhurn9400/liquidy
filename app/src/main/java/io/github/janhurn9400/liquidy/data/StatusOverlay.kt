@@ -109,7 +109,9 @@ object StatusOverlay {
     private var host: AccessibilityService? = null
     private var view: ComposeView? = null
     private var owner: OverlayOwner? = null
-    private var foreground: String? = null
+    private var foreground by mutableStateOf<String?>(null)
+    /** Package in front (the launcher itself: see [atHome]) — the Dynamic Island leaves out what that app shows anyway. */
+    val frontApp: String? get() = foreground
     private var color by mutableStateOf(Color.White)
     /** The floating symbols are hidden while the panel shows its own — by alpha, never by window visibility: showing a
      *  hidden window again takes the system a few frames (a visible blink at the hand-back). */
@@ -151,7 +153,8 @@ object StatusOverlay {
         s.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds.height() / s.resources.displayMetrics.density >= L.PHONE_MIN_HEIGHT
 
     /** Phone style: no pull zones over Android's lock screen — its notifications must stay behind the lock. */
-    private var locked = false
+    private var locked by mutableStateOf(false)
+    val screenLocked: Boolean get() = locked
     private fun keyguardLocked(c: Context) = c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
     private val lockReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, i: android.content.Intent) {
@@ -200,7 +203,8 @@ object StatusOverlay {
         }.start()
     }
 
-    private var home = false
+    private var home by mutableStateOf(false)
+    val atHome: Boolean get() = home
 
     /**
      * Who draws the Duo symbols on the home screen: the launcher (true) or — while an app opens or closes — the floating
@@ -240,7 +244,8 @@ object StatusOverlay {
     }
 
     /** Android's notification shade (or another System UI pane) is open: the symbols step aside. */
-    private var shadeOpen = false
+    var shadeOpen by mutableStateOf(false)
+        private set
 
     /** From TYPE_WINDOW_STATE_CHANGED: the package now in front ([changes] = AccessibilityEvent.contentChangeTypes). */
     fun onForeground(pkg: String?, changes: Int = 0) {
@@ -438,7 +443,7 @@ object StatusOverlay {
             true
         }
         val lp = WindowManager.LayoutParams(
-            if (ph) (bounds.width() * L.PHONE_ZONE_SHARE).roundToInt() else (L.TOUCH_W * d).roundToInt(),
+            if (ph) zoneW(bounds.width()) else (L.TOUCH_W * d).roundToInt(),
             if (ph) statusBarPx(wm, d) else (L.TOUCH_H * d).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -488,6 +493,20 @@ object StatusOverlay {
             main.postDelayed({
                 if (ccView != null || ncView != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
             }, ms)
+        }
+    }
+
+    /** Phone style: how wide a pull zone is — half the status bar without the Dynamic Island in the middle. */
+    private fun zoneW(screenW: Int) = (screenW * L.PHONE_ZONE_SHARE - io.github.janhurn9400.liquidy.ui.island.IslandOverlay.reachPx).roundToInt()
+
+    /** The island appeared, changed its width or left: the pull zones make room. */
+    fun placeZones() {
+        if (!phone) return
+        val wm = host?.getSystemService(WindowManager::class.java) ?: return
+        val w = zoneW(wm.currentWindowMetrics.bounds.width())
+        listOfNotNull(touch, ncTouch).forEach { t ->
+            val lp = t.layoutParams as? WindowManager.LayoutParams ?: return@forEach
+            if (lp.width != w) { lp.width = w; runCatching { wm.updateViewLayout(t, lp) } }
         }
     }
 
@@ -676,7 +695,7 @@ object StatusOverlay {
             true
         }
         val lp = WindowManager.LayoutParams(
-            (bounds.width() * if (ph) L.PHONE_ZONE_SHARE else NC_TOUCH_SHARE).roundToInt(),
+            if (ph) zoneW(bounds.width()) else (bounds.width() * NC_TOUCH_SHARE).roundToInt(),
             if (ph) statusBarPx(wm, d) else (L.TOUCH_H * d).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or

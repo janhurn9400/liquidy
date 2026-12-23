@@ -16,6 +16,8 @@ class PowerButtonService : AccessibilityService() {
     private val scope = kotlinx.coroutines.MainScope()
     override fun onServiceConnected() {
         instance = this; StatusOverlay.attach(this)
+        io.github.janhurn9400.liquidy.ui.island.IslandOverlay.attach(this)
+        io.github.janhurn9400.liquidy.ui.island.Banners.attach(this)
         // the key filter follows the volume plugin being loaded / switched off / removed
         scope.launch {
             androidx.compose.runtime.snapshotFlow {
@@ -23,16 +25,21 @@ class PowerButtonService : AccessibilityService() {
             }.collect { updateKeyFilter() }
         }
     }
-    override fun onUnbind(intent: android.content.Intent?): Boolean { StatusOverlay.detach(); instance = null; return super.onUnbind(intent) }
-    override fun onDestroy() { scope.cancel(); StatusOverlay.detach(); instance = null; super.onDestroy() }
+    override fun onUnbind(intent: android.content.Intent?): Boolean { detachAll(); instance = null; return super.onUnbind(intent) }
+    override fun onDestroy() { scope.cancel(); detachAll(); instance = null; super.onDestroy() }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         // only the package and the kind of change are used — never the event's text
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
             StatusOverlay.onForeground(event.packageName?.toString(), event.contentChangeTypes)
     }
+    private fun detachAll() {
+        io.github.janhurn9400.liquidy.ui.island.Banners.detach()
+        io.github.janhurn9400.liquidy.ui.island.IslandOverlay.detach()
+        StatusOverlay.detach()
+    }
     override fun onInterrupt() {}
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig); StatusOverlay.onConfigChanged()
+        super.onConfigurationChanged(newConfig); StatusOverlay.onConfigChanged(); io.github.janhurn9400.liquidy.ui.island.IslandOverlay.onConfigChanged()
     }
 
     /** Volume keys go to the volume plugin while it is loaded (the filter is only requested then). */
@@ -68,6 +75,8 @@ class PowerButtonService : AccessibilityService() {
         fun keepEnabled(c: Context) {
             val app = c.applicationContext
             val wanted = app.getSharedPreferences("status_overlay", Context.MODE_PRIVATE).getBoolean("on", false) ||
+                app.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("on", false) ||
+                app.getSharedPreferences("banners", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.VolPlugin.ID)
             if (!wanted || enabled(app)) return
             fun switchOn() {
