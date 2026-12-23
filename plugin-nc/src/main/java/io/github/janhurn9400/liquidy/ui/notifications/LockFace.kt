@@ -578,6 +578,8 @@ object LockWidgets {
         Type("weather", "Weather", 1),
         Type("calendar", "Up Next", 2),
         Type("weatherWide", "Conditions", 2),
+        Type("alarm", "Next Alarm", 1),
+        Type("date", "Date", 1),
     )
     fun type(id: String) = all.firstOrNull { it.id == id }
     fun units(ids: List<String>) = ids.sumOf { type(it)?.units ?: 0 }
@@ -596,6 +598,8 @@ fun LockWidget(id: String, modifier: Modifier = Modifier) {
             "weather" -> WeatherSmall()
             "calendar" -> UpNext()
             "weatherWide" -> WeatherWide()
+            "alarm" -> NextAlarm()
+            "date" -> DayOfMonth()
         }
     }
 }
@@ -653,6 +657,29 @@ private fun UpNext() {
     Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
         BasicText(ev?.time ?: "No events", style = label(13f, FontWeight.SemiBold), maxLines = 1)
         BasicText(ev?.title ?: "Today", style = label(14f, FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun NextAlarm() {
+    val context = LocalContext.current
+    var at by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { at = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(20.dp)) {
+            LockControls.byId("alarm")?.let { with(LockControls) { drawControlGlyph(it, Color.White, size.height * 0.9f) } }
+        }
+        BasicText(at?.let { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)) } ?: "None",
+            style = label(12f, FontWeight.SemiBold), maxLines = 1)
+    }
+}
+
+@Composable
+private fun DayOfMonth() {
+    val now = java.util.Date()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        BasicText(java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(now).uppercase(), style = label(11f, FontWeight.SemiBold))
+        BasicText(java.text.SimpleDateFormat("d", java.util.Locale.getDefault()).format(now), style = label(22f, FontWeight.SemiBold))
     }
 }
 

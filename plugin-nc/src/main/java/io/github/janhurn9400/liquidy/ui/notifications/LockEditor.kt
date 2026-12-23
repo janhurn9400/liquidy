@@ -160,19 +160,14 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
             for (i in 0 until count) drawCircle(if (i == cur) Color.White else Color.White.copy(alpha = GALLERY_DOT_DIM),
                 d / 2, Offset(x0 + i * pitch, size.height / 2))
         }
-        // "Focus" capsule on the card: Android's Modes (Do Not Disturb) are the counterpart — opens their settings
+        // "Focus" capsule on the card: links this Lock Screen to the Focus (Android's Do Not Disturb)
         if (!model.onAddNewCard) {
             val context = LocalContext.current
             val cardBottom = maxHeightPt - cardTop
             Box(Modifier.align(Alignment.TopCenter)
                 .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2).dp)
                 .size(NcLayout.focusW.value.dp, NcLayout.focusH.value.dp)
-                .pullTap(CircleShape) {
-                    if (model.gallery.value > 0.5f) runCatching {
-                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                }.glassChip(CircleShape, rimTint),
+                .pullTap(CircleShape) { if (model.gallery.value > 0.5f) LockStyle.toggleFocus(context) }.glassChip(CircleShape, rimTint),
                 contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size(FOCUS_GLYPH.dp)) {
@@ -185,7 +180,7 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
                         }
                     }
                     Spacer(Modifier.width(6.dp))
-                    BasicText("Focus", style = text(15f, FontWeight.SemiBold))
+                    BasicText(if (LockStyle.focus) "Focus ✓" else "Focus", style = text(15f, FontWeight.SemiBold))
                 }
             }
         }
@@ -326,7 +321,12 @@ fun MinusBadge(modifier: Modifier, onTap: () -> Unit) {
 fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: () -> Unit) {
     val a = { model.addNew.value }
     var photoPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var shufflePick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val ctx = LocalContext.current
+    if (shufflePick) io.github.janhurn9400.liquidy.ui.wallpaper.PhotoPicker(onClose = { shufflePick = false }, onPickMany = { uris ->
+        shufflePick = false
+        LockWallpapers.importShuffle(ctx, uris)?.let { model.startNewFace(it, 0, null) }
+    }) { }
     if (photoPick) io.github.janhurn9400.liquidy.ui.wallpaper.PhotoPicker(onClose = { photoPick = false }) { uri ->
         photoPick = false
         LockWallpapers.importPhoto(ctx, uri)?.let { model.startNewFace(it, 0, null) }
@@ -354,11 +354,12 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
                 contentAlignment = Alignment.Center) { BasicText("Cancel", style = text(16f)) }
             Spacer(Modifier.height(ADD_NEW_ROW_GAP.dp))
             // categories: a compact left-aligned row of colourful round icons (38.2 s)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                listOf("Photos", "Colour", "Gradient", "Stripes").forEach { label ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Photos", "Shuffle", "Colour", "Gradient", "Stripes").forEach { label ->
                     Column(Modifier.width(56.dp).tap {
                         when (label) {
                             "Photos" -> photoPick = true
+                            "Shuffle" -> shufflePick = true
                             "Colour" -> model.startNewFace("colour", 0, null)
                             "Gradient" -> model.startNewFace("gradient", 0, null)
                             else -> model.startNewFace("stripes", 0, null)
@@ -409,6 +410,12 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCategory(kind: String) {
     val s = size.minDimension
     when (kind) {
+        // two photo cards, one behind the other
+        "Shuffle" -> {
+            val w = size.width * 0.62f; val h = size.height * 0.62f
+            drawRoundRect(Color(0xFF5AC8FA), Offset(size.width * 0.3f, size.height * 0.1f), Size(w, h), CornerRadius(w * 0.2f))
+            drawRoundRect(Color(0xFFFF9F0A), Offset(size.width * 0.08f, size.height * 0.28f), Size(w, h), CornerRadius(w * 0.2f))
+        }
         // a ring of colourful petals (own drawing)
         "Photos" -> listOf(0xFFFF9F0A, 0xFFFFD60A, 0xFF30D158, 0xFF64D2FF, 0xFF0A84FF, 0xFFBF5AF2, 0xFFFF375F, 0xFFFF453A).forEachIndexed { i, c ->
             val a = Math.toRadians(i * 45.0)

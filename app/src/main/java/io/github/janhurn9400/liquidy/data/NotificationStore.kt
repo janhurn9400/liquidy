@@ -90,12 +90,16 @@ object NotificationStore {
             val item = if (old != null && old.postTime == sbn.postTime) old else runCatching { read(c, sbn) }
                 .onFailure { android.util.Log.w("NcStore", "can't read ${sbn.key}", it) }.getOrNull() ?: continue
             cache[sbn.key] = item
-            next += if (lock == AppLocks.State.Locked) veiled(c, item) else item
+            val shown = if (lock == AppLocks.State.Locked) veiled(c, item) else item
+            next += if (NotificationOptions.inSummary(sbn.key, sbn.postTime)) shown.inStack(NotificationOptions.SUMMARY_KEY) else shown
         }
         cache.keys.retainAll(seen)
         next.sortByDescending { it.time }
         items = next
     }
+
+    private fun Item.inStack(k: String) = Item(key, pkg, user, appLabel, k, title, text, picture, largeIcon, appIcon,
+        time, messages, actions, contentIntent, autoCancel, clearable, postTime)
 
     /** From a locked app: that there is something, not what. */
     private fun veiled(c: Context, i: Item) = Item(i.key, i.pkg, i.user, i.appLabel, i.stackKey, title = i.appLabel,

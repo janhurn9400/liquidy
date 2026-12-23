@@ -598,4 +598,16 @@
     <string name="settings_search_ask_none">Keine Assistenten-App installiert, die Text annimmt.</string>
     <string name="settings_search_show">In der Suche zeigen</string>
     <string name="settings_search_show_footer">Ausgeschaltete Apps werden in der Suche weder gefunden noch vorgeschlagen. Auf dem Home-Bildschirm und in der App-Mediathek bleiben sie.</string>
+    <string name="settings_notifications">Mitteilungen</string>
+    <string name="settings_display_as">Anzeigen als</string>
+    <string name="settings_display_count">Anzahl</string>
+    <string name="settings_display_stack">Stapel</string>
+    <string name="settings_display_list">Liste</string>
+    <string name="settings_summary">Geplante Übersicht</string>
+    <string name="settings_summary_footer">Mitteilungen der ausgewählten Apps werden zurückgehalten und kommen gesammelt zu den eingestellten Zeiten. Anrufe, Wecker, Erinnerungen und Wegbeschreibungen kommen immer durch. Eine App kann beim Senden trotzdem einen Ton abspielen.</string>
+    <string name="settings_summary_times">Zustellzeiten</string>
+    <string name="settings_summary_add">Zeit hinzufügen</string>
+    <string name="settings_summary_remove">Entfernen</string>
+    <string name="settings_summary_apps">Apps in der Übersicht</string>
+    <string name="photos_use">%1$d Fotos verwenden</string>
 </resources>

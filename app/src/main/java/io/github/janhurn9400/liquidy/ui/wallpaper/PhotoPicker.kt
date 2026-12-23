@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import io.github.janhurn9400.liquidy.R
 import io.github.janhurn9400.liquidy.design.DesignTokens
@@ -107,16 +108,24 @@ private suspend fun queryPhotos(context: Context): List<Photo> = withContext(Dis
  * Android: own gallery via MediaStore (READ_MEDIA_IMAGES); without permission fall back to the system picker.
  */
 @Composable
-fun PhotoPicker(onClose: () -> Unit, onPick: (String) -> Unit) {
+fun PhotoPicker(onClose: () -> Unit, onPickMany: ((List<String>) -> Unit)? = null, onPick: (String) -> Unit) {
+    // Photo Shuffle: tap several, then Done
+    var chosen by remember { mutableStateOf(listOf<String>()) }
     val context = LocalContext.current
     val permission = Manifest.permission.READ_MEDIA_IMAGES
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) }
     val system = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onPick(uri.toString()) else onClose()
     }
+    val systemMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) onPickMany?.invoke(uris.map { it.toString() }) else onClose()
+    }
+    fun fallBack() = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly).let {
+        if (onPickMany != null) systemMany.launch(it) else system.launch(it)
+    }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = ok
-        if (!ok) system.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        if (!ok) fallBack()
     }
     LaunchedEffect(Unit) { if (!granted) request.launch(permission) }
 
@@ -164,8 +173,17 @@ fun PhotoPicker(onClose: () -> Unit, onPick: (String) -> Unit) {
                     ) {
                         items(shown.size, key = { shown[it].uri.toString() }) { i ->
                             val p = shown[i]
-                            Thumb(p.uri, Modifier.fillMaxWidth().aspectRatio(screenW / screenH)
-                                .clickable { onPick(p.uri.toString()) })
+                            val uri = p.uri.toString()
+                            Box {
+                                Thumb(p.uri, Modifier.fillMaxWidth().aspectRatio(screenW / screenH).clickable {
+                                    if (onPickMany == null) onPick(uri) else chosen = if (uri in chosen) chosen - uri else chosen + uri
+                                })
+                                val n = chosen.indexOf(uri)
+                                if (n >= 0) Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(24.dp)
+                                    .clip(RoundedCornerShape(12.dp)).background(Color(0xFF007AFF)), contentAlignment = Alignment.Center) {
+                                    BasicText("${n + 1}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White))
+                                }
+                            }
                         }
                     }
                     if (granted && shown.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -191,6 +209,12 @@ fun PhotoPicker(onClose: () -> Unit, onPick: (String) -> Unit) {
                         }
                     }
                 }
+            }
+            if (chosen.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).zIndex(1f)
+                .clip(RoundedCornerShape(24.dp)).background(Color(0xFF007AFF)).clickable { onPickMany?.invoke(chosen) }
+                .padding(horizontal = 28.dp, vertical = 13.dp)) {
+                BasicText(stringResource(R.string.photos_use, chosen.size),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.White))
             }
             // ── Glass header above the grid ──
             CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {

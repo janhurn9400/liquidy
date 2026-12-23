@@ -23,14 +23,18 @@ class NotificationBadges : NotificationListenerService() {
     override fun onListenerDisconnected() { live = null; counts.clear(); NotificationStore.attach(null); LiveActivities.stop() }
     override fun onNotificationPosted(sbn: StatusBarNotification?, ranking: RankingMap?) {
         recount()
-        if (sbn != null) io.github.janhurn9400.liquidy.ui.island.Banners.onPosted(this, sbn, ranking)
+        // no banner for what is being held back
+        if (sbn != null && MutedApps.remaining(this, sbn) == 0L && !NotificationOptions.isHeld(sbn.key)) io.github.janhurn9400.liquidy.ui.island.Banners.onPosted(this, sbn, ranking)
     }
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = recount()
 
     private fun recount() {
         val posted = runCatching { activeNotifications }.getOrNull() ?: return
         // muted apps: neither a card nor a badge, Android keeps them until the mute ends
-        val (held, shown) = posted.map { it to MutedApps.remaining(this, it) }.partition { it.second > 0 }
+        // … and the ones waiting for the Scheduled Summary likewise
+        NotificationOptions.retain(this, posted.mapTo(HashSet()) { it.key })
+        val (held, shown) = posted.map { it to maxOf(MutedApps.remaining(this, it), NotificationOptions.holdFor(this, it)) }
+            .partition { it.second > 0 }
         held.forEach { (sbn, ms) -> NotificationStore.holdBack(sbn, ms) }
         val all = shown.map { it.first }.toTypedArray()
         // the Notification Center's list comes from the same snapshot

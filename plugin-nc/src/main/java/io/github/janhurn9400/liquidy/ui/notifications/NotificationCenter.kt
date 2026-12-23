@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.composed
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -178,6 +179,8 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     /** Edit view: the widget row dragged up / down (pt) between its two places. */
     val widgetDrag = Animatable(0f)
     var listHidden by mutableStateOf(false)
+    /** Display As Stack / Count: the pile has been tapped open. */
+    var revealed by mutableStateOf(false)
     /** The Customise view (Cancel / Done, boxes around clock and widgets). */
     var editing by mutableStateOf(false)
         private set
@@ -383,7 +386,8 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
             }
             if (fromOpen && !fired) { homeHidden = false; onUnlock() }
             homeHidden = false
-            covered = false; coverFade.snapTo(0f); expanded = emptySet()
+            covered = false; coverFade.snapTo(0f); expanded = emptySet(); revealed = false
+            LockWallpapers.opens++   // Photo Shuffle: the next opening shows the next photo
             if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false; adding = false }
             pairOpen = false; pair.snapTo(0f); galleryPage.snapTo(0f)
             sheet = null; gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f)
@@ -443,10 +447,16 @@ fun NotificationCenter(
     // stripes like the reference video's for 1:1 glass comparisons
     val lockId = if (NcDebug.stripes) "stripes" else io.github.janhurn9400.liquidy.data.LockStyle.wallpaper
     val lockVariant = io.github.janhurn9400.liquidy.data.LockStyle.variant
-    val lockWall = remember(lockId, lockVariant, screenW, screenH) { LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt()) }
+    val shuffled = LockWallpapers.shuffleKey(lockId, lockVariant)
+    val lockWall = remember(lockId, lockVariant, shuffled, screenW, screenH) { LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt()) }
     val homeWall = wallpaper
     @Suppress("NAME_SHADOWING") val wallpaper = lockWall ?: wallpaper
-    LaunchedEffect(Unit) { io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context) }
+    LaunchedEffect(Unit) {
+        io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context)
+        io.github.janhurn9400.liquidy.data.NotificationOptions.load(context); io.github.janhurn9400.liquidy.data.FocusState.refresh(context)
+    }
+    val focusOn = io.github.janhurn9400.liquidy.data.FocusState.on
+    LaunchedEffect(focusOn) { if (!model.customising) io.github.janhurn9400.liquidy.data.LockStyle.applyFocus(context, focusOn) }
     val screenPt = screenH / density
     val style = io.github.janhurn9400.liquidy.data.LockStyle
     // where the clock ends and the widgets / list start (pt)
@@ -901,6 +911,8 @@ private fun NotificationList(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 if (!model.open || model.editing || model.gallery.value > 0f || nothing) return@awaitEachGesture
+                // a closed pile has nothing to push down
+                if (piled(model)) return@awaitEachGesture
                 val hidden = model.listHidden
                 val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
                 // the bottom edge belongs to closing the sheet
@@ -963,7 +975,8 @@ private fun NotificationList(
                 }
             }
             // "Notification Center" with × (→ Clear → clears all), like the original's lock screen [recording 12-01]
-            if (stacks.isNotEmpty()) item(key = "section") {
+            val listed = if (piled(model)) emptyMap() else stacks
+            if (listed.isNotEmpty()) item(key = "section") {
                 // pushed down, the header goes soft and fades (4.2–5.2 s)
                 SectionHeader(Modifier.animateItem(placementSpec = null)
                     .tuck(listState, "section", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density }).graphicsLayer {
@@ -978,9 +991,9 @@ private fun NotificationList(
                 }
             }
             // the list's first card: everything gathers behind it while the list is pushed out / pulled in
-            val firstCardKey = stacks.values.firstOrNull()?.firstOrNull()?.key
+            val firstCardKey = listed.values.firstOrNull()?.firstOrNull()?.key
             var z = 0f
-            stacks.forEach { (key, list) ->
+            listed.forEach { (key, list) ->
                 val isOpen = key in model.expanded && list.size > 1
                 val stackFirst = list.first().key
                 if (isOpen) {
@@ -994,7 +1007,7 @@ private fun NotificationList(
                         }
                     }
                     item(key = "h:$key") {
-                        StackHeader(list.first().appLabel, Modifier.animateItem(placementSpec = null)
+                        StackHeader(if (key == io.github.janhurn9400.liquidy.data.NotificationOptions.SUMMARY_KEY) "Summary" else list.first().appLabel, Modifier.animateItem(placementSpec = null)
                             .tuck(listState, "h:$key", density, listBottom, peeksOf = ::peeksOf, drop = { model.listDrop.value * density })
                             .graphicsLayer { if (model.fanKey == key) alpha = 1f - model.fan.value }
                             .gather(listState, "h:$key", firstCardKey, density, { listGather() }),
@@ -1053,9 +1066,27 @@ private fun NotificationList(
                 })
             }
         }
+        // Display As Stack / Count: everything waits at the bottom until it is tapped
+        if (piled(model) && items.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = maxW)
+            .padding(bottom = (listBottom + NcLayout.gap.value).dp)) {
+            if (io.github.janhurn9400.liquidy.data.NotificationOptions.displayAs == io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.Count) {
+                androidx.compose.foundation.text.BasicText(if (items.size == 1) "1 Notification" else "${items.size} Notifications",
+                    Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { model.revealed = true }
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NcLayout.title.value.sp, color = Color.White))
+            } else NcSwipe(wallpaper, if (items.size > 1) "Clear All" else "Clear",
+                onClear = { NotificationStore.dismissAll(items.filter { it.clearable }) }, onOptions = null,
+                bottomInset = (NcLayout.peek.value * (items.size - 1).coerceAtMost(2)).dp) {
+                Stack(model, items, iconFor, wallpaper) { model.revealed = true }
+            }
+        }
         options?.let { list -> OptionsMenu(list, wallpaper, onDismiss = { options = null }) }
     }
 }
+
+/** Display As Stack / Count, not yet tapped open. */
+private fun piled(model: NotificationCenterModel) = !model.revealed && io.github.janhurn9400.liquidy.data.NotificationOptions.displayAs !=
+    io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.List
 
 /** A Live Activity / Now Playing on the lock screen: the island's expanded contents on notification glass; tap = its app. */
 @Composable
@@ -1459,7 +1490,9 @@ private fun Card(model: NotificationCenterModel, n: NotificationStore.Item, icon
                         val title = n.title?.toString()?.takeIf { it.isNotBlank() } ?: n.appLabel
                         androidx.compose.foundation.text.BasicText(title, Modifier.weight(1f), style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.width(6.dp))
-                        androidx.compose.foundation.text.BasicText(timeLabel(n.time), style = timeStyle, maxLines = 1)
+                        // a closed summary stack says what it is
+                        val summary = stackCount > 1 && n.stackKey == io.github.janhurn9400.liquidy.data.NotificationOptions.SUMMARY_KEY
+                        androidx.compose.foundation.text.BasicText((if (summary) "Summary · " else "") + timeLabel(n.time), style = timeStyle, maxLines = 1)
                     }
                     val lines = if (n.messages.isNotEmpty()) {
                         val shown = if (showActions) n.messages else n.messages.takeLast(1)

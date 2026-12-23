@@ -1,6 +1,8 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -34,6 +36,29 @@ object LockWallpapers {
         "Slate" to Color(0xFF3A3F47), "Amber" to Color(0xFFB8781F), "Plum" to Color(0xFF5B3A73),
     )
     private val filters = listOf("Natural", "Mono", "Dim")
+    /** Photo Shuffle's variants: how often the photo changes. */
+    private val frequencies = listOf("Each Time", "Hourly", "Daily")
+    private const val SHUFFLE = "shuffle:"
+    private const val SEPARATOR = '|'
+    /** Counts the openings, for "Each Time". */
+    var opens by androidx.compose.runtime.mutableIntStateOf(0)
+
+    fun shuffleFiles(id: String) = if (id.startsWith(SHUFFLE)) id.removePrefix(SHUFFLE).split(SEPARATOR).filter { it.isNotEmpty() } else emptyList()
+
+    /** Which of [count] photos is up: changes with each opening, each hour or each day (local time). */
+    fun shuffleIndex(count: Int, variant: Int, opened: Int, now: Long, offsetMs: Int): Int {
+        if (count <= 0) return 0
+        val step = when (variant) { 1 -> (now + offsetMs) / HOUR_MS; 2 -> (now + offsetMs) / (24 * HOUR_MS); else -> opened.toLong() }
+        return (step % count).toInt()
+    }
+
+    /** Which photo a shuffle shows right now (0 for any other wallpaper). */
+    fun shuffleKey(id: String, variant: Int): Int {
+        val n = shuffleFiles(id).size
+        if (n == 0) return 0
+        val now = System.currentTimeMillis()
+        return shuffleIndex(n, variant, opens, now, java.util.TimeZone.getDefault().getOffset(now))
+    }
 
     /** "Featured" in Add New: Home Screen, Stripes, then the gradients. */
     val featured: List<Featured> = listOf(Featured("home", 0, "Home Screen"), Featured("stripes", 0, "Stripes")) +
@@ -43,6 +68,7 @@ object LockWallpapers {
         id == "gradient" -> gradients.map { it.first }
         id == "colour" -> colours.map { it.first }
         id == "stripes" || id.startsWith("photo:") -> filters
+        id.startsWith(SHUFFLE) -> frequencies
         else -> emptyList()
     }
 
@@ -53,6 +79,7 @@ object LockWallpapers {
         id == "gradient" -> "GRADIENTS"
         id == "colour" -> "COLOUR"
         id.startsWith("photo:") -> "PHOTO"
+        id.startsWith(SHUFFLE) -> "PHOTO SHUFFLE"
         else -> "LOCK SCREEN"
     }
 
@@ -80,6 +107,10 @@ object LockWallpapers {
     /** Screen-sized bitmap of [id] / [variant]; null = use the home's wallpaper. */
     fun bitmap(context: Context, id: String, variant: Int, w: Int, h: Int): ImageBitmap? {
         if (id == "home" || w <= 0 || h <= 0) return null
+        if (id.startsWith(SHUFFLE)) {
+            val file = shuffleFiles(id).getOrNull(shuffleKey(id, variant)) ?: return null
+            return loadPhoto(context, file, w, h)?.asImageBitmap()
+        }
         val base: android.graphics.Bitmap = if (id.startsWith("photo:")) {
             loadPhoto(context, id.removePrefix("photo:"), w, h) ?: return null
         } else {
@@ -114,13 +145,19 @@ object LockWallpapers {
     }.getOrNull()
 
     /** Copies a picked photo (content uri) into filesDir; returns its wallpaper id. */
-    fun importPhoto(context: Context, uri: String): String? = runCatching {
-        val name = "lock_${System.currentTimeMillis()}.jpg"
+    fun importPhoto(context: Context, uri: String, suffix: String = ""): String? = runCatching {
+        val name = "lock_${System.currentTimeMillis()}$suffix.jpg"
         context.contentResolver.openInputStream(android.net.Uri.parse(uri))!!.use { input ->
             java.io.File(context.filesDir, name).outputStream().use { input.copyTo(it) }
         }
         "photo:$name"
     }.getOrNull()
+
+    /** Copies the picked photos into filesDir; returns the shuffle's wallpaper id (one photo: a plain photo). */
+    fun importShuffle(context: Context, uris: List<String>): String? {
+        val files = uris.mapIndexedNotNull { i, u -> importPhoto(context, u, "_$i")?.removePrefix("photo:") }
+        return when (files.size) { 0 -> null; 1 -> "photo:" + files[0]; else -> SHUFFLE + files.joinToString(SEPARATOR.toString()) }
+    }
 
     /** Average colour of the bottom of [img] (the gallery's Customise rim picks it up, user 2026-11-30). */
     fun bottomTint(img: ImageBitmap?): Color? {
@@ -132,4 +169,5 @@ object LockWallpapers {
     }
 
     private const val DIM = 0.6f
+    private const val HOUR_MS = 60 * 60 * 1000L
 }

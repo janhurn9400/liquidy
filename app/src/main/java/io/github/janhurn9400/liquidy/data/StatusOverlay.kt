@@ -616,6 +616,7 @@ object StatusOverlay {
         // phone style: Back (the side swipe) closes it like on the home screen
         if (!duo) {
             v.isFocusable = true; v.isFocusableInTouchMode = true
+            backGesture(v) { ccModel?.back() }
             v.setOnKeyListener { _, code, ev ->
                 if (code == android.view.KeyEvent.KEYCODE_BACK) { if (ev.action == android.view.KeyEvent.ACTION_UP) ccModel?.back(); true } else false
             }
@@ -751,6 +752,7 @@ object StatusOverlay {
         }
         // focusable: Back (the side swipe) closes it like on the home screen, and replies can be typed
         v.isFocusable = true; v.isFocusableInTouchMode = true
+        backGesture(v) { ncModel?.back(s) }
         v.setOnKeyListener { _, code, ev ->
             if (code == android.view.KeyEvent.KEYCODE_BACK) { if (ev.action == android.view.KeyEvent.ACTION_UP) ncModel?.back(s); true } else false
         }
@@ -777,6 +779,17 @@ object StatusOverlay {
         if (phone) ccModel?.let { if (it.open) it.hide() }
         io.github.janhurn9400.liquidy.ui.search.SearchOverApps.onHomeShown()
         ncModel?.let { if (it.open || it.shown > 0f) it.hide(0f, unlock = false) }
+    }
+
+    /** The back gesture goes to the window's dispatcher, not to a key listener (targetSdk 36). */
+    private fun backGesture(v: android.view.View, back: () -> Unit) {
+        val callback = android.window.OnBackInvokedCallback { back() }
+        v.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                v.findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+            }
+            override fun onViewDetachedFromWindow(v: android.view.View) { v.findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(callback) }
+        })
     }
 
     private fun closeNc() {

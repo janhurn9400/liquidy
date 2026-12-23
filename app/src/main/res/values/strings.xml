@@ -598,4 +598,16 @@
     <string name="settings_search_ask_none">No assistant app that accepts text is installed.</string>
     <string name="settings_search_show">Show in Search</string>
     <string name="settings_search_show_footer">Apps you turn off are not found or suggested in search. They stay on the Home Screen and in the App Library.</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_display_as">Display As</string>
+    <string name="settings_display_count">Count</string>
+    <string name="settings_display_stack">Stack</string>
+    <string name="settings_display_list">List</string>
+    <string name="settings_summary">Scheduled Summary</string>
+    <string name="settings_summary_footer">Notifications from the apps you choose are held back and arrive together at the set times. Calls, alarms, reminders and directions always come through. An app may still make a sound when it posts.</string>
+    <string name="settings_summary_times">Delivery Times</string>
+    <string name="settings_summary_add">Add Time</string>
+    <string name="settings_summary_remove">Remove</string>
+    <string name="settings_summary_apps">Apps in Summary</string>
+    <string name="photos_use">Use %1$d Photos</string>
 </resources>

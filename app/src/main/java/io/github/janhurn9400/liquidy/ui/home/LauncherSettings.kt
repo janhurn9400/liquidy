@@ -283,6 +283,7 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
                 SubPage.Glass -> GlassPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.StatusOverApps -> StatusOverAppsPage(categoryTitle(c), model) { subPage = SubPage.None }
                 SubPage.Search -> SearchSettingsPage(categoryTitle(c), model, tick) { subPage = SubPage.None }
+                SubPage.Notifications -> NotificationsPage(categoryTitle(c), model) { subPage = SubPage.None }
                 SubPage.Font -> FontPage(categoryTitle(c), model) { subPage = SubPage.None }
                 SubPage.Module -> ModulePage(categoryTitle(c), tick) { subPage = SubPage.None }
                 SubPage.Report -> ReportPage(categoryTitle(c), onClose = { subPage = SubPage.None; model.closeSettings() }) { subPage = SubPage.None }
@@ -406,6 +407,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         }
                     }
                 }
+                Section(null) { LinkRow(stringResource(R.string.settings_notifications)) { openSub(SubPage.Notifications) } }
             }
             Category.HomeScreen -> {
                 if (FoldableStyle.supportsDuo(context)) Section(stringResource(R.string.settings_sec_layout), footer = stringResource(R.string.settings_duo_footer)) {
@@ -1277,7 +1279,7 @@ private fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) {
     }
 }
 
-private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search }
+private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications }
 
 /** Subpage "Search": over apps, who answers questions, which apps search finds. */
 @Composable
@@ -1345,6 +1347,85 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
             BasicText(stringResource(R.string.settings_search_show_footer), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
                 style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
         }
+    }
+}
+
+/** Subpage "Notifications": Display As and the Scheduled Summary. */
+@Composable
+private fun NotificationsPage(backLabel: String, model: HomeModel, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val noRipple = remember { MutableInteractionSource() }
+    val options = io.github.janhurn9400.liquidy.data.NotificationOptions
+    remember { options.load(context) }
+    val apps = remember(model.apps) { model.apps.values.sortedBy { it.label.lowercase() } }
+    fun timeText(minutes: Int) = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, minutes / 60); set(java.util.Calendar.MINUTE, minutes % 60)
+    }.time)
+    fun pickTime(start: Int, set: (Int) -> Unit) = android.app.TimePickerDialog(context, { _, h, m -> set(h * 60 + m) },
+        start / 60, start % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        item {
+            Spacer(Modifier.height(TOP_PAD.dp))
+            Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(10.dp, 17.dp)) {
+                    val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
+                    drawLine(c, Offset(size.width * 0.9f, size.height * 0.05f), Offset(size.width * 0.1f, size.height * 0.5f), sw, StrokeCap.Round)
+                    drawLine(c, Offset(size.width * 0.1f, size.height * 0.5f), Offset(size.width * 0.9f, size.height * 0.95f), sw, StrokeCap.Round)
+                }
+                Spacer(Modifier.width(6.dp))
+                BasicText(backLabel, style = LABEL.copy(color = Color(0xFF007AFF)))
+            }
+            BasicText(stringResource(R.string.settings_notifications), Modifier.padding(bottom = 18.dp),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+            Section(stringResource(R.string.settings_display_as)) {
+                io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.entries.reversed().forEachIndexed { i, d ->
+                    if (i > 0) Divider()
+                    val name = stringResource(when (d) {
+                        io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.Count -> R.string.settings_display_count
+                        io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.Stack -> R.string.settings_display_stack
+                        io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.List -> R.string.settings_display_list
+                    })
+                    LinkRow(name, if (options.displayAs == d) "✓" else null) { options.setDisplayAs(context, d) }
+                }
+            }
+            Section(null, footer = stringResource(R.string.settings_summary_footer)) {
+                ToggleRow(stringResource(R.string.settings_summary), options.summary) { options.setSummary(context, it) }
+            }
+            if (options.summary) {
+                Section(stringResource(R.string.settings_summary_times)) {
+                    options.times.forEachIndexed { i, t ->
+                        if (i > 0) Divider()
+                        Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(timeText(t), Modifier.weight(1f).clickable(noRipple, null) {
+                                pickTime(t) { new -> options.setTimes(context, options.times - t + new) }
+                            }, style = LABEL)
+                            if (options.times.size > 1) BasicText(stringResource(R.string.settings_summary_remove),
+                                Modifier.clickable(noRipple, null) { options.setTimes(context, options.times - t) },
+                                style = LABEL.copy(color = Color(0xFFFF3B30)))
+                        }
+                    }
+                    Divider()
+                    LinkRow(stringResource(R.string.settings_summary_add)) { pickTime(12 * 60) { options.setTimes(context, options.times + it) } }
+                }
+                BasicText(stringResource(R.string.settings_summary_apps), Modifier.padding(start = 20.dp, bottom = 8.dp),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = GREY))
+            }
+        }
+        if (options.summary) items(apps.size, key = { apps[it].key }) { i ->
+            val a = apps[i]
+            val key = io.github.janhurn9400.liquidy.data.NotificationBadges.key(a.component.packageName, a.user)
+            val top = if (i == 0) GROUP_CORNER.dp else 0.dp; val end = if (i == apps.lastIndex) GROUP_CORNER.dp else 0.dp
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, end, end)).background(Color.White)) {
+                Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.Image(a.icon, null, Modifier.size(APP_ROW_ICON.dp).clip(RoundedCornerShape((APP_ROW_ICON * 0.24f).dp)))
+                    Spacer(Modifier.width(12.dp))
+                    BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 1)
+                    GlassToggle(key in options.apps, { options.setApp(context, key, it) })
+                }
+                if (i != apps.lastIndex) Divider(start = 16f + APP_ROW_ICON + 12f)
+            }
+        }
+        item { Spacer(Modifier.height(40.dp)) }
     }
 }
 

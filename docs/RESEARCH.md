@@ -704,3 +704,11 @@ Frame by frame (same recording, model frame = a·zoom(home, s about the screen c
 1.33 → 1.75 → 2.15, alpha 1 → 0.63 → 0.25 → 0.15 → 0 in the first four 60 fps frames; below the sheet's edge the home
 stays as it is. → M-NC.homeOut (120 ms), homeOutTau 30 ms (alpha = e^(−t/τ)), homeOutScale 1.15 at 67 ms with
 scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0.33 / 0.19 / 0.11).
+
+## Lock Screen and notifications
+
+- Display As (Count / Stack / List) and Scheduled Summary follow the original's Settings › Notifications [from memory, not measured]. Liquidy keeps List as its default (the layout it had); the original's default is Stack.
+- The summary snoozes a chosen app's notifications with Android until the next delivery time (the same way "Mute" does), so Android may still play their sound when they are posted. Calls, alarms, reminders, directions and ongoing ones pass. The delivered ones share one stack. Default times 8:00 and 18:00 [ESTIMATED].
+- Photo Shuffle: chosen photos; changes each opening, hourly or daily. The original also changes on tap; not built.
+- Focus link: one Lock Screen, shown while Do Not Disturb is on (Android's counterpart of a Focus); the earlier one comes back afterwards.
+- Depth Effect (subject in front of the clock) is not built: it needs on-device subject segmentation, which Android does not ship without an extra library.
