@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.island
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -240,7 +240,7 @@ private fun TimerRing(a: LiveActivities.Activity) {
     val base = a.clock
     if (base == null || !a.countDown) { Ring(1f, ORANGE); return }
     var now by remember(base) { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(base) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    LaunchedWhileStarted(base) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     val whole = (base - a.seen).coerceAtLeast(1)
     Ring(((base - now).toFloat() / whole).coerceIn(0f, 1f), ORANGE)
 }
@@ -277,7 +277,7 @@ private fun Ring(p: Float, c: Color) = Canvas(Modifier.size(20.dp)) {
 private fun MusicProgress(m: SystemControls.Media) {
     // ticks only while it plays and is on screen
     var now by remember(m) { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-    LaunchedEffect(m) { while (m.playing) { now = android.os.SystemClock.elapsedRealtime(); delay(500) } }
+    LaunchedWhileStarted(m) { while (m.playing) { now = android.os.SystemClock.elapsedRealtime(); delay(500) } }
     val pos = (m.position + if (m.playing) ((now - m.positionAt) * m.speed).toLong() else 0L).coerceIn(0L, m.duration.coerceAtLeast(0L))
     if (m.duration <= 0) return
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +294,7 @@ private fun MusicProgress(m: SystemControls.Media) {
 private fun ClockText(a: LiveActivities.Activity, size: Float, weight: FontWeight = FontWeight.SemiBold) {
     val base = a.clock ?: return
     var now by remember(base) { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(base) { while (true) { now = System.currentTimeMillis(); delay(1000 - abs(now - base) % 1000 + 5) } }
+    LaunchedWhileStarted(base) { while (true) { now = System.currentTimeMillis(); delay(1000 - abs(now - base) % 1000 + 5) } }
     val ms = clockMs(base, a.countDown, now)
     BasicText(span(ms), style = text(size, weight, tintOf(a)).copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
 }
@@ -312,7 +312,7 @@ internal fun span(ms: Long): String {
 @Composable
 private fun Waveform(playing: Boolean, color: Color, modifier: Modifier) {
     var t by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing) { while (playing) { delay(WAVE_STEP_MS); t += WAVE_STEP_MS / 1000f } }
+    LaunchedWhileStarted(playing) { while (playing) { delay(WAVE_STEP_MS); t += WAVE_STEP_MS / 1000f } }
     Canvas(modifier) {
         val n = 5; val w = size.width / (n * 1.7f)
         for (i in 0 until n) {

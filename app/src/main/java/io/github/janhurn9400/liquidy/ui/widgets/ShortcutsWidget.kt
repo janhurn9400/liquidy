@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.LauncherApps
@@ -20,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,8 +113,9 @@ internal fun ShortcutsWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     val columns = if (cols >= 4) 4 else 2
     val lines = if (rows >= 4) 4 else 2
-    val tiles by produceState<List<ShortcutTile>?>(emptyList(), columns, lines) {
-        while (true) { value = withContext(Dispatchers.IO) { loadTiles(context, columns * lines) }; delay(L.refreshMs) }
+    var tiles by remember(columns, lines) { mutableStateOf<List<ShortcutTile>?>(emptyList()) }
+    LaunchedWhileStarted(columns, lines) {
+        while (true) { tiles = withContext(Dispatchers.IO) { loadTiles(context, columns * lines) }; delay(L.refreshMs) }
     }
     ShortcutGrid(tiles, columns, lines, modifier)
 }

@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,7 +55,7 @@ private fun style(size: Float, colour: Color = Color.White, weight: FontWeight =
 internal fun StocksWidget(cols: Int, rows: Int, modifier: Modifier, config: String?) {
     val context = LocalContext.current
     val symbols = StocksRepository.symbols(config).take(if (cols < 4) 1 else if (rows >= 4) L.listLarge else L.listWide)
-    LaunchedEffect(symbols) { while (true) { StocksRepository.refresh(context, symbols); delay(L.checkMs) } }
+    LaunchedWhileStarted(symbols) { while (true) { StocksRepository.refresh(context, symbols); delay(L.checkMs) } }
     val quotes = symbols.mapNotNull { StocksRepository.quotes[it] }
     StocksContent(quotes, cols, rows, modifier)
 }

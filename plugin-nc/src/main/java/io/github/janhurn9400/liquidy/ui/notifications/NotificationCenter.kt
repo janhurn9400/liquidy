@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -800,10 +801,12 @@ fun NotificationCenter(
 private fun SpatialSubject(cut: ImageBitmap, listening: Boolean, density: Float, top: () -> Float, alpha: () -> Float) {
     val context = LocalContext.current
     var tilt by remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
-    androidx.compose.runtime.DisposableEffect(listening) {
+    // the sensor is off while the screen is off or another app is in front
+    LaunchedWhileStarted(listening) {
+        if (!listening) return@LaunchedWhileStarted
         val parallax = io.github.janhurn9400.liquidy.data.TiltParallax(context) { x, y -> tilt = Offset(x, y) }
-        if (listening) parallax.start()
-        onDispose { parallax.stop() }
+        parallax.start()
+        try { kotlinx.coroutines.awaitCancellation() } finally { parallax.stop() }
     }
     val spatial = io.github.janhurn9400.liquidy.design.SpatialLayout
     Canvas(Modifier.fillMaxSize().graphicsLayer {
@@ -825,7 +828,7 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
                          /** px the stretched clock is pushed smaller by the list (its bottom moves up, the top stays) */
                          shrink: () -> Float = { 0f }, alpha: () -> Float) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000L - now % 1000L) } }
+    LaunchedWhileStarted { while (true) { now = System.currentTimeMillis(); delay(1000L - now % 1000L) } }
     val context = LocalContext.current
     val locale = Locale.getDefault()
     val time = remember(now / 60000) {

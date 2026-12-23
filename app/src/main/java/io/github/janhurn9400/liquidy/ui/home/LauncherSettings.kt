@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.translate
@@ -114,7 +115,7 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
     LaunchedEffect(model.settingsClosing) { if (model.settingsClosing) { appear.animateTo(0f, Motion.wpeSheet.spec()); onClose() } }
     // Permissions/default app can change in Android's settings → re-read the status regularly
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
+    LaunchedWhileStarted { while (true) { tick++; delay(1000) } }
     val backdrop = rememberLayerBackdrop()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
