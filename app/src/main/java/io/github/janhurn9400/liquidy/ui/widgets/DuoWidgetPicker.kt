@@ -279,6 +279,19 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     drawRect(Color(0xFFFFD60A), Offset.Zero, Size(s, s * 0.26f))
                     for (i in 0..2) drawLine(Color(0xFFC7C7CC), Offset(s * 0.18f, s * (0.44f + 0.17f * i)), Offset(s * 0.82f, s * (0.44f + 0.17f * i)), s * 0.05f, StrokeCap.Round)
                 }
+                IosWidgetTypes.STOCKS -> { // a rising line on black
+                    drawRect(Color(0xFF1C1C1E))
+                    val p = listOf(0.16f to 0.7f, 0.34f to 0.52f, 0.48f to 0.62f, 0.66f to 0.36f, 0.84f to 0.28f)
+                    p.zipWithNext { a, b -> drawLine(Color(0xFF30D158), Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.06f, StrokeCap.Round) }
+                }
+                IosWidgetTypes.NEWS -> { // a red page with headlines
+                    drawRect(Color(0xFFFF375F))
+                    for (i in 0..3) drawLine(Color.White, Offset(s * 0.22f, s * (0.28f + 0.15f * i)), Offset(s * (if (i == 3) 0.56f else 0.78f), s * (0.28f + 0.15f * i)), s * (if (i == 0) 0.1f else 0.05f), StrokeCap.Round)
+                }
+                IosWidgetTypes.CONTACTS -> { // head and shoulders
+                    drawCircle(Color(0xFF8E8E93), s * 0.15f, Offset(s * 0.5f, s * 0.36f))
+                    drawArc(Color(0xFF8E8E93), 180f, 180f, true, Offset(s * 0.22f, s * 0.57f), Size(s * 0.56f, s * 0.44f))
+                }
                 IosWidgetTypes.MUSIC -> { // a note
                     drawCircle(Color(0xFFFF2D55), s * 0.1f, Offset(s * 0.38f, s * 0.68f))
                     drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
@@ -404,6 +417,9 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     IosWidgetTypes.MUSIC -> stringResource(R.string.widget_music)
     IosWidgetTypes.SHORTCUTS -> stringResource(R.string.widget_shortcuts)
     IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
+    IosWidgetTypes.STOCKS -> stringResource(R.string.widget_stocks_desc)
+    IosWidgetTypes.NEWS -> stringResource(R.string.widget_news_desc)
+    IosWidgetTypes.CONTACTS -> stringResource(R.string.widget_contacts_desc)
     else -> e.subtitle
 }
 

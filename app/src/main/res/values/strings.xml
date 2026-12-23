@@ -648,4 +648,17 @@
     <string name="settings_sec_temperature">Temperature</string>
     <string name="settings_sec_speed">Wind speed</string>
     <string name="settings_unit_auto">Automatic</string>
+    <string name="widget_stocks">Stocks</string>
+    <string name="widget_stocks_desc">Prices and today’s chart.</string>
+    <string name="widget_stocks_waiting">Waiting for prices</string>
+    <string name="wcfg_stocks_title">Your stocks</string>
+    <string name="wcfg_symbols">Symbols</string>
+    <string name="widget_news">News</string>
+    <string name="widget_news_desc">The top stories right now.</string>
+    <string name="widget_news_top">Top Stories</string>
+    <string name="widget_news_waiting">Waiting for headlines</string>
+    <string name="widget_contacts">Contacts</string>
+    <string name="widget_contacts_desc">Your favourite people.</string>
+    <string name="widget_contacts_empty">Star contacts to see them here</string>
+    <string name="widget_contacts_permission">Tap to allow access to contacts</string>
 </resources>

@@ -1380,6 +1380,8 @@ fun HomeScreen(
                                                     }
                                                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.REMINDERS &&
                                                         io.github.janhurn9400.liquidy.ui.widgets.ReminderTaps.tap(view.context, arenaToWindow(down.position))) return@let
+                                                    // a button, tile or row inside one of our widgets
+                                                    if (io.github.janhurn9400.liquidy.ui.widgets.WidgetTaps.tap(arenaToWindow(down.position))) return@let
                                                     val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
                                                     io.github.janhurn9400.liquidy.ui.widgets.openWidgetApp(view.context, spec.type,
                                                         android.graphics.RectF(rr.left + off.x, rr.top + off.y, rr.right + off.x, rr.bottom + off.y), k)
@@ -1415,6 +1417,8 @@ fun HomeScreen(
                                                 // a reminder's circle: tick it in place
                                                 if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.REMINDERS &&
                                                     io.github.janhurn9400.liquidy.ui.widgets.ReminderTaps.tap(view.context, arenaToWindow(down.position))) return@let
+                                                // a button, tile or row inside one of our widgets
+                                                if (io.github.janhurn9400.liquidy.ui.widgets.WidgetTaps.tap(arenaToWindow(down.position))) return@let
                                                 val r = geo.widgetRect(hit.iconTopLeft, spec.cols, spec.rows)
                                                 val rf = android.graphics.RectF(r.left, r.top, r.right, r.bottom)
                                                 io.github.janhurn9400.liquidy.ui.widgets.openWidgetApp(view.context, spec.type, rf, hit.key)

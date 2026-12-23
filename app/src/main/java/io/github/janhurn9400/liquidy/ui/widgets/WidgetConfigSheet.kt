@@ -62,7 +62,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** Does this widget have a settings sheet (tap in edit mode)? */
-fun hasWidgetConfig(spec: WidgetSpec?) = spec?.type in setOf(IosWidgetTypes.WEATHER, IosWidgetTypes.PHOTOS, IosWidgetTypes.CALENDAR, IosWidgetTypes.CLOCK)
+fun hasWidgetConfig(spec: WidgetSpec?) = spec?.type in setOf(IosWidgetTypes.WEATHER, IosWidgetTypes.PHOTOS, IosWidgetTypes.CALENDAR, IosWidgetTypes.CLOCK, IosWidgetTypes.STOCKS)
 
 /**
  * Settings sheet of a widget (iPhone recording 10-11 16:40, docs/reference/widgets/widget_config_menu.mp4):
@@ -131,6 +131,7 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                 IosWidgetTypes.PHOTOS -> Triple(stringResource(R.string.wcfg_photos_title), stringResource(R.string.widget_photos), stringResource(R.string.widget_photos_long))
                 IosWidgetTypes.CALENDAR -> Triple(stringResource(R.string.wcfg_calendar_title), stringResource(R.string.widget_calendar), stringResource(R.string.widget_calendar_long))
                 IosWidgetTypes.CLOCK -> Triple(stringResource(R.string.widget_clock_desc), stringResource(R.string.widget_clock), stringResource(R.string.widget_clock_long))
+                IosWidgetTypes.STOCKS -> Triple(stringResource(R.string.wcfg_stocks_title), stringResource(R.string.widget_stocks), stringResource(R.string.widget_stocks_desc))
                 else -> Triple(stringResource(R.string.widget_weather_desc), stringResource(R.string.widget_weather), stringResource(R.string.widget_weather_long))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -138,6 +139,7 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                     IosWidgetTypes.PHOTOS -> Brush.linearGradient(listOf(Color(0xFFFFB300), Color(0xFFFF375F), Color(0xFF5E5CE6)))
                     IosWidgetTypes.CALENDAR -> Brush.verticalGradient(listOf(Color.White, Color.White))
                     IosWidgetTypes.CLOCK -> Brush.verticalGradient(listOf(Color(0xFF1C1C1E), Color.Black))
+                    IosWidgetTypes.STOCKS -> Brush.verticalGradient(listOf(Color(0xFF1C1C1E), Color.Black))
                     else -> Brush.verticalGradient(listOf(Color(0xFF2E7DD7), Color(0xFF7FB8EE)))
                 }), contentAlignment = Alignment.Center) {
                     when (spec.type) {
@@ -147,6 +149,11 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                             val r = size.minDimension / 2; drawCircle(Color.White, r)
                             drawLine(Color.Black, center, center + Offset(0f, -r * 0.6f), r * 0.14f, StrokeCap.Round)
                             drawLine(Color.Black, center, center + Offset(r * 0.45f, 0f), r * 0.14f, StrokeCap.Round)
+                        }
+                        IosWidgetTypes.STOCKS -> Canvas(Modifier.size(24.dp)) {
+                            val s = size.width
+                            val p = listOf(0f to 0.8f, 0.3f to 0.5f, 0.55f to 0.65f, 1f to 0.2f)
+                            p.zipWithNext { a, b -> drawLine(Color(0xFF30D158), Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.09f, StrokeCap.Round) }
                         }
                         else -> WeatherIcon(2, true, null, 26.dp)
                     }
@@ -166,6 +173,8 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                     (io.github.janhurn9400.liquidy.data.WorldClock.City.decode(spec.config)?.name ?: stringResource(R.string.wcfg_local_time))
                 IosWidgetTypes.CALENDAR -> stringResource(R.string.wcfg_calendars) to (spec.config?.split(',')?.filter { it.isNotBlank() }?.size
                     ?.let { stringResource(R.string.wcfg_n_selected, it) } ?: stringResource(R.string.wcfg_all_calendars))
+                IosWidgetTypes.STOCKS -> stringResource(R.string.wcfg_symbols) to
+                    io.github.janhurn9400.liquidy.data.StocksRepository.symbols(spec.config).joinToString(", ") { io.github.janhurn9400.liquidy.data.StocksRepository.label(it) }
                 else -> stringResource(R.string.wcfg_location) to (place?.name ?: stringResource(R.string.wcfg_my_location))
             }
             Row(
@@ -201,6 +210,9 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                     if (c != null) io.github.janhurn9400.liquidy.data.WorldClock.remember(context, c)
                     list.close { onChange(c?.encode()) }
                 })
+            }
+            IosWidgetTypes.STOCKS -> GlassSheet(list, stringResource(R.string.wcfg_symbols), bottomBar = { Box(Modifier.align(Alignment.BottomCenter)) { SearchField(query) { query = it } } }) {
+                StockRows(query, io.github.janhurn9400.liquidy.data.StocksRepository.symbols(spec.config), onChange)
             }
             else -> GlassSheet(list, stringResource(R.string.wcfg_location), bottomBar = { Box(Modifier.align(Alignment.BottomCenter)) { SearchField(query) { query = it } } }) {
                 LocationRows(query, onPick = { p ->
@@ -240,6 +252,22 @@ private fun androidx.compose.foundation.layout.ColumnScope.LocationRows(query: S
             Spacer(Modifier.height(io.github.janhurn9400.liquidy.glass.GlassSheetBottomBarSpace)) // rows run under the search field
     }
     }
+
+/** The chosen symbols (the first one is what the small widget shows), or search results to add. Tapping toggles. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.StockRows(query: String, chosen: List<String>, onChange: (String?) -> Unit) {
+    val results by produceState(emptyList<io.github.janhurn9400.liquidy.data.StocksRepository.Match>(), query) {
+        value = emptyList(); delay(300)
+        value = withContext(Dispatchers.IO) { io.github.janhurn9400.liquidy.data.StocksRepository.search(query) }
+    }
+    val options = if (query.isBlank()) chosen.map { s ->
+        s to (io.github.janhurn9400.liquidy.data.StocksRepository.quotes[s]?.let { "${it.shown}  ·  ${it.name}" } ?: io.github.janhurn9400.liquidy.data.StocksRepository.label(s))
+    } else results.map { it.symbol to "${io.github.janhurn9400.liquidy.data.StocksRepository.label(it.symbol)}  ·  ${it.name}" }
+    OptionRows(options, selected = { it in chosen }, onPick = { s ->
+        val next = if (s == null) chosen else if (s in chosen) chosen - s else chosen + s
+        if (next.isNotEmpty()) onChange(next.joinToString(",")) // never an empty widget
+    })
+}
 
 /** Cities for the clock widget: local time, recently chosen, then search (offline time zones immediately, online any city). */
 @Composable

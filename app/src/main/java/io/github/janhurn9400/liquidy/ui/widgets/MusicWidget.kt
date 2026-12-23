@@ -3,7 +3,6 @@ package io.github.janhurn9400.liquidy.ui.widgets
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,6 +108,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.skip(s: Float, back
 
 @Composable
 private fun Transport(label: String, enabled: Boolean, onClick: () -> Unit, glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Float) -> Unit) {
-    Box(Modifier.size(L.button.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
+    Box(Modifier.size(L.button.dp).clip(CircleShape).then(if (enabled) Modifier.widgetTap(onClick) else Modifier).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) { Canvas(Modifier.size(L.glyph.dp)) { glyph(size.width) } }
 }

@@ -68,7 +68,10 @@ object IosWidgetTypes {
     const val MUSIC = "ios:music"
     const val SHORTCUTS = "ios:shortcuts"
     const val NOTES = "ios:notes"
-    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES)
+    const val STOCKS = "ios:stocks"
+    const val NEWS = "ios:news"
+    const val CONTACTS = "ios:contacts"
+    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
     val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
 }
@@ -91,6 +94,12 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
             ?.let { context.packageManager.getLaunchIntentForPackage(it) }
             ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
         IosWidgetTypes.PHOTOS -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
+        IosWidgetTypes.STOCKS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://finance.yahoo.com/"))
+        IosWidgetTypes.NEWS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://news.google.com/"))
+        // without the permission the widget asks for it: straight to the app's permission page
+        IosWidgetTypes.CONTACTS -> if (io.github.janhurn9400.liquidy.data.FavoriteContacts.allowed(context))
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)
+            else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
         else -> return
     }
     val locks = io.github.janhurn9400.liquidy.data.AppLocks
@@ -194,6 +203,9 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.MUSIC -> MusicWidget(cols, modifier)
         IosWidgetTypes.SHORTCUTS -> ShortcutsWidget(cols, rows, modifier)
         IosWidgetTypes.NOTES -> NotesWidget(cols, rows, modifier)
+        IosWidgetTypes.STOCKS -> StocksWidget(cols, rows, modifier, config)
+        IosWidgetTypes.NEWS -> NewsWidget(cols, rows, modifier)
+        IosWidgetTypes.CONTACTS -> ContactsWidget(cols, rows, modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }
 }

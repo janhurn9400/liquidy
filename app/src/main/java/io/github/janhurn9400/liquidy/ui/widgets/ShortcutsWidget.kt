@@ -7,7 +7,6 @@ import android.content.pm.ShortcutInfo
 import android.os.Process
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,7 +134,7 @@ internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, 
                         else {
                             val colours = L.tiles[i % L.tiles.size]
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(L.corner.dp))
-                                .background(Brush.verticalGradient(listOf(colours.first, colours.second))).clickable(onClick = tile.open).padding(L.tilePad.dp)) {
+                                .background(Brush.verticalGradient(listOf(colours.first, colours.second))).widgetTap(tile.open).padding(L.tilePad.dp)) {
                                 tile.icon?.let { Image(it, null, Modifier.size(L.icon.dp).clip(CircleShape)) }
                                 BasicText(tile.label, Modifier.align(Alignment.BottomStart),
                                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = L.textSize.sp, color = Color.White),

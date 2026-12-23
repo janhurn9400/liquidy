@@ -648,4 +648,17 @@
     <string name="settings_sec_temperature">Temperatur</string>
     <string name="settings_sec_speed">Windgeschwindigkeit</string>
     <string name="settings_unit_auto">Automatisch</string>
+    <string name="widget_stocks">Aktien</string>
+    <string name="widget_stocks_desc">Kurse und Tagesverlauf.</string>
+    <string name="widget_stocks_waiting">Warte auf Kurse</string>
+    <string name="wcfg_stocks_title">Deine Aktien</string>
+    <string name="wcfg_symbols">Symbole</string>
+    <string name="widget_news">Nachrichten</string>
+    <string name="widget_news_desc">Die wichtigsten Meldungen.</string>
+    <string name="widget_news_top">Top-Meldungen</string>
+    <string name="widget_news_waiting">Warte auf Schlagzeilen</string>
+    <string name="widget_contacts">Kontakte</string>
+    <string name="widget_contacts_desc">Deine Favoriten.</string>
+    <string name="widget_contacts_empty">Markiere Kontakte als Favoriten</string>
+    <string name="widget_contacts_permission">Tippen, um Zugriff auf Kontakte zu erlauben</string>
 </resources>

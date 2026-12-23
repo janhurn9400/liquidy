@@ -942,3 +942,58 @@ object SpatialLayout {
     const val scale = 1.03f
     const val shift = 3f
 }
+
+/** The Stocks widget, all [ESTIMATED]. */
+object StocksWidgetLayout {
+    val background = Color(0xFF1C1C1E)
+    val grey = Color(0xFF8E8E93)
+    val up = Color(0xFF30D158)
+    val down = Color(0xFFFF453A)
+    const val pad = 14f
+    const val gap = 6f
+    const val symbol = 17f          // sp, like the other text sizes
+    const val price = 20f
+    const val body = 14f
+    const val small = 12f
+    const val sparkH = 24f
+    const val line = 1.5f
+    const val fill = 0.35f          // alpha under the curve of the small widget
+    const val pillCorner = 4f
+    const val listWide = 3
+    const val listLarge = 6
+    const val checkMs = 60_000L     // how often the repository is asked whether its quotes are too old
+}
+
+/** The News widget, all [ESTIMATED]. */
+object NewsWidgetLayout {
+    val background = Color(0xFF1C1C1E)
+    val accent = Color(0xFFFF375F)
+    val grey = Color(0xFF8E8E93)
+    const val pad = 15f
+    const val padV = 13f
+    const val gap = 6f
+    const val head = 14f            // sp, like the other text sizes
+    const val title = 13f
+    const val source = 11f
+    const val linesSmall = 5
+    const val listWide = 2
+    const val listLarge = 5
+    const val checkMs = 5 * 60_000L
+}
+
+/** The Contacts widget, all [ESTIMATED]. */
+object ContactsWidgetLayout {
+    val background = Color(0xFF1C1C1E)
+    val grey = Color(0xFF8E8E93)
+    val monogramTop = Color(0xFFA5ABB8)
+    val monogramBottom = Color(0xFF858994)
+    const val pad = 14f
+    const val gap = 10f
+    const val nameGap = 6f
+    const val initials = 20f        // sp, like the other text sizes
+    const val name = 12f
+    const val hint = 13f
+    const val columns = 4
+    const val rowsLarge = 3
+    const val refreshMs = 60_000L
+}

@@ -750,3 +750,9 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 - Extend [SOURCED: MacRumors / 9to5Mac 2026, the original generates new content with Apple Intelligence]: ours shows the photo's whole width, moved down for the clock, and carries its top and bottom rows outwards, softening them. No generative model. Placement [ESTIMATED].
 - Numerals (the globe in Font & Colour, seen 113 s of the 11-30 recording): 15 systems, digits from Android's fallback fonts; Rails falls back to Sans. The exact list and order of the original were not measured.
 - Photo styles "Retro Illustration" and "Animation" (names from Image Playground [SOURCED: 9to5Mac]) as photo variants: on-device filters, not generated pictures [ESTIMATED]. Making a wallpaper from a text description is not built: it needs an image-generation model or an online service.
+## Stocks, News and Contacts widgets
+
+All dimensions and colours are [ESTIMATED] (design/DesignTokens.kt); nothing was measured against the original.
+Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change), News from the
+Google News RSS feed of the device's language and country, Contacts from the starred entries of the address book.
+Own widgets sit under the home screen's gesture layer, so their tappable parts register in `ui/widgets/WidgetTaps`.
