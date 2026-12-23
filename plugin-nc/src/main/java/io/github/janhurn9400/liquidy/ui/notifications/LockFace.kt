@@ -585,6 +585,7 @@ internal fun DrawScope.drawDateRow(date: androidx.compose.ui.text.TextLayoutResu
 }
 
 private const val RAILS_GLASS_ALPHA = 0.85f
+private const val LOCK_REFRESH_MS = 60_000L   // lock widgets read again this often
 private const val STRETCH_WIDEN = 0.35f   // width grows with height^this when the clock is stretched [ESTIMATED]
 
 // ── Widgets under the clock ────────────────────────────────────────────────────────────────────────────────────────
@@ -710,7 +711,7 @@ private fun WeatherWide() {
 private fun UpNext() {
     val context = LocalContext.current
     var ev by remember { mutableStateOf<io.github.janhurn9400.liquidy.ui.widgets.CalEvent?>(null) }
-    LaunchedEffect(Unit) { ev = runCatching { io.github.janhurn9400.liquidy.ui.widgets.loadEvents(context).firstOrNull() }.getOrNull() }
+    LaunchedEffect(Unit) { while (true) { ev = runCatching { io.github.janhurn9400.liquidy.ui.widgets.loadEvents(context).firstOrNull() }.getOrNull(); kotlinx.coroutines.delay(LOCK_REFRESH_MS) } }
     Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
         BasicText(ev?.let { it.time.ifEmpty { "All day" } } ?: "No events", style = label(13f, FontWeight.SemiBold), maxLines = 1)
         BasicText(ev?.title ?: "Today", style = label(14f, FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -721,7 +722,7 @@ private fun UpNext() {
 private fun NextAlarm() {
     val context = LocalContext.current
     var at by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) { at = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime }
+    LaunchedEffect(Unit) { while (true) { at = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime; kotlinx.coroutines.delay(LOCK_REFRESH_MS) } }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.size(20.dp)) {
             LockControls.byId("alarm")?.let { with(LockControls) { drawControlGlyph(it, Color.White, size.height * 0.9f) } }
@@ -759,7 +760,10 @@ private fun ScreenTimeSmall() {
     val context = LocalContext.current
     var total by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) {
-        total = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context)?.total }
+        while (true) {
+            total = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context)?.total }
+            kotlinx.coroutines.delay(LOCK_REFRESH_MS)
+        }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         // the circle is too small for "3h 12m" on one line
