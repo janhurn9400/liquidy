@@ -45,6 +45,7 @@ import io.github.janhurn9400.liquidy.data.Haptics
 import io.github.janhurn9400.liquidy.data.LiveActivities
 import io.github.janhurn9400.liquidy.data.OverlayOwner
 import io.github.janhurn9400.liquidy.data.StatusOverlay
+import io.github.janhurn9400.liquidy.data.SystemNotices
 import io.github.janhurn9400.liquidy.design.IslandLayout as L
 import io.github.janhurn9400.liquidy.motion.Motion
 import kotlinx.coroutines.CoroutineScope
@@ -61,8 +62,8 @@ import kotlin.math.roundToInt
  * The Dynamic Island: a black pill around the front camera that shows the running [LiveActivities] over the home screen and
  * every app (accessibility overlay of the app's service). One activity: picture left, live value right of the camera; two:
  * the second splits off as a circle. Tap = open the app, hold = expanded with buttons, swipe towards the middle = put
- * it away (an empty pill stays; swipe out from the middle or tap it to bring it back). Without an activity there is no window at
- * all. Not on the lock screen, in landscape, in Duo style, or for the app that is itself in front.
+ * it away (an empty pill stays; swipe out from the middle or tap it to bring it back). [SystemNotices] (charging, silent
+ * mode …) widen it for a moment. Without an activity or a message there is no window at all. Not on the lock screen, in landscape, in Duo style, or for the app that is itself in front.
  *
  * The window is only as large as the pill, so everything beside it stays touchable; while expanded it takes the top strip
  * of the screen and a touch outside the pill collapses it.
@@ -79,7 +80,18 @@ object IslandOverlay {
     val covered: Boolean get() = coveredBy.isNotEmpty()
     fun cover(owner: Any, on: Boolean) { coveredBy = if (on) coveredBy + owner else coveredBy - owner }
 
-    fun load(c: Context) { enabled = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false) }
+    /** The original's width between the two halves; off = only as wide as the camera needs, clear of Android's status icons. */
+    var wideGap by mutableStateOf(false)
+        private set
+
+    fun load(c: Context) {
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        enabled = p.getBoolean("on", false); wideGap = p.getBoolean("wide", false)
+    }
+    fun setWide(c: Context, on: Boolean) {
+        wideGap = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("wide", on).apply()
+    }
     fun set(c: Context, on: Boolean) {
         enabled = on
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
@@ -111,7 +123,8 @@ object IslandOverlay {
         writes = Snapshot.registerGlobalWriteObserver {
             if (due.compareAndSet(false, true)) main.post { due.set(false); Snapshot.sendApplyNotifications() }
         }
-        sc.launch { snapshotFlow { screenTick; wanted() to activities().size }.collect { sync() } }
+        SystemNotices.start(s)
+        sc.launch { snapshotFlow { screenTick; listOf(wanted(), activities().size, messageShown, wideGap) }.collect { sync() } }
         // an incoming call opens on its own
         sc.launch {
             snapshotFlow { LiveActivities.all.filter { it.ringing }.map { it.key } }.collect { keys ->
@@ -121,7 +134,7 @@ object IslandOverlay {
         }
     }
 
-    fun detach() { scope?.cancel(); scope = null; writes?.dispose(); writes = null; remove(); host = null }
+    fun detach() { SystemNotices.stop(); messageShown = false; scope?.cancel(); scope = null; writes?.dispose(); writes = null; remove(); host = null }
 
     fun state(): String = "Island host=${host != null} enabled=$enabled covered=$covered running=${running().map { it.kind.name + ":" + it.pkg }} " +
         "away=${away.size} wanted=${wanted()} window=${view?.isAttachedToWindow}"
@@ -129,10 +142,14 @@ object IslandOverlay {
     fun onConfigChanged() { expandedKey = null; remove(); screenTick++ }
 
     /** What may stand in the island right now: not the app in front, it shows that itself. */
-    private fun running() = LiveActivities.all.filter { StatusOverlay.atHome || it.pkg != StatusOverlay.frontApp }
+    private fun running() = LiveActivities.onIsland.filter { StatusOverlay.atHome || it.pkg != StatusOverlay.frontApp }
     private fun activities() = running().filter { it.key !in away }
 
-    private fun wanted() = enabled && StatusOverlay.phone && !StatusOverlay.screenLocked && !StatusOverlay.shadeOpen && !covered && running().isNotEmpty()
+    private fun wanted() = enabled && StatusOverlay.phone && !StatusOverlay.screenLocked && !StatusOverlay.shadeOpen && !covered &&
+        (running().isNotEmpty() || SystemNotices.current != null)
+
+    /** A message is on screen, until the island has narrowed again: the window stays wide that long. */
+    private var messageShown by mutableStateOf(false)
 
     private fun alert(key: String) {
         away = away - key; expandedKey = key
@@ -146,7 +163,22 @@ object IslandOverlay {
     var reachPx by mutableFloatStateOf(0f)
         private set
 
-    private fun reach(d: Float, count: Int) = ((L.idle.value / 2 + max(L.side.value, if (count > 1) L.gap.value + L.height.value else 0f)) * d)
+    /** Width in pt between the two halves: the original's, or no more than the camera in the middle needs. */
+    internal fun middle(cameraPt: Float?, wide: Boolean): Float =
+        if (wide) L.idle.value else max(L.FIT_MIN, (cameraPt ?: 0f) + 2 * L.FIT_MARGIN).coerceAtMost(L.idle.value)
+
+    private fun middlePx(wm: WindowManager, d: Float) = middle(camera(wm, d)?.let { it.width() / d }, wideGap) * d
+
+    private fun reach(wm: WindowManager, d: Float, count: Int): Float {
+        val half = if (messageShown || SystemNotices.current != null) L.noticeSide.value else L.side.value
+        return middlePx(wm, d) / 2 + max(half, if (count > 1) L.gap.value + L.height.value else 0f) * d
+    }
+
+    /** The camera in the middle of the top edge, null = none there. */
+    private fun camera(wm: WindowManager, d: Float): android.graphics.Rect? {
+        val m = wm.currentWindowMetrics
+        return m.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty && abs(it.exactCenterX() - m.bounds.width() / 2f) < CENTRED * d }
+    }
 
     private fun sync() {
         val s = host ?: return
@@ -159,7 +191,7 @@ object IslandOverlay {
         if (!wanted() || !tall) { expandedKey = null; leaving = view != null; if (view == null) setReach(0f); return }
         leaving = false
         ensure(s, wm)
-        setReach(reach(d, activities().size))
+        setReach(reach(wm, d, activities().size))
         resize()
     }
 
@@ -173,7 +205,7 @@ object IslandOverlay {
         val top = topPx(wm, d)
         val slack = (SLACK * d).roundToInt()
         return WindowManager.LayoutParams(
-            if (large) WindowManager.LayoutParams.MATCH_PARENT else (reach(d, activities().size) * 2).roundToInt() + 2 * slack,
+            if (large) WindowManager.LayoutParams.MATCH_PARENT else (reach(wm, d, activities().size) * 2).roundToInt() + 2 * slack,
             if (large) (L.WINDOW_H * d).roundToInt() else (top + L.height.value * d).roundToInt() + slack,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -189,8 +221,7 @@ object IslandOverlay {
 
     /** Top of the pill: centred on a camera in the middle of the top edge, else as far down as the original's. */
     private fun topPx(wm: WindowManager, d: Float): Float {
-        val m = wm.currentWindowMetrics
-        val cam = m.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty && abs(it.exactCenterX() - m.bounds.width() / 2f) < CENTRED * d }
+        val cam = camera(wm, d)
         return if (cam != null) (cam.exactCenterY() - L.height.value * d / 2).coerceAtLeast(0f) else L.top.value * d
     }
 
@@ -240,11 +271,16 @@ object IslandOverlay {
         val exist = remember { Animatable(0f) }     // the pill itself
         val split = remember { Animatable(0f) }     // second activity detached
         val press = remember { Animatable(1f) }
+        val message = remember { Animatable(0f) }   // 0 activities … 1 a system message
         val anim = rememberCoroutineScope() // carries the frame clock (the service's scope has none)
         // the last contents stay while they animate out
         val main = remember { mutableStateOf<LiveActivities.Activity?>(null) }
         val second = remember { mutableStateOf<LiveActivities.Activity?>(null) }
         val big = remember { mutableStateOf<LiveActivities.Activity?>(null) }
+        val notice = SystemNotices.current
+        val said = remember { mutableStateOf<SystemNotices.Notice?>(null) }
+        if (notice != null) said.value = notice
+        val middle = if (host != null) middlePx(host!!.getSystemService(WindowManager::class.java), d) / d else L.idle.value
         list.firstOrNull()?.let { main.value = it }
         list.getOrNull(1)?.let { second.value = it }
         LiveActivities.all.firstOrNull { it.key == expandedKey }?.let { big.value = it }
@@ -252,8 +288,15 @@ object IslandOverlay {
             exist.animateTo(if (leaving) 0f else 1f, Motion.islandShow.spec())
             if (leaving) remove()
         }
-        LaunchedEffect(list.isEmpty()) { show.animateTo(if (list.isEmpty()) 0f else 1f, Motion.islandShow.spec()) }
-        LaunchedEffect(list.size > 1) { split.animateTo(if (list.size > 1) 1f else 0f, Motion.islandShow.spec()) }
+        val filled = list.isNotEmpty() || notice != null
+        val two = list.size > 1 && notice == null
+        LaunchedEffect(filled) { show.animateTo(if (filled) 1f else 0f, Motion.islandShow.spec()) }
+        LaunchedEffect(two) { split.animateTo(if (two) 1f else 0f, Motion.islandShow.spec()) }
+        LaunchedEffect(notice != null) {
+            if (notice != null) { messageShown = true; expandedKey = null }
+            message.animateTo(if (notice != null) 1f else 0f, Motion.islandShow.spec())
+            if (notice == null) messageShown = false
+        }
         LaunchedEffect(expandedKey != null) {
             if (expandedKey != null) { resize(true); open.animateTo(1f, Motion.islandOpen.spec()) }
             else { open.animateTo(0f, Motion.islandClose.spec()); if (large) resize(false) }
@@ -266,8 +309,9 @@ object IslandOverlay {
         /** The pill in this window's px ([w] = window width). */
         fun pill(w: Float): Rect {
             val o = open.value; val e = exist.value.coerceAtLeast(0f)
-            val left = (L.idle.value / 2 + L.side.value * show.value) * d * e
-            val right = (L.idle.value / 2 + L.side.value * show.value * (1f - split.value)) * d * e
+            val side = L.side.value + (L.noticeSide.value - L.side.value) * message.value
+            val left = (middle / 2 + side * show.value) * d * e
+            val right = (middle / 2 + side * show.value * (1f - split.value)) * d * e
             fun mix(a: Float, b: Float) = a + (b - a) * o
             val h = mix(h0 * e, bigH)
             val k = press.value * (1f - o) + o
@@ -276,12 +320,12 @@ object IslandOverlay {
         }
         fun circle(w: Float): Rect {
             // splits off the pill's right end
-            val at = w / 2 + L.idle.value / 2 * d + (L.gap.value * d + h0) * split.value - h0
+            val at = w / 2 + middle / 2 * d + (L.gap.value * d + h0) * split.value - h0
             return Rect(Offset(at, top), Size(h0, h0))
         }
 
         Box(Modifier.fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(middle) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val w = size.width.toFloat()
@@ -289,6 +333,7 @@ object IslandOverlay {
                     val onCircle = split.value > 0.5f && open.value < 0.5f && circle(w).inflate(TOUCH_SLACK * d).contains(down.position)
                     if (!onPill && !onCircle) { expandedKey = null; return@awaitEachGesture }
                     down.consume(); alertJob?.cancel()
+                    if (SystemNotices.current != null) { SystemNotices.dismiss(); return@awaitEachGesture } // a touch puts a message away
                     val target = if (onCircle && !pill(w).contains(down.position)) second.value else if (open.value > 0.5f) big.value else main.value
                     val isOpen = expandedKey != null
                     if (!isOpen) anim.launch { press.animateTo(Motion.islandPressScale.value, Motion.islandPress.spec()) }
@@ -347,11 +392,17 @@ object IslandOverlay {
                     if (split.value > 0.5f && open.value < 0.05f) circle(size.width).let { drawRoundRect(ink, it.topLeft, it.size, CornerRadius(h0 / 2), line) }
                 }
             }) {
-            val small = { ((1f - open.value * 3f).coerceIn(0f, 1f) * ((show.value - 0.5f) * 2f).coerceIn(0f, 1f)) }
+            val seen = { ((1f - open.value * 3f).coerceIn(0f, 1f) * ((show.value - 0.5f) * 2f).coerceIn(0f, 1f)) }
+            val small = { seen() * (1f - message.value * 2f).coerceIn(0f, 1f) }
             if (open.value < 0.4f) {
+                said.value?.takeIf { notice != null || message.value > 0.5f }?.let { n ->
+                    val shown = { seen() * ((message.value - 0.5f) * 2f).coerceIn(0f, 1f) }
+                    Half(shown, { w -> pill(w).left }, L.noticeSide.value, d, h0, top, Alignment.CenterStart) { NoticeLeading(n) }
+                    Half(shown, { w -> pill(w).right - L.noticeSide.value * d }, L.noticeSide.value, d, h0, top, Alignment.CenterEnd) { NoticeTrailing(n) }
+                }
                 main.value?.let { a ->
-                    Half(small, { w -> pill(w).left }, d, h0, top, Alignment.CenterStart) { CompactLeading(a) }
-                    Half({ small() * (1f - split.value * 2f).coerceIn(0f, 1f) }, { w -> pill(w).right - L.side.value * d }, d, h0, top, Alignment.CenterEnd) { CompactTrailing(a) }
+                    Half(small, { w -> pill(w).left }, L.side.value, d, h0, top, Alignment.CenterStart) { if (two && a.clock != null) Minimal(a) else CompactLeading(a) } // a countdown stays readable beside a second activity
+                    Half({ small() * (1f - split.value * 2f).coerceIn(0f, 1f) }, { w -> pill(w).right - L.side.value * d }, L.side.value, d, h0, top, Alignment.CenterEnd) { CompactTrailing(a) }
                 }
                 if (split.value > 0.01f) second.value?.let { a ->
                     Box(Modifier.at({ w -> circle(w) }).graphicsLayer { alpha = small() * split.value.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) { Minimal(a) }
@@ -385,8 +436,8 @@ object IslandOverlay {
 
     /** One half beside the camera, [left] px from the window's edge, content at its outer end (concentric with the pill). */
     @Composable
-    private fun Half(alpha: () -> Float, left: (Float) -> Float, d: Float, h: Float, top: Float, side: Alignment, content: @Composable () -> Unit) {
-        Box(Modifier.at { w -> Rect(Offset(left(w), top), Size(L.side.value * d, h)) }.graphicsLayer { this.alpha = alpha() },
+    private fun Half(alpha: () -> Float, left: (Float) -> Float, width: Float, d: Float, h: Float, top: Float, side: Alignment, content: @Composable () -> Unit) {
+        Box(Modifier.at { w -> Rect(Offset(left(w), top), Size(width * d, h)) }.graphicsLayer { this.alpha = alpha() },
             contentAlignment = side) { Box(Modifier.padding(horizontal = L.halfInset.value.dp)) { content() } }
     }
 

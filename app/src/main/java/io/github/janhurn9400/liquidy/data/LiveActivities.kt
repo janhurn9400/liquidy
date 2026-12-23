@@ -69,6 +69,9 @@ object LiveActivities {
     /** The same without what was cleared on the lock screen. */
     val onLockScreen: List<Activity> get() = all.filter { it.key !in cleared }
 
+    /** The island drops music that was cleared on the lock screen too, like the original's; calls and timers stay. */
+    val onIsland: List<Activity> get() = all.filter { it.kind != Kind.Music || it.key !in cleared }
+
     fun clear(a: Activity) { cleared = cleared + a.key }
 
     /** Tap: the app at the right place. Needs the launcher or the accessibility service in front (background starts). */

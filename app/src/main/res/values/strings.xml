@@ -569,7 +569,16 @@
     <string name="settings_island_access">Allow Notification Access</string>
     <string name="settings_banners">Notification Banners</string>
     <string name="settings_banners_locked">Needs Permission</string>
-    <string name="settings_island_footer">The Dynamic Island shows music, timers, calls and directions around the camera. Tap it to open the app, touch and hold for controls, swipe towards the middle to hide it. Banners replace Android\'s own notification pop-ups; for that Liquidy needs its one-time unlock (Settings › Permissions), root or Shizuku.</string>
+    <string name="settings_island_footer">The Dynamic Island shows music, timers, calls and directions around the camera. Tap it to open the app, touch and hold for controls, swipe towards the middle to hide it. It also shows charging, silent mode, Do Not Disturb, headphones and the flashlight for a moment. Banners replace Android\'s own notification pop-ups; for that Liquidy needs its one-time unlock (Settings › Permissions), root or Shizuku.</string>
+    <string name="settings_island_wide">Original Island Width</string>
+    <string name="island_charging">Charging</string>
+    <string name="island_low_battery">Low Battery</string>
+    <string name="island_silent">Silent</string>
+    <string name="island_ring">Ring</string>
+    <string name="island_connected">Connected</string>
+    <string name="island_on">On</string>
+    <string name="island_off">Off</string>
+    <string name="island_output">Output</string>
     <string name="island_end">End</string>
     <string name="island_answer">Answer</string>
     <string name="banner_now">now</string>

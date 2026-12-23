@@ -374,6 +374,17 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
 | Call: one row, picture, line above the name, round red and green handset buttons right | round 48 pt | [ESTIMATED] from memory, no page with exact positions found; needs a recording |
 | Expanded corner, contents, all M-ISLAND and M-BANNER springs, hold 350 ms, banner 5 s, music stays 60 s after pausing | | [ESTIMATED] — needs a recording |
 
+- **Width**: the middle part is only as wide as the camera needs (cutout + 2 × 10 pt, at least 56 pt, at most 126 pt), so it
+  stays clear of Android's status icons (on a Pixel 9 Pro the 126 pt original covered part of the signal bars). The switch
+  "Original Island Width" brings the original back.
+- **System messages** (data/SystemNotices): charging, low battery (20 / 10 %), silent / ring, Do Not Disturb, headphones,
+  flashlight widen the island for 2.5 s; a touch puts it away. Halves 72 pt. Which messages the original shows is from
+  general knowledge; wording, colours, width and time [ESTIMATED], needs a recording. No headphone battery level (would need
+  Bluetooth access).
+- Clearing Now Playing on the lock screen (swipe left, Clear) takes it out of the island too, as in iOS 27 [SOURCED]
+  macrumors.com 2026-06-09; it returns when playback is paused and started again. iOS 27's separate alarm volume needs
+  nothing here: Android already keeps alarm and ring volume apart.
+- Music card: an output button opens Android's output switcher. No star button.
 - Which notifications count: ongoing + call (category or CallStyle), navigation, a chronometer that is a timer / stopwatch, or one the
   app asks to promote (Android 16 Live Updates). Music comes from the media session. Order: call, navigation, timer, other, music.
 - The island's window is only as large as the pill (the status bar beside it stays touchable, StatusOverlay's pull zones shrink by
@@ -384,7 +395,8 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
   IslandOverlay sends the apply notifications itself.
 - Timer buttons come from the clock app as words. Known words (`timerSign`, English and German) become a sign; anything else, such as
   "+1 min", keeps its words in a capsule. A call gets round buttons only if its app says which button hangs up or answers.
-- Not like the original yet: a call's speaker and mute buttons, the star and audio-output buttons of the music card, a light card in light mode.
+- Not like the original yet: a call's speaker and mute buttons, the star button of the music card, a light card in light mode, Live Activities in
+  landscape (iOS 27 keeps them there).
 - Banners need Android's pop-ups off (`heads_up_notifications_enabled` = 0; sound stays): WRITE_SECURE_SETTINGS, root or Shizuku. Restored
   when banners are turned off or the service stops; someone who had pop-ups off before keeps them off. If Liquidy is uninstalled
   or killed for good while banners are on, the setting stays: `adb shell settings put global heads_up_notifications_enabled 1`.

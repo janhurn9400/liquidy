@@ -401,6 +401,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         }
                         else -> {
                             ToggleRow(stringResource(R.string.settings_island), island.enabled) { island.set(context, it) }
+                            if (island.enabled) ToggleRow(stringResource(R.string.settings_island_wide), island.wideGap) { island.setWide(context, it) }
                             Divider()
                             // needs Android's own pop-ups off, which only works with one of the unlocks
                             if (banners.enabled || banners.possible(context)) ToggleRow(stringResource(R.string.settings_banners), banners.enabled) { banners.set(context, it) }

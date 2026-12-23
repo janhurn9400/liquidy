@@ -118,6 +118,7 @@ fun ActivityCard(a: LiveActivities.Activity, modifier: Modifier = Modifier, isla
     }
     val context = LocalContext.current
     val media = SystemControls.media.value.takeIf { a.kind == LiveActivities.Kind.Music }
+    val output = androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.island_output)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             (a.picture ?: a.icon)?.let {
@@ -141,11 +142,17 @@ fun ActivityCard(a: LiveActivities.Activity, modifier: Modifier = Modifier, isla
             Spacer(Modifier.height(14.dp))
             MusicProgress(media)
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                val t = media.controller.transportControls
-                Tap({ t.skipToPrevious() }) { Glyph(PREVIOUS, 32f) }
-                Tap({ if (media.playing) t.pause() else t.play() }) { Glyph(if (media.playing) PAUSE else PLAY, 38f) }
-                Tap({ t.skipToNext() }) { Glyph(NEXT, 32f) }
+            Box(Modifier.fillMaxWidth()) {
+                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val t = media.controller.transportControls
+                    Tap({ t.skipToPrevious() }) { Glyph(PREVIOUS, 32f) }
+                    Tap({ if (media.playing) t.pause() else t.play() }) { Glyph(if (media.playing) PAUSE else PLAY, 38f) }
+                    Tap({ t.skipToNext() }) { Glyph(NEXT, 32f) }
+                }
+                // where the sound goes, at the right end like the original's
+                Box(Modifier.align(Alignment.CenterEnd).semantics { contentDescription = output }) {
+                    Tap({ SystemControls.openOutput(context) }) { Glyph(OUTPUT, 22f, FAINT) }
+                }
             }
         }
         a.progress?.let {
@@ -337,6 +344,7 @@ private val PLAY = p("M7,4.5v15c0,0.8 0.85,1.3 1.55,0.9l12.5,-7.5c0.65,-0.4 0.65
 private val PAUSE = p("M6,4h4v16H6zM14,4h4v16h-4z")
 private val NEXT = p("M2,6.5v11c0,0.6 0.65,0.95 1.15,0.6L11,12.6v4.9c0,0.6 0.65,0.95 1.15,0.6l8.1,-5.5c0.45,-0.3 0.45,-0.9 0,-1.2l-8.1,-5.5C11.65,5.55 11,5.9 11,6.5v4.9L3.15,5.9C2.65,5.55 2,5.9 2,6.5z")
 private val PREVIOUS = p("M22,6.5v11c0,0.6 -0.65,0.95 -1.15,0.6L13,12.6v4.9c0,0.6 -0.65,0.95 -1.15,0.6l-8.1,-5.5c-0.45,-0.3 -0.45,-0.9 0,-1.2l8.1,-5.5C12.35,5.55 13,5.9 13,6.5v4.9l7.85,-5.5C21.35,5.55 22,5.9 22,6.5z")
+private val OUTPUT = p("M6,22h12l-6,-6zM21,3H3c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h4v-2H3V5h18v12h-4v2h4c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2z")
 // handset (Material "call", Apache 2.0) and a cross with round ends
 private val PHONE = p("M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z")
 private val CROSS = p("M5.2,6.6a1,1 0,0 1,1.4 -1.4L12,10.6l5.4,-5.4a1,1 0,0 1,1.4 1.4L13.4,12l5.4,5.4a1,1 0,0 1,-1.4 1.4L12,13.4l-5.4,5.4a1,1 0,0 1,-1.4 -1.4L10.6,12z")

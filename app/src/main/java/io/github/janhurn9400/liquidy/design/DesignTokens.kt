@@ -818,6 +818,9 @@ object IslandLayout {
     val expandedCorner = tunable("T-ISLAND.corner", "Island expanded: corner", "Dynamic Island", 44f, 10f, 60f, "pt")
     val expandedMin = tunable("T-ISLAND.minH", "Island expanded: least height", "Dynamic Island", 84f, 60f, 160f, "pt") // [SOURCED]
     val gap = tunable("T-ISLAND.gap", "Island: gap to the second activity", "Dynamic Island", 6f, 0f, 20f, "pt")
+    val noticeSide = tunable("T-ISLAND.notice", "Island: leading / trailing width of a system message", "Dynamic Island", 72f, 40f, 110f, "pt") // [ESTIMATED]
+    const val FIT_MIN = 56f            // narrowest middle part when it fits around the camera
+    const val FIT_MARGIN = 10f         // black left and right of the camera then
     const val MAX_W = 408f             // [SOURCED] widest expanded presentation
     const val WINDOW_H = 260f          // room for the expanded island + its overshoot
     const val PAD = 18f                // expanded: content inset
