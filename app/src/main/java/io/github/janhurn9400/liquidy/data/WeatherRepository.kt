@@ -22,13 +22,25 @@ import java.util.Locale
 
 /** Weather for the weather widgets: Open-Meteo (free, no key), location = last known location (coarse). */
 object WeatherRepository {
-    data class Hour(val time: LocalDateTime, val temp: Int, val code: Int, val day: Boolean, val event: Event? = null)
+    /** Temperatures are kept in °C; [temp], [high] … are what to show, in the chosen unit ([Units]). */
+    data class Hour(val time: LocalDateTime, val celsius: Double, val code: Int, val day: Boolean, val event: Event? = null) {
+        val temp get() = Units.degrees(celsius)
+    }
     enum class Event { SUNRISE, SUNSET }
-    data class Day(val date: LocalDate, val code: Int, val min: Int, val max: Int)
+    data class Day(val date: LocalDate, val code: Int, val minCelsius: Double, val maxCelsius: Double) {
+        val min get() = Units.degrees(minCelsius)
+        val max get() = Units.degrees(maxCelsius)
+    }
     data class Weather(
-        val place: String, val current: Boolean, val temp: Int, val code: Int, val day: Boolean,
-        val high: Int, val low: Int, val hours: List<Hour>, val days: List<Day>, val fetched: Long,
-    )
+        val place: String, val current: Boolean, val celsius: Double, val code: Int, val day: Boolean,
+        val highCelsius: Double, val lowCelsius: Double, val hours: List<Hour>, val days: List<Day>, val fetched: Long,
+        /** km/h and the compass degrees it comes from; null if the report has none. */
+        val windKmh: Double? = null, val windFrom: Int = 0,
+    ) {
+        val temp get() = Units.degrees(celsius)
+        val high get() = Units.degrees(highCelsius)
+        val low get() = Units.degrees(lowCelsius)
+    }
 
     sealed interface State {
         data object Loading : State
@@ -95,7 +107,7 @@ object WeatherRepository {
 
     private fun fetch(lat: Double, lon: Double, place: String, current: Boolean): Weather {
         val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
+            "&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=$FORECAST_DAYS")
         val c = url.openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
@@ -111,6 +123,7 @@ object WeatherRepository {
 
     /** Reloads if older than [maxAgeMs] (default 30 min). Error → the last state stays. */
     suspend fun refresh(context: Context, maxAgeMs: Long = 30 * 60_000L) = lock.withLock {
+        Units.load(context)
         val cur = _state.value
         if (cur is State.Ready && System.currentTimeMillis() - cur.w.fetched < maxAgeMs) return@withLock
         val app = context.applicationContext
@@ -122,7 +135,7 @@ object WeatherRepository {
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val url = URL("https://api.open-meteo.com/v1/forecast?latitude=${loc.first}&longitude=${loc.second}" +
-                    "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
+                    "&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,is_day" +
                     "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=$FORECAST_DAYS")
                 val c = url.openConnection() as HttpURLConnection
                 c.connectTimeout = 8000; c.readTimeout = 8000
@@ -161,7 +174,7 @@ object WeatherRepository {
             if (off == Int.MIN_VALUE) LocalDateTime.now() else LocalDateTime.now(java.time.ZoneOffset.UTC).plusSeconds(off.toLong())
         }
         val nextHour = now.withMinute(0).withSecond(0).withNano(0).plusHours(1)
-        val hours = (0 until ht.length()).map { Hour(LocalDateTime.parse(ht.getString(it), iso), Math.round(htemp.getDouble(it)).toInt(), hcode.getInt(it), hday.getInt(it) == 1) }
+        val hours = (0 until ht.length()).map { Hour(LocalDateTime.parse(ht.getString(it), iso), htemp.getDouble(it), hcode.getInt(it), hday.getInt(it) == 1) }
             .filter { !it.time.isBefore(nextHour) }.take(8).toMutableList()
         // Insert sunrise/sunset between the hours (iOS: "18:21" with a glyph)
         val events = (0 until dt.length()).flatMap { i ->
@@ -170,12 +183,13 @@ object WeatherRepository {
         events.forEach { (t, e) ->
             val idx = hours.indexOfFirst { it.time.isAfter(t) }.let { if (it < 0) hours.size else it }
             val ref = hours.getOrNull(idx - 1) ?: hours.first()
-            hours.add(idx, Hour(t, ref.temp, ref.code, e == Event.SUNRISE, e))
+            hours.add(idx, Hour(t, ref.celsius, ref.code, e == Event.SUNRISE, e))
         }
-        val days = (0 until dt.length()).map { Day(LocalDate.parse(dt.getString(it)), dcode.getInt(it), Math.round(dmin.getDouble(it)).toInt(), Math.round(dmax.getDouble(it)).toInt()) }
+        val days = (0 until dt.length()).map { Day(LocalDate.parse(dt.getString(it)), dcode.getInt(it), dmin.getDouble(it), dmax.getDouble(it)) }
         val today = days.firstOrNull { it.date == now.toLocalDate() } ?: days.first()
-        return Weather(place, current, Math.round(cur.getDouble("temperature_2m")).toInt(), cur.getInt("weather_code"), cur.getInt("is_day") == 1,
-            today.max, today.min, hours.take(6), days.filter { it.date.isAfter(now.toLocalDate()) }.take(FORECAST_DAYS - 1), fetched)
+        return Weather(place, current, cur.getDouble("temperature_2m"), cur.getInt("weather_code"), cur.getInt("is_day") == 1,
+            today.maxCelsius, today.minCelsius, hours.take(6), days.filter { it.date.isAfter(now.toLocalDate()) }.take(FORECAST_DAYS - 1), fetched,
+            cur.optDouble("wind_speed_10m").takeUnless { it.isNaN() }, cur.optInt("wind_direction_10m"))
     }
 
     private const val FORECAST_DAYS = 11 // today + the ten days of the extra-large widget

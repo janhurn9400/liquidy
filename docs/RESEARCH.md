@@ -730,3 +730,4 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 - Shortcuts widget (ShortcutsWidget.kt): shows apps' own shortcuts, most used apps first; unlike the original you can't choose them yet. Layout [ESTIMATED].
 - Notes widget (NotesWidget.kt): the launcher's own notes, plain text. Layout [ESTIMATED].
 - Spatial photos: with Depth Effect on, tilting the phone moves the cut-out subject a few dp against the photo (TiltParallax.kt). The original builds a 3D scene; this is two layers. Values [ESTIMATED].
+- Units (Units.kt): temperature and wind speed, Automatic follows the region. Wind is shown by the lock screen's Wind widget.

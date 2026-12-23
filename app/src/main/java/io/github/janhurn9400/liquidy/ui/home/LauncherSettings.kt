@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -319,6 +321,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                 Section(stringResource(R.string.settings_sec_feedback), footer = stringResource(R.string.settings_haptics_footer)) {
                     ToggleRow(stringResource(R.string.welcome_haptics), Haptics.enabled) { Haptics.set(context, it) }
                 }
+                UnitSections()
                 val isDefault = remember(tick) { isDefaultHome(context) }
                 Section(stringResource(R.string.settings_sec_default), footer = stringResource(R.string.settings_default_footer)) {
                     LinkRow(stringResource(R.string.settings_default_home), stringResource(if (isDefault) R.string.settings_yes else R.string.settings_no)) {
@@ -1262,6 +1265,50 @@ private fun previewApps(c: android.content.Context): List<Pair<android.content.C
         launcherOf(android.content.Intent.makeMainSelectorActivity(main, android.content.Intent.CATEGORY_APP_GALLERY)),
         launcherOf(android.content.Intent.makeMainSelectorActivity(main, android.content.Intent.CATEGORY_APP_CALENDAR)),
     ).distinctBy { it.first }.take(4)
+}
+
+@Composable
+private fun UnitSections() {
+    val context = LocalContext.current
+    val units = io.github.janhurn9400.liquidy.data.Units
+    remember { units.load(context) }
+    val automatic = stringResource(R.string.settings_unit_auto)
+    Section(stringResource(R.string.settings_sec_temperature)) {
+        io.github.janhurn9400.liquidy.data.Units.Temperature.entries.forEachIndexed { i, t ->
+            if (i > 0) Divider()
+            CheckRow(when (t) {
+                io.github.janhurn9400.liquidy.data.Units.Temperature.Auto -> automatic
+                io.github.janhurn9400.liquidy.data.Units.Temperature.Celsius -> "°C"
+                io.github.janhurn9400.liquidy.data.Units.Temperature.Fahrenheit -> "°F"
+            }, units.temperature == t) { units.set(context, t) }
+        }
+    }
+    Section(stringResource(R.string.settings_sec_speed)) {
+        io.github.janhurn9400.liquidy.data.Units.Speed.entries.forEachIndexed { i, v ->
+            if (i > 0) Divider()
+            CheckRow(when (v) {
+                io.github.janhurn9400.liquidy.data.Units.Speed.Auto -> automatic
+                io.github.janhurn9400.liquidy.data.Units.Speed.KilometresPerHour -> "km/h"
+                io.github.janhurn9400.liquidy.data.Units.Speed.MilesPerHour -> "mph"
+                io.github.janhurn9400.liquidy.data.Units.Speed.MetresPerSecond -> "m/s"
+            }, units.speed == v) { units.set(context, v) }
+        }
+    }
+}
+
+/** One choice of several, with a checkmark on the chosen one. */
+@Composable
+private fun CheckRow(label: String, checked: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(ROW_H.dp)
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+        .semantics { selected = checked }.padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(label, Modifier.weight(1f), style = LABEL)
+        if (checked) Canvas(Modifier.size(15.dp, 13.dp)) {
+            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+            drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.38f, size.height * 0.92f), sw, StrokeCap.Round)
+            drawLine(c, Offset(size.width * 0.38f, size.height * 0.92f), Offset(size.width * 0.95f, size.height * 0.08f), sw, StrokeCap.Round)
+        }
+    }
 }
 
 @Composable

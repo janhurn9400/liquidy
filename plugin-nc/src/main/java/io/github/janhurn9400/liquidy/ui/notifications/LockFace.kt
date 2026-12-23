@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.ui.graphics.drawscope.rotate
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -583,6 +584,7 @@ object LockWidgets {
         Type("reminders", "Reminders", 2),
         Type("notes", "Latest Note", 2),
         Type("screenTime", "Screen Time", 1),
+        Type("wind", "Wind", 1),
     )
     fun type(id: String) = all.firstOrNull { it.id == id }
     fun units(ids: List<String>) = ids.sumOf { type(it)?.units ?: 0 }
@@ -606,6 +608,7 @@ fun LockWidget(id: String, modifier: Modifier = Modifier) {
             "reminders" -> OpenReminders()
             "notes" -> LatestNote()
             "screenTime" -> ScreenTimeSmall()
+            "wind" -> WindSmall()
         }
     }
 }
@@ -639,6 +642,25 @@ private fun WeatherSmall() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (w != null) io.github.janhurn9400.liquidy.ui.widgets.WeatherIcon(w.code, w.day, null, 22.dp)
         BasicText(w?.let { "${it.temp}°" } ?: "--", style = label(17f, FontWeight.SemiBold))
+    }
+}
+
+@Composable
+private fun WindSmall() {
+    val w = weather()
+    val wind = w?.windKmh?.let { io.github.janhurn9400.liquidy.data.Units.wind(it) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // the arrow points where the wind is going
+        if (wind != null) Canvas(Modifier.size(14.dp)) {
+            rotate(w.windFrom + 180f) {
+                drawPath(androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width / 2, 0f); lineTo(size.width * 0.86f, size.height)
+                    lineTo(size.width / 2, size.height * 0.74f); lineTo(size.width * 0.14f, size.height); close()
+                }, Color.White)
+            }
+        }
+        BasicText(wind?.first?.toString() ?: "--", style = label(17f, FontWeight.SemiBold), maxLines = 1)
+        BasicText(wind?.second ?: "Wind", style = label(11f, FontWeight.Normal), maxLines = 1)
     }
 }
 

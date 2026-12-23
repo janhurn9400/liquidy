@@ -636,4 +636,7 @@
     <string name="notes_none">No notes yet</string>
     <string name="notes_new">New</string>
     <string name="notes_delete">Delete</string>
+    <string name="settings_sec_temperature">Temperature</string>
+    <string name="settings_sec_speed">Wind speed</string>
+    <string name="settings_unit_auto">Automatic</string>
 </resources>
