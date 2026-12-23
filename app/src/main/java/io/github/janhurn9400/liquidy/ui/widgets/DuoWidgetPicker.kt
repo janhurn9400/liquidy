@@ -105,6 +105,7 @@ internal fun DuoWidgetPicker(
         val sheetW = minOf(SHEET_W, screenW - 2 * MIN_SIDE)
         val left = (screenW - sheetW) / 2
         val top = minOf(SHEET_TOP, screenH * 0.14f)
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
         // Dimming + tapping beside it closes
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear() }.background(Color.Black.copy(alpha = DIM))
             .pointerInput(Unit) { detectTapGestures { close() } })
@@ -125,7 +126,7 @@ internal fun DuoWidgetPicker(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(groups, key = { it.first + "|" + (it.second.first().provider?.provider?.packageName ?: "") }) { (name, entries) ->
-                        AppRow(name, entries.first(), last = entries === groups.last().second) { detailOut = false; detail = entries }
+                        AppRow(name, entries.first(), last = entries === groups.last().second) { focus.clearFocus(); detailOut = false; detail = entries }
                     }
                 }
                 // Scroll edge: above the field the list fades into the sheet colour, below the field it fades out softly
@@ -355,7 +356,9 @@ private fun DetailSheet(
         Column(Modifier.fillMaxWidth().padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             BasicText(e.subtitle, maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black, textAlign = TextAlign.Center))
             Spacer(Modifier.height(6.dp))
-            BasicText(widgetDescription(e), maxLines = 2, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = GREY_TEXT, textAlign = TextAlign.Center))
+            // Android widgets have one text only: not the same line twice
+            val description = widgetDescription(e)
+            if (description != e.subtitle) BasicText(description, maxLines = 2, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = GREY_TEXT, textAlign = TextAlign.Center))
         }
         // Size carousel: current size centred, neighbours peek in at the edge
         val small = DesignTokens.widgetSmall.value
@@ -417,9 +420,9 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     IosWidgetTypes.MUSIC -> stringResource(R.string.widget_music)
     IosWidgetTypes.SHORTCUTS -> stringResource(R.string.widget_shortcuts)
     IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
-    IosWidgetTypes.STOCKS -> stringResource(R.string.widget_stocks_desc)
-    IosWidgetTypes.NEWS -> stringResource(R.string.widget_news_desc)
-    IosWidgetTypes.CONTACTS -> stringResource(R.string.widget_contacts_desc)
+    IosWidgetTypes.STOCKS -> stringResource(R.string.widget_stocks)
+    IosWidgetTypes.NEWS -> stringResource(R.string.widget_news)
+    IosWidgetTypes.CONTACTS -> stringResource(R.string.widget_contacts)
     else -> e.subtitle
 }
 
