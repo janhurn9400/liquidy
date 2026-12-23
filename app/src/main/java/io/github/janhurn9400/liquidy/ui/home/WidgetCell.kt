@@ -98,7 +98,7 @@ fun WidgetCell(
             if (showBadge) MinusBadge(wallpaper, Modifier.graphicsLayer { val s = badgeScale(); scaleX = s; scaleY = s })
             // at the screen edge: exclude the handle from the Android back gesture (otherwise the system intercepts the drag)
             if (showBadge) ResizeHandle(Modifier.systemGestureExclusion().graphicsLayer { alpha = badgeScale().coerceIn(0f, 1f) })
-            if (spec.type == STACK && stackModel != null) StackDots(key, spec.stack.size, stackModel, Modifier)
+            if (spec.type == STACK && stackModel != null) StackDots(key, stackModel.stackItems(key, spec).size, stackModel, Modifier)
         },
     ) { ms, _ ->
         val w = ms[0].measure(Constraints())

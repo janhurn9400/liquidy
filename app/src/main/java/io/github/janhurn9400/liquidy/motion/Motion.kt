@@ -116,6 +116,9 @@ object Motion {
     /** After settling the content regrows to full size inside the glass rim: ≈ 0.4 s (frame 865–889) [MEASURED roughly]. */
     val stackGrow = iosSpring("M-STACK.grow", "Widget stack – regrow", response = 0.47f, dampingFraction = 1f)
     val stackFrame = iosSpring("M-STACK.frame", "Widget stack – rim", response = 0.25f, dampingFraction = 1f)
+    // M-REMINDER-TICK — ticked in the widget: stays with its filled circle, then fades out of the list [ESTIMATED]
+    val reminderTickHold = tunable("M-REMINDER-TICK.hold", "Reminder ticked – stays", "Widgets", 1200f, 0f, 4000f, "ms")
+    val reminderTickFade = tunable("M-REMINDER-TICK.fade", "Reminder ticked – fades", "Widgets", 300f, 0f, 1500f, "ms")
     /** "Edit Stack" open/close [ESTIMATED] after recording 10-08 10:21. */
     /** Panel grows from the stack to the centre: ≈ 0.3 s, slightly overshooting (recording 10-08 10:21, frame 288–302). */
     val stackEditor = iosSpring("M-STACK.edit", "Edit stack", response = 0.36f, dampingFraction = 0.82f)

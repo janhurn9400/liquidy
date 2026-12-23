@@ -44,12 +44,17 @@ import kotlinx.coroutines.launch
  * the symbols over the launcher, the keyboard and System UI) and takes one screenshot per app switch, only to measure how
  * bright the app is behind the symbols (black on light apps, white on dark ones). The image stays in memory, is reduced to
  * one number and released at once; nothing is stored or sent. No periodic captures.
+ *
+ * Normal phone style ([phone]): Android's status bar stays as it is and nothing floats. Two invisible zones exactly as
+ * tall as the status bar take the pulls of the original: right half → Control Center, left half → Notification Center.
  */
 object StatusOverlay {
     private const val PREFS = "status_overlay"
     private const val UNKNOWN_APP = "?"
     private const val SYSTEM_UI = "com.android.systemui"
     private const val OPEN_ON_CANCEL = Float.MAX_VALUE // marker: Android took the pull over → open on the spring
+    /** While Android's shade may open below our panel: dismiss it again after these delays (ms) [ESTIMATED]. */
+    private val SHADE_DROP_MS = longArrayOf(60L, 350L, 900L)
     private const val NC_TOUCH_SHARE = 0.4f // the top-left pull zone: this share of the screen width
     private const val APP_ICON_PT = 40f
 
@@ -98,7 +103,7 @@ object StatusOverlay {
     fun set(c: Context, on: Boolean) {
         enabled = on
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
-        host?.let { update(it); androidIcons(active()) }
+        host?.let { update(it); androidIcons(active() && !phone) }
     }
 
     private var host: AccessibilityService? = null
@@ -120,16 +125,53 @@ object StatusOverlay {
         // is in front unless our home activity says otherwise (homeVisible)
         if (foreground == null) foreground = UNKNOWN_APP
         // the (invisible) window exists from the start, so even the first app open needs no window to appear
-        if (active()) ensureWindow(s)
+        if (active() && !phone) ensureWindow(s)
+        s.registerReceiver(lockReceiver, android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_SCREEN_OFF); addAction(android.content.Intent.ACTION_SCREEN_ON)
+            addAction(android.content.Intent.ACTION_USER_PRESENT)
+        }, Context.RECEIVER_NOT_EXPORTED)
+        locked = keyguardLocked(s)
         update(s)
     }
 
     fun detach() {
+        host?.let { h -> runCatching { h.unregisterReceiver(lockReceiver) } }
+        closeCc(); closeNc()
         removeWindow(); host = null
         androidIcons(false)
     }
 
-    private fun active() = enabled && FoldableStyle.duoStyle && OwnStatusBar.enabled
+    /** Normal phone style: only the two pull zones, no floating symbols. */
+    val phone: Boolean get() = !FoldableStyle.duoStyle
+
+    private fun active() = enabled && (phone || OwnStatusBar.enabled)
+
+    /** Phone style: the Control Center's grid needs this much height — a phone in landscape keeps Android's own panels. */
+    private fun roomy(s: AccessibilityService) =
+        s.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds.height() / s.resources.displayMetrics.density >= L.PHONE_MIN_HEIGHT
+
+    /** Phone style: no pull zones over Android's lock screen — its notifications must stay behind the lock. */
+    private var locked = false
+    private fun keyguardLocked(c: Context) = c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+    private val lockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: android.content.Intent) {
+            locked = when (i.action) {
+                android.content.Intent.ACTION_SCREEN_OFF -> true
+                android.content.Intent.ACTION_USER_PRESENT -> false
+                else -> keyguardLocked(c)
+            }
+            if (!phone) return
+            if (locked) { closeCc(); closeNc() }
+            host?.let { update(it) }
+        }
+    }
+
+    /** Rotated / resized: the zones and open panels were laid out for the old size. */
+    fun onConfigChanged() {
+        val s = host ?: return
+        if (!phone) return
+        closeCc(); closeNc(); hide(); update(s)
+    }
 
     private var iconsHidden: Boolean? = null
     private var expandBlocked = false
@@ -175,7 +217,7 @@ object StatusOverlay {
     fun homeVisible(on: Boolean) {
         home = on
         val s = host ?: run { homeOwnsSymbols = true; return }
-        if (on && shown && floatingAlpha > 0f && !previewing) {
+        if (on && shown && floatingAlpha > 0f && !previewing && !phone) {
             // back home: grow into the home pose first, then the launcher takes over (onArrivedHome)
             returning = true; poseMode = PoseMode.Return; poseTick++
             color = Color.White // fades to the launcher's white while growing back
@@ -208,6 +250,7 @@ object StatusOverlay {
         // the emulator); after closing, the app below reports itself again
         if (pkg == SYSTEM_UI) {
             val open = changes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED == 0
+            if (open && phone && (ccView != null || ncView != null)) dropShade(s)
             if (open != shadeOpen) { shadeOpen = open; update(s) }
             return
         }
@@ -225,10 +268,11 @@ object StatusOverlay {
         val shownHere = pkg !in excluded
         // in an app where the user turned the symbols off, Android's own status bar comes back
         // the settings preview only counts while Liquidy itself is in front (the page stays composed in the background)
-        val preview = previewing && home
-        androidIcons(active() && (home || shownHere))
-        val show = active() && !shadeOpen && (preview || (!home && pkg != null && pkg != "android" && shownHere))
-        if (show) { show(s); main.removeCallbacks(sampler); main.postDelayed(sampler, L.SAMPLE_DELAY_MS) } else hide()
+        val preview = previewing && home && !phone
+        androidIcons(active() && !phone && (home || shownHere))
+        val usable = !phone || (!locked && roomy(s))
+        val show = active() && usable && !shadeOpen && (preview || (!home && pkg != null && pkg != "android" && shownHere))
+        if (show) { show(s); main.removeCallbacks(sampler); if (!phone) main.postDelayed(sampler, L.SAMPLE_DELAY_MS) } else hide()
     }
 
     // The floating window stays added once created and is shown / hidden by alpha only: adding a window takes the
@@ -247,7 +291,7 @@ object StatusOverlay {
         if (fromHome) { color = Color.White; poseMode = PoseMode.Leave; poseReady = false; poseTick++ } // launcher's are white
         else if (!shown) { poseMode = PoseMode.App; poseReady = false; poseTick++ }
         shown = true
-        ensureWindow(s)
+        if (phone) dropSymbols() else ensureWindow(s)
         showTouch(s)
         showNcTouch(s)
     }
@@ -316,6 +360,10 @@ object StatusOverlay {
 
     private fun removeWindow() {
         hide()
+        dropSymbols()
+    }
+
+    private fun dropSymbols() {
         val v = view ?: return
         runCatching { host?.getSystemService(WindowManager::class.java)?.removeView(v) }
         owner?.stop(); owner = null; view = null
@@ -343,7 +391,9 @@ object StatusOverlay {
         val t = android.view.View(s)
         // like the home screen's status column: a tap opens, a pull down follows the finger and opens/closes on release
         val slop = android.view.ViewConfiguration.get(s).scaledTouchSlop
-        val screenPt = s.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds.height() / d
+        val bounds = wm.currentWindowMetrics.bounds
+        val screenPt = bounds.height() / d
+        val ph = phone
         var downY = 0f; var pulling = false
         var tracker: android.view.VelocityTracker? = null
         t.setOnTouchListener { _, ev ->
@@ -361,20 +411,26 @@ object StatusOverlay {
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     tracker?.addMovement(ev)
+                    // a fast pull may be taken over before our first move past the slop arrives
+                    if (ph && !pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY > downY) {
+                        pulling = true; openCc(s, tap = false)
+                    }
                     if (pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+                        dropShade(s)
                         // a pull that starts inside the status bar zone is taken over by Android's own top-edge gesture
                         // after a few frames (measured: from the clock it cancels, from the ring it doesn't) — the user
                         // clearly pulled down, so finish opening on the panel's own spring
                         // after the finger's queued snaps (they run on the next frame and would cut the spring short)
+                        // (kept as pending too: the panel's first frame may come later than that and would only pull)
+                        pendingRelease = OPEN_ON_CANCEL
                         if (ccModel != null) main.postDelayed({ ccModel?.show() }, L.OPEN_AFTER_CANCEL_MS)
-                        else pendingRelease = OPEN_ON_CANCEL
                     } else if (pulling) {
                         tracker?.computeCurrentVelocity(1000)
                         val v = (tracker?.yVelocity ?: 0f) / d
                         ccModel?.release(v) ?: run { pendingRelease = v }
                         // pulled too little to show anything: nothing will ever become visible → close it again
                         main.postDelayed({ if (ccModel?.visible == false) closeCc() }, L.CLOSE_CHECK_MS)
-                    } else if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) openCc(s, tap = true)
+                    } else if (!ph && ev.actionMasked == android.view.MotionEvent.ACTION_UP) openCc(s, tap = true)
                     else blockExpand(false)
                     tracker?.recycle(); tracker = null; pulling = false
                 }
@@ -382,14 +438,15 @@ object StatusOverlay {
             true
         }
         val lp = WindowManager.LayoutParams(
-            (L.TOUCH_W * d).roundToInt(), (L.TOUCH_H * d).roundToInt(),
+            if (ph) (bounds.width() * L.PHONE_ZONE_SHARE).roundToInt() else (L.TOUCH_W * d).roundToInt(),
+            if (ph) statusBarPx(wm, d) else (L.TOUCH_H * d).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = touchX(d); y = touchY(d)
+            if (!ph) { x = touchX(d); y = touchY(d) }
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             title = "Liquidy status symbols touch"
         }
@@ -398,7 +455,40 @@ object StatusOverlay {
         t.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
         }
+        if (ph) followStatusBar(t, wm)
         runCatching { wm.addView(t, lp); touch = t }
+    }
+
+    /** Phone style: the zones are exactly as tall as the status bar, so the app's own toolbar below stays reachable. */
+    private fun statusBarPx(wm: WindowManager, d: Float): Int {
+        val top = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars()).top
+        return if (top > 0) top else (L.PHONE_ZONE_FALLBACK_H * d).roundToInt()
+    }
+
+    /** Phone style: an app that hides the status bar (video, game) gets its top edge back — the zone lets touches through. */
+    private fun followStatusBar(t: android.view.View, wm: WindowManager) {
+        t.setOnApplyWindowInsetsListener { v, insets ->
+            val lp = v.layoutParams as? WindowManager.LayoutParams
+            if (lp != null) {
+                val off = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                val want = if (insets.isVisible(android.view.WindowInsets.Type.statusBars())) lp.flags and off.inv() else lp.flags or off
+                if (want != lp.flags) { lp.flags = want; v.post { runCatching { wm.updateViewLayout(v, lp) } } }
+            }
+            insets
+        }
+    }
+
+    /**
+     * Phone style without root / Shizuku: [blockExpand] can't stop Android's shade from opening on the same pull. It
+     * opens below our panel (an accessibility overlay lies above it) → dismiss it there, before the panel is closed.
+     */
+    private fun dropShade(s: AccessibilityService) {
+        if (!phone || Privileged.via != Privileged.Via.None) return
+        SHADE_DROP_MS.forEach { ms ->
+            main.postDelayed({
+                if (ccView != null || ncView != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+            }, ms)
+        }
     }
 
     private fun touchX(d: Float) = ((L.COLUMN_FROM_RIGHT - L.SHIFT_X - offsetX - L.TOUCH_W / 2) * d).roundToInt()
@@ -406,6 +496,7 @@ object StatusOverlay {
 
     /** The touch area follows the user's position offset. */
     private fun placeTouch() {
+        if (phone) return
         val t = touch ?: return
         val s = host ?: return
         val d = s.resources.displayMetrics.density
@@ -445,7 +536,8 @@ object StatusOverlay {
         val bounds = wm.currentWindowMetrics.bounds
         val d = s.resources.displayMetrics.density
         val w = bounds.width().toFloat(); val h = bounds.height().toFloat()
-        val unfolded = w > h
+        val duo = !phone
+        val unfolded = duo && w > h
         // blur windows first, so they sit below the panel
         if (wm.isCrossWindowBlurEnabled) blurWindows = if (unfolded) {
             val start = (w / 2).roundToInt()
@@ -462,8 +554,8 @@ object StatusOverlay {
             setContent {
                 // the model's springs need the composition's frame clock
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
-                val m = androidx.compose.runtime.remember { plugin.createModel(scope).also { it.duo = true; ccModel = it } }
-                m.Content(d, w, h, duo = true, unfolded = unfolded, statusColumnX = w - L.COLUMN_FROM_RIGHT * d,
+                val m = androidx.compose.runtime.remember { plugin.createModel(scope).also { it.duo = duo; ccModel = it } }
+                m.Content(d, w, h, duo = duo, unfolded = unfolded, statusColumnX = w - L.COLUMN_FROM_RIGHT * d,
                     statusBase = color, statusStartScale = L.SCALE, statusStartShiftY = (L.SHIFT_Y + offsetY) * d,
                     statusStartShiftX = (L.SHIFT_X + offsetX) * d)
                 androidx.compose.runtime.LaunchedEffect(m) {
@@ -501,17 +593,24 @@ object StatusOverlay {
                 }
             }
         }
+        // phone style: Back (the side swipe) closes it like on the home screen
+        if (!duo) {
+            v.isFocusable = true; v.isFocusableInTouchMode = true
+            v.setOnKeyListener { _, code, ev ->
+                if (code == android.view.KeyEvent.KEYCODE_BACK) { if (ev.action == android.view.KeyEvent.ACTION_UP) ccModel?.back(); true } else false
+            }
+        }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            (if (duo) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE else 0) or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             title = "Liquidy Control Center"
         }
-        runCatching { wm.addView(v, lp); ccView = v }.onFailure { o.stop(); ccOwner = null; dropBlur(); return }
+        runCatching { wm.addView(v, lp); ccView = v; if (!duo) v.requestFocus() }.onFailure { o.stop(); ccOwner = null; dropBlur(); return }
     }
 
     // ── Notification Center over apps ────────────────────────────────────────────────────────────────────
@@ -537,6 +636,7 @@ object StatusOverlay {
         val slop = android.view.ViewConfiguration.get(s).scaledTouchSlop
         val bounds = wm.currentWindowMetrics.bounds
         val screenPt = bounds.height() / d
+        val ph = phone
         var downY = 0f; var pulling = false
         var tracker: android.view.VelocityTracker? = null
         t.setOnTouchListener { _, ev ->
@@ -557,10 +657,14 @@ object StatusOverlay {
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     tracker?.addMovement(ev)
+                    if (ph && !pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY > downY) {
+                        pulling = true; ncPullPt = (ev.rawY - slop).coerceAtLeast(0f) / d; openNc(s)
+                    }
                     if (pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+                        dropShade(s)
                         // Android's top-edge gesture took the pull over: the user clearly pulled — open on the spring
+                        ncPending = OPEN_ON_CANCEL
                         if (ncModel != null) main.postDelayed({ ncModel?.show() }, L.OPEN_AFTER_CANCEL_MS)
-                        else ncPending = OPEN_ON_CANCEL
                     } else if (pulling) {
                         tracker?.computeCurrentVelocity(1000)
                         val v = (tracker?.yVelocity ?: 0f) / d
@@ -572,7 +676,8 @@ object StatusOverlay {
             true
         }
         val lp = WindowManager.LayoutParams(
-            (bounds.width() * NC_TOUCH_SHARE).roundToInt(), (L.TOUCH_H * d).roundToInt(),
+            (bounds.width() * if (ph) L.PHONE_ZONE_SHARE else NC_TOUCH_SHARE).roundToInt(),
+            if (ph) statusBarPx(wm, d) else (L.TOUCH_H * d).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -585,6 +690,7 @@ object StatusOverlay {
         t.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
         }
+        if (ph) followStatusBar(t, wm)
         runCatching { wm.addView(t, lp); ncTouch = t }
     }
 
@@ -645,9 +751,12 @@ object StatusOverlay {
 
     /**
      * The home screen came to the front (Android keeps the bottom swipe-home for itself — our window never sees it):
-     * the Notification Center over the app goes away with it.
+     * the Notification Center over the app goes away with it (phone style: the Control Center too).
      */
-    fun onHomeShown() { ncModel?.let { if (it.open || it.shown > 0f) it.hide(0f, unlock = false) } }
+    fun onHomeShown() {
+        if (phone) ccModel?.let { if (it.open) it.hide() }
+        ncModel?.let { if (it.open || it.shown > 0f) it.hide(0f, unlock = false) }
+    }
 
     private fun closeNc() {
         val v = ncView ?: return

@@ -591,6 +591,12 @@ object StatusOverlayLayout {
     const val LIGHT_BACKDROP = 0.6f
     // first sample after an app change, once its window has drawn (ms) [ESTIMATED]
     const val SAMPLE_DELAY_MS = 450L
+    // normal phone style: pull zones in the status bar, split in the middle like on the home screen (right → Control
+    // Center, left → Notification Center); below this screen height (dp, landscape) the panels don't fit [ESTIMATED]
+    const val PHONE_ZONE_SHARE = 0.5f
+    const val PHONE_MIN_HEIGHT = 600f
+    // zone height (dp) should Android report no status bar height (its usual minimum)
+    const val PHONE_ZONE_FALLBACK_H = 24f
 }
 
 /**

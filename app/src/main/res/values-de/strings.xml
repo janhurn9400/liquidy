@@ -64,6 +64,7 @@
     <string name="edit_stack">Stapel bearbeiten</string>
     <string name="remove_stack">Stapel entfernen</string>
     <string name="stack_smart_rotate">Intelligentes Drehen</string>
+    <string name="stack_keep_suggestion">Zum Stapel hinzufügen</string>
     <string name="stack_suggestions">Widget-Vorschläge</string>
     <string name="stack_on">Ein</string>
     <string name="stack_off">Aus</string>
@@ -131,6 +132,13 @@
     <string name="settings_status_over_apps">Symbole über Apps</string>
     <string name="settings_status_over_apps_service">Dienst einschalten</string>
     <string name="settings_status_over_apps_footer">Die Statussymbole schweben oben rechts über anderen Apps, wie auf dem Homescreen; zieh sie nach unten, um auch dort das Kontrollzentrum zu öffnen. Empfohlen mit Root (Magisk): Nur dann schalten seine Schalter direkt ein und aus – ohne öffnen die meisten die Einstellungen von Android. Androids eigene Statussymbole auszublenden braucht Root oder Shizuku.</string>
+    <string name="settings_panels_over_apps">Kontrollzentrum über Apps</string>
+    <string name="settings_panels_over_apps_footer">Zieh in jeder App von oben rechts nach unten für das Kontrollzentrum und von oben links für die Mitteilungszentrale. Empfohlen mit Root (Magisk) oder Shizuku: Ohne beides öffnen die meisten Schalter die Einstellungen von Android, und Androids eigenes Panel kann kurz hinter unserem erscheinen. Im Querformat öffnen sich die Panels von Android.</string>
+    <string name="settings_panels_open_in">In Apps öffnen</string>
+    <string name="settings_panels_open_in_footer">Schalte eine App aus, um dort die Panels von Android zu bekommen.</string>
+    <string name="settings_muted">Stummgeschaltete Mitteilungen</string>
+    <string name="settings_muted_until">Bis %1$s</string>
+    <string name="settings_muted_footer">Tippe auf eine App, um sie wieder laut zu schalten. Was sie inzwischen gesendet hat, erscheint trotzdem erst zur angezeigten Zeit.</string>
     <string name="settings_status_position">Position</string>
     <string name="settings_status_position_footer">Verschiebe die Symbole, wenn sie in deinen Apps etwas verdecken. Solange du sie einstellst, schweben sie über dieser Seite.</string>
     <string name="settings_status_horizontal">Horizontal</string>
@@ -365,8 +373,8 @@
     <string name="settings_font_bad_file">Diese Datei ließ sich nicht als Schrift laden</string>
     <string name="cc_power_needs_access">Um das Ausschaltmenü ohne Root zu öffnen, schalte den Liquidy-Dienst für die Ein/Aus-Taste ein</string>
     <string name="power_service_label">Liquidy Ein/Aus-Taste &amp; Statussymbole</string>
-    <string name="power_service_summary">Öffnet das Ausschaltmenü aus dem Kontrollzentrum und zeigt die Duo-Statussymbole über Apps</string>
-    <string name="power_service_description">Damit die Ein/Aus-Taste im Kontrollzentrum von Liquidy das Ausschaltmenü von Android öffnen kann und im Duo-Stil die Statussymbole über anderen Apps erscheinen. Der Dienst liest keine Bildschirminhalte: Er erfährt nur, welche App vorne ist (um die Symbole über dem Homescreen und der Tastatur auszublenden), und misst die Helligkeit hinter den Symbolen, um sie schwarz oder weiß zu zeichnen. Nichts wird gespeichert oder gesendet.</string>
+    <string name="power_service_summary">Öffnet das Ausschaltmenü aus dem Kontrollzentrum sowie Kontrollzentrum und Mitteilungszentrale über Apps</string>
+    <string name="power_service_description">Damit die Ein/Aus-Taste im Kontrollzentrum von Liquidy das Ausschaltmenü von Android öffnen kann und Kontrollzentrum und Mitteilungszentrale auch über anderen Apps aufgehen, im Duo-Stil mit den Statussymbolen. Der Dienst liest keine Bildschirminhalte: Er erfährt nur, welche App vorne ist. Wenn ein Panel oder die Symbole erscheinen, nimmt er ein einziges Bild von dem auf, was dahinter liegt – für das Glas und um die Symbole schwarz oder weiß zu zeichnen. Nichts wird gespeichert oder gesendet.</string>
     <string name="settings_sec_switches">Kontrollzentrum</string>
     <string name="settings_switches">Systemschalter</string>
     <string name="settings_switches_why">WLAN, Bluetooth, Mobile Daten, Flugmodus, Dunkelmodus, Energiesparen … Android lässt diese nur Apps mit Root oder Shizuku schalten; ohne öffnet ein Tippen Androids eigenes Panel oder die passende Einstellung.</string>

@@ -325,6 +325,17 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         open(context, android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
                     }
                 }
+                // muted from a notification's Options — a muted app has no card left to unmute it from
+                val muted = io.github.janhurn9400.liquidy.data.MutedApps
+                remember { muted.load(context) }
+                val list = remember(tick, muted.entries) { muted.active() }
+                if (list.isNotEmpty()) Section(stringResource(R.string.settings_muted), footer = stringResource(R.string.settings_muted_footer)) {
+                    val time = remember { android.text.format.DateFormat.getTimeFormat(context) }
+                    list.forEachIndexed { i, m ->
+                        if (i > 0) Divider()
+                        LinkRow(m.label, stringResource(R.string.settings_muted_until, time.format(java.util.Date(m.until)))) { muted.unmute(context, m.key) }
+                    }
+                }
             }
             Category.Appearance -> {
                 Section(stringResource(R.string.settings_sec_icons_wallpaper)) {
@@ -360,13 +371,15 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     footer = stringResource(if (FoldableStyle.duoStyle) R.string.settings_statusbar_footer_duo else R.string.settings_statusbar_footer)) {
                     ToggleRow(stringResource(R.string.settings_statusbar), OwnStatusBar.enabled) { OwnStatusBar.set(context, it) }
                     // Duo: the status symbols also float over other apps (accessibility overlay, data/StatusOverlay)
-                    if (FoldableStyle.duoStyle && OwnStatusBar.enabled) {
+                    // normal style: no symbols, but both panels open over apps — independent of the own status bar
+                    if (!FoldableStyle.duoStyle || OwnStatusBar.enabled) {
+                        val title = stringResource(if (FoldableStyle.duoStyle) R.string.settings_status_over_apps else R.string.settings_panels_over_apps)
                         Divider()
                         val service = remember(tick) { io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context) }
-                        if (service) LinkRow(stringResource(R.string.settings_status_over_apps),
+                        if (service) LinkRow(title,
                             stringResource(if (io.github.janhurn9400.liquidy.data.StatusOverlay.enabled) R.string.stack_on else R.string.stack_off)) {
                             openSub(SubPage.StatusOverApps)
-                        } else LinkRow(stringResource(R.string.settings_status_over_apps), stringResource(R.string.settings_status_over_apps_service)) {
+                        } else LinkRow(title, stringResource(R.string.settings_status_over_apps_service)) {
                             open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         }
                     }
@@ -1237,6 +1250,7 @@ private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, Statu
 /**
  * Subpage "Symbols over Apps" (Duo): on/off, position sliders (the symbols float over this page meanwhile, so the
  * position can be judged live) and a per-app list — where turned off, Android's own status bar shows instead.
+ * Normal style: "Control Center over Apps" — the same without symbols, so without a position.
  */
 @Composable
 private fun StatusOverAppsPage(backLabel: String, model: HomeModel, onBack: () -> Unit) {
@@ -1244,7 +1258,9 @@ private fun StatusOverAppsPage(backLabel: String, model: HomeModel, onBack: () -
     val noRipple = remember { MutableInteractionSource() }
     val so = io.github.janhurn9400.liquidy.data.StatusOverlay
     val lay = io.github.janhurn9400.liquidy.design.StatusOverlayLayout
-    androidx.compose.runtime.DisposableEffect(Unit) { so.setPreview(true); onDispose { so.setPreview(false) } }
+    val duo = FoldableStyle.duoStyle
+    val title = stringResource(if (duo) R.string.settings_status_over_apps else R.string.settings_panels_over_apps)
+    androidx.compose.runtime.DisposableEffect(duo) { so.setPreview(duo); onDispose { so.setPreview(false) } }
     // one row per app package (several launcher entries of one app share the setting)
     val apps = remember(model.apps) {
         model.apps.values.filter { it.component.packageName != context.packageName }
@@ -1262,12 +1278,12 @@ private fun StatusOverAppsPage(backLabel: String, model: HomeModel, onBack: () -
                 Spacer(Modifier.width(6.dp))
                 BasicText(backLabel, style = LABEL.copy(color = Color(0xFF007AFF)))
             }
-            BasicText(stringResource(R.string.settings_status_over_apps), Modifier.padding(bottom = 18.dp),
+            BasicText(title, Modifier.padding(bottom = 18.dp),
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
-            Section(null, footer = stringResource(R.string.settings_status_over_apps_footer)) {
-                ToggleRow(stringResource(R.string.settings_status_over_apps), so.enabled) { so.set(context, it) }
+            Section(null, footer = stringResource(if (duo) R.string.settings_status_over_apps_footer else R.string.settings_panels_over_apps_footer)) {
+                ToggleRow(title, so.enabled) { so.set(context, it) }
             }
-            Section(stringResource(R.string.settings_status_position), footer = stringResource(R.string.settings_status_position_footer)) {
+            if (duo) Section(stringResource(R.string.settings_status_position), footer = stringResource(R.string.settings_status_position_footer)) {
                 @Composable fun SliderRow(label: String, value: Float, min: Float, max: Float, set: (Float) -> Unit) {
                     Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         BasicText(label, Modifier.width(SLIDER_LABEL_W.dp), style = LABEL)
@@ -1285,7 +1301,7 @@ private fun StatusOverAppsPage(backLabel: String, model: HomeModel, onBack: () -
                 Divider()
                 LinkRow(stringResource(R.string.settings_status_reset)) { so.setOffset(context, 0f, 0f) }
             }
-            BasicText(stringResource(R.string.settings_status_show_in), Modifier.padding(start = 20.dp, bottom = 8.dp),
+            BasicText(stringResource(if (duo) R.string.settings_status_show_in else R.string.settings_panels_open_in), Modifier.padding(start = 20.dp, bottom = 8.dp),
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = GREY))
         }
         // the app list as one white group, built from rows so it scrolls lazily
@@ -1308,7 +1324,7 @@ private fun StatusOverAppsPage(backLabel: String, model: HomeModel, onBack: () -
             }
         }
         item {
-            BasicText(stringResource(R.string.settings_status_show_in_footer), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
+            BasicText(stringResource(if (duo) R.string.settings_status_show_in_footer else R.string.settings_panels_open_in_footer), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
                 style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
         }
     }

@@ -25,7 +25,11 @@ class NotificationBadges : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = recount()
 
     private fun recount() {
-        val all = runCatching { activeNotifications }.getOrNull() ?: return
+        val posted = runCatching { activeNotifications }.getOrNull() ?: return
+        // muted apps: neither a card nor a badge, Android keeps them until the mute ends
+        val (held, shown) = posted.map { it to MutedApps.remaining(this, it) }.partition { it.second > 0 }
+        held.forEach { (sbn, ms) -> NotificationStore.holdBack(sbn, ms) }
+        val all = shown.map { it.first }.toTypedArray()
         // the Notification Center's list comes from the same snapshot
         NotificationStore.update(this, all)
         val next = HashMap<String, Int>()

@@ -64,6 +64,7 @@
     <string name="edit_stack">Edit Stack</string>
     <string name="remove_stack">Remove Stack</string>
     <string name="stack_smart_rotate">Smart Rotate</string>
+    <string name="stack_keep_suggestion">Add to Stack</string>
     <string name="stack_suggestions">Widget Suggestions</string>
     <string name="stack_on">On</string>
     <string name="stack_off">Off</string>
@@ -131,6 +132,13 @@
     <string name="settings_status_over_apps">Symbols over Apps</string>
     <string name="settings_status_over_apps_service">Turn On Service</string>
     <string name="settings_status_over_apps_footer">The status symbols float over other apps at the top right, like on the home screen; pull them down to open the Control Center there too. Recommended with root (Magisk): only then do its switches turn things on and off directly — without it most of them open Android\'s settings. Hiding Android\'s own status icons needs root or Shizuku.</string>
+    <string name="settings_panels_over_apps">Control Center over Apps</string>
+    <string name="settings_panels_over_apps_footer">In any app, pull down from the top right to open the Control Center and from the top left to open the Notification Center. Recommended with root (Magisk) or Shizuku: without either, most switches open Android\'s settings and Android\'s own panel may show briefly behind ours. In landscape Android\'s panels open.</string>
+    <string name="settings_panels_open_in">Open in Apps</string>
+    <string name="settings_panels_open_in_footer">Turn an app off to get Android\'s own panels there.</string>
+    <string name="settings_muted">Muted Notifications</string>
+    <string name="settings_muted_until">Until %1$s</string>
+    <string name="settings_muted_footer">Tap an app to unmute it. What it sent while muted still comes back at the time shown.</string>
     <string name="settings_status_position">Position</string>
     <string name="settings_status_position_footer">Move the symbols if they cover something in your apps. They float over this page while you adjust them.</string>
     <string name="settings_status_horizontal">Horizontal</string>
@@ -365,8 +373,8 @@
     <string name="settings_font_bad_file">This file couldn\'t be loaded as a font</string>
     <string name="cc_power_needs_access">To open the power menu without root, turn on Liquidy\'s power button service</string>
     <string name="power_service_label">Liquidy Power Button &amp; Status Symbols</string>
-    <string name="power_service_summary">Opens the power menu from the Control Center and shows the Duo status symbols over apps</string>
-    <string name="power_service_description">Lets the power button in Liquidy\'s Control Center open Android\'s power menu, and in Duo style shows the status symbols over other apps. The service reads no screen content: it only learns which app is in front (to hide the symbols over the home screen and the keyboard) and looks at the brightness behind the symbols to draw them black or white. Nothing is stored or sent.</string>
+    <string name="power_service_summary">Opens the power menu from the Control Center, and the Control Center and Notification Center over apps</string>
+    <string name="power_service_description">Lets the power button in Liquidy\'s Control Center open Android\'s power menu, and opens the Control Center and Notification Center over other apps, in Duo style with the status symbols. The service reads no screen content: it only learns which app is in front. When a panel or the symbols appear it takes one picture of what lies behind, for the glass and to draw the symbols black or white. Nothing is stored or sent.</string>
     <string name="settings_sec_switches">Control Center</string>
     <string name="settings_switches">System Switches</string>
     <string name="settings_switches_why">Wi-Fi, Bluetooth, mobile data, airplane mode, dark mode, battery saver … Android only lets apps with root or Shizuku switch these; without, a tap opens Android\'s own panel or settings page.</string>

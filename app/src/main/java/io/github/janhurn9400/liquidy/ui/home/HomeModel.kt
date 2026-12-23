@@ -542,7 +542,35 @@ class HomeModel(
     fun shownWidget(key: String): WidgetSpec? {
         val w = widgets[key] ?: return null
         if (w.type != STACK || w.stack.isEmpty()) return w
-        return w.stack[stackPosition(key).value.roundToInt().coerceIn(0, w.stack.lastIndex)]
+        val items = stackItems(key, w)
+        return items[stackPosition(key).value.roundToInt().coerceIn(0, items.lastIndex)]
+    }
+
+    /** "Widget Suggestions": a widget shown at the end of a stack for now — never saved, not part of the layout. */
+    private val stackSuggestion = androidx.compose.runtime.mutableStateMapOf<String, WidgetSpec>()
+
+    /** What a stack pages through: its own widgets, then the current suggestion. */
+    fun stackItems(key: String, spec: WidgetSpec): List<WidgetSpec> =
+        stackSuggestion[key]?.let { spec.stack + it.copy(cols = spec.cols, rows = spec.rows) } ?: spec.stack
+
+    private fun showsSuggestion(key: String): Boolean {
+        val w = widgets[key] ?: return false
+        return stackSuggestion[key] != null && stackPosition(key).value.roundToInt() >= w.stack.size
+    }
+
+    /** Takes the suggestion away; a stack showing it jumps to its last own widget (editing, removed, no longer useful). */
+    private fun dropSuggestion(key: String) {
+        if (stackSuggestion.remove(key) == null) return
+        val last = (widgets[key]?.stack?.lastIndex ?: return).coerceAtLeast(0).toFloat()
+        val p = stackPosition(key)
+        if (p.targetValue > last || p.value > last) scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { p.snapTo(last) }
+    }
+
+    /** Menu "Add to Stack": the suggestion becomes a widget of the stack for good, in the place where it is shown. */
+    private fun keepSuggestion(key: String) {
+        val s = widgets[key] ?: return
+        val w = stackSuggestion.remove(key) ?: return
+        updateStack(key, s.stack + w.copy(cols = s.cols, rows = s.rows))
     }
 
     private var stackStart = 0f
@@ -553,22 +581,34 @@ class HomeModel(
     /**
      * Smart Rotate (iOS): when returning to the home screen every stack with the option enabled pages to the
      * currently most useful widget (data/SmartRotate), visible with briefly shown dots. Not shortly after manual paging.
+     * With "Widget Suggestions" on, a widget that isn't in the stack may join it for as long as it is useful.
      */
     fun smartRotateStacks() {
         if (editing) return
-        val stacks = widgets.filter { it.value.type == STACK && it.value.smartRotate && it.value.stack.size > 1 }
+        val stacks = widgets.filter { it.value.type == STACK && it.value.stack.size > 1 &&
+            (it.value.smartRotate || it.value.suggestions || stackSuggestion[it.key] != null) }
         if (stacks.isEmpty()) return
         rotateJob?.cancel()
         rotateJob = scope.launch {
             delay(SMART_ROTATE_DELAY_MS)
             val now = System.currentTimeMillis()
             val rankedNow = ranked
+            // types already somewhere on the home screen need no suggestion
+            val present = widgets.values.flatMap { if (it.type == STACK) it.stack else listOf(it) }.map { it.type }.toSet()
             for ((key, spec) in stacks) {
                 if (now - (stackTouched[key] ?: 0L) < SMART_ROTATE_QUIET_MS) continue
+                val rotate = io.github.janhurn9400.liquidy.data.SmartRotate
+                val suggestion = if (!spec.suggestions) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    rotate.suggest(repository.context, spec.stack, present, spec.cols, spec.rows, rankedNow)
+                }
+                if (editing || stackEditKey == key || widgets[key]?.stack != spec.stack) continue // changed meanwhile
+                if (suggestion == null) dropSuggestion(key) else stackSuggestion[key] = suggestion
                 val cur = stackPosition(key).value.roundToInt()
-                val to = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    io.github.janhurn9400.liquidy.data.SmartRotate.pick(repository.context, spec.stack, cur, rankedNow)
-                } ?: continue
+                val to = if (suggestion != null) spec.stack.size.takeIf { it != cur } ?: continue
+                    else if (!spec.smartRotate) continue
+                    else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        rotate.pick(repository.context, spec.stack, cur, rankedNow)
+                    } ?: continue
                 launch {
                     stackDotsAlpha(key).animateTo(1f, Motion.stackFrame.spec())
                     stackPosition(key).animateTo(to.toFloat(), Motion.stackSnap.spec())
@@ -592,14 +632,14 @@ class HomeModel(
 
     /** [dy] = finger travel since start (px), [h] = widget height. Swipe up → next widget; rubber-band-like at the ends. */
     fun stackDrag(key: String, dy: Float, h: Float) {
-        val n = widgets[key]?.stack?.size ?: return
+        val n = widgets[key]?.let { stackItems(key, it).size } ?: return
         val raw = stackStart - dy / h
         val v = when { raw < 0f -> raw * STACK_RUBBER; raw > n - 1f -> (n - 1f) + (raw - (n - 1f)) * STACK_RUBBER; else -> raw }
         scope.launch { stackPosition(key).snapTo(v) }
     }
 
     fun stackDragEnd(key: String, velocityY: Float, h: Float) {
-        val n = widgets[key]?.stack?.size ?: return
+        val n = widgets[key]?.let { stackItems(key, it).size } ?: return
         val p = stackPosition(key)
         // Momentum: a fast swipe pages exactly one further
         val base = stackStart.roundToInt()
@@ -633,6 +673,7 @@ class HomeModel(
 
     fun openStackEditor(key: String) {
         if (widgets[key]?.type != STACK) return
+        dropSuggestion(key) // the editor lists only the stack's own widgets
         val m = contextMenu?.takeIf { it.key == key }
         // Start rect = lifted menu copy (rest slot × lift); the copy itself disappears immediately — the panel IS it (frame 288)
         stackEditFrom = m?.widgetRect?.let { r ->
@@ -655,6 +696,7 @@ class HomeModel(
 
     private fun updateStack(key: String, items: List<WidgetSpec>) {
         val s = widgets[key] ?: return
+        stackSuggestion.remove(key)
         when (items.size) {
             0 -> { removeWidget(key); closeStackEditor(); return }
             1 -> { widgets = widgets + (key to items[0]); stackPos.remove(key); closeStackEditor() } // one widget → no longer a stack
@@ -705,6 +747,7 @@ class HomeModel(
         val k = stackEditKey ?: return
         val s = widgets[k] ?: return
         widgets = widgets + (k to if (rotate) s.copy(smartRotate = !s.smartRotate) else s.copy(suggestions = !s.suggestions))
+        if (!rotate) stackSuggestion.remove(k)
         save()
     }
 
@@ -983,6 +1026,7 @@ class HomeModel(
 
     fun enterEdit() {
         if (editing) return
+        stackSuggestion.keys.toList().forEach(::dropSuggestion)
         editing = true
         haptic() // iOS: noticeable when jiggling starts
         scope.launch { jiggleAmount.snapTo(1f) } // [MEASURED] no fade-in
@@ -1558,6 +1602,7 @@ class HomeModel(
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_stack), MenuGlyph.Remove, destructive = true) { removeWidget(key) })
             if (isWidget(key) && !isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_widget), MenuGlyph.Remove, destructive = true) { removeWidget(key) })
             add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_home_screen), MenuGlyph.EditHome) { enterEdit() })
+            if (isStack && showsSuggestion(key)) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.stack_keep_suggestion), MenuGlyph.Stack) { keepSuggestion(key) })
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_stack), MenuGlyph.Stack) { openStackEditor(key) })
             if (app != null) {
                 add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) {

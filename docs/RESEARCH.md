@@ -319,6 +319,26 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
   its spring once Android takes over. Possible later: read the raw touchscreen via root/Shizuku (`getevent`) only
   during such a gesture.
 
+### Normal phone style (2026-12-23, not yet tried on a phone)
+- Android's status bar stays; two invisible zones as tall as the status bar take the pulls: right half → Control Center,
+  left half → Notification Center (same split as on the home screen, `StatusOverlayLayout.PHONE_ZONE_SHARE`). Not taller,
+  or they would cover the apps' toolbars. A tap there does nothing.
+- By the finding above every such pull is handed to Android, so the panels open on their spring instead of following the finger.
+- With root / Shizuku `statusbar-expansion` is disabled during the pull. Without either Android's shade opens below our
+  panel; the service dismisses it (`GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE`) after 60 / 350 / 900 ms [ESTIMATED] and
+  whenever System UI reports the shade while a panel is open.
+- No zones on the lock screen, in apps switched off, below 600 dp screen height (landscape), or while an app hides the status bar.
+
+## Half-built features finished (2026-12-23)
+| ID | Value | Status |
+|---|---|---|
+| M-REMINDER-TICK | tapping a reminder's circle in the widget ticks it in place: stays 1.2 s with the filled circle, then fades in 0.3 s; a second tap brings it back | [ESTIMATED] |
+- Widget Suggestions: on return to the home screen a stack may show one more widget that is nowhere on the home screen
+  (Calendar with an event within 50 min, Batteries at ≤ 20 % or charging, Weather with rain coming) while it scores clearly above the
+  stack's own. Never saved; "Add to Stack" in its menu keeps it. Thresholds [ESTIMATED] (data/SmartRotate).
+- Mute (data/MutedApps): new notifications of a muted app are snoozed as they arrive, except calls, alarms and ongoing
+  ones. The original delivers them silently to its Notification Center instead; a listener can't silence without hiding.
+
 ### Control Center opening — user's iPhone recording 2026-11-29
 
 | ID | Value | Status |

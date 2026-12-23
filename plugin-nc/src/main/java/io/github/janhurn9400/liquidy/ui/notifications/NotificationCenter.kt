@@ -1264,7 +1264,7 @@ private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onC
 
 /**
  * Options from the swipe [ESTIMATED: the original's menu — mute for an hour / for today, settings]. Mute snoozes the
- * notifications with Android (they come back afterwards); View Settings opens the app's notification settings.
+ * app's notifications with Android, also the ones still to come (MutedApps; they come back afterwards); View Settings opens the app's notification settings.
  */
 @Composable
 private fun OptionsMenu(list: List<NotificationStore.Item>, wallpaper: ImageBitmap, onDismiss: () -> Unit) {
@@ -1281,11 +1281,11 @@ private fun OptionsMenu(list: List<NotificationStore.Item>, wallpaper: ImageBitm
                         .pointerInput(label) { detectTapGestures { act(); onDismiss() } }.padding(horizontal = 18.dp, vertical = 12.dp),
                         style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = look.ink))
                 }
-                Entry("Mute for 1 Hour") { NotificationStore.snooze(list, HOUR_MS) }
+                Entry("Mute for 1 Hour") { NotificationStore.mute(context, list, HOUR_MS) }
                 Entry("Mute for Today") {
                     val end = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 0)
                         set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }.timeInMillis
-                    NotificationStore.snooze(list, end - System.currentTimeMillis())
+                    NotificationStore.mute(context, list, end - System.currentTimeMillis())
                 }
                 Entry("View Settings") { NotificationStore.openSettings(context, list.first()) }
                 Spacer(Modifier.height(6.dp))

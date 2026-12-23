@@ -8,8 +8,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Optional accessibility service: opens Android's power menu from the Control Center's power button on phones without
- * root or Shizuku (GLOBAL_ACTION_POWER_DIALOG), and in Duo style draws the status symbols over other apps
- * ([StatusOverlay]). It reads no window content; it only gets the package name of the app in front and may take a
+ * root or Shizuku (GLOBAL_ACTION_POWER_DIALOG), and opens the Control Center and Notification Center
+ * over other apps, in Duo style with floating status symbols ([StatusOverlay]). It reads no window content; it only gets the package name of the app in front and may take a
  * screenshot to measure the brightness behind the symbols (see res/xml/power_button_service.xml).
  */
 class PowerButtonService : AccessibilityService() {
@@ -31,6 +31,9 @@ class PowerButtonService : AccessibilityService() {
             StatusOverlay.onForeground(event.packageName?.toString(), event.contentChangeTypes)
     }
     override fun onInterrupt() {}
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig); StatusOverlay.onConfigChanged()
+    }
 
     /** Volume keys go to the volume plugin while it is loaded (the filter is only requested then). */
     override fun onKeyEvent(event: android.view.KeyEvent): Boolean {

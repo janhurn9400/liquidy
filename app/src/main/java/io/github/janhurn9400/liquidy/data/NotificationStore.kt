@@ -199,8 +199,19 @@ object NotificationStore {
         runCatching { service?.cancelNotifications(keys.toTypedArray()) }
     }
 
-    /** Options › Mute: hides the notifications for [ms] (Android brings them back afterwards, like the original's mute). */
-    fun snooze(list: List<Item>, ms: Long) {
+    /** Options › Mute: the app of [list] stays quiet for [ms] — what is there now and what it posts meanwhile
+     *  ([MutedApps]); Android brings all of it back afterwards. */
+    fun mute(c: Context, list: List<Item>, ms: Long) {
+        val first = list.firstOrNull() ?: return
+        // made-up test apps share one package: only their cards are hidden
+        if (first.stackKey == NotificationBadges.key(first.pkg, first.user)) MutedApps.mute(c, first.stackKey, first.appLabel, ms)
+        snooze(list, ms)
+    }
+
+    /** A notification of a muted app arrived: hand it back to Android until [ms] from now. */
+    internal fun holdBack(sbn: StatusBarNotification, ms: Long) { runCatching { service?.snoozeNotification(sbn.key, ms) } }
+
+    private fun snooze(list: List<Item>, ms: Long) {
         val keys = list.map { it.key }.toSet()
         items = items.filter { it.key !in keys }
         keys.forEach { k -> runCatching { service?.snoozeNotification(k, ms) } }
