@@ -146,8 +146,8 @@ fun StyledIcon(
             wallpaper = wallpaper,
             shape = androidx.compose.ui.graphics.RectangleShape, // the cell already clips to the squircle
             modifier = modifier,
-            tint = if (dark) CLEAR_DARK_TINT else 0f,
-            whiteTint = if (dark) 0f else CLEAR_LIGHT_TINT,
+            tint = if (dark) io.github.janhurn9400.liquidy.design.DesignTokens.CLEAR_DARK_TINT else 0f,
+            whiteTint = if (dark) 0f else io.github.janhurn9400.liquidy.design.DesignTokens.CLEAR_LIGHT_TINT,
         ) {
             Image(layers.mono, app.label, Modifier.matchParentSize(),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(if (dark) CLEAR_GLYPH_DARK else CLEAR_GLYPH_LIGHT))
@@ -162,8 +162,8 @@ fun StyledIcon(
                 Image(layers.glyph, app.label, Modifier.matchParentSize(), colorFilter = filter)
             }
         } else { // Tinted, Dark
-            val bg = ia.tint(TINT_DARK_BG_V, TINT_DARK_BG_S)
-            val fg = ia.tint(1f, TINT_DARK_FG_S)
+            val bg = ia.tint(io.github.janhurn9400.liquidy.design.DesignTokens.TINT_DARK_BG_V, io.github.janhurn9400.liquidy.design.DesignTokens.TINT_DARK_BG_S)
+            val fg = ia.tint(1f, io.github.janhurn9400.liquidy.design.DesignTokens.TINT_DARK_FG_S)
             // tinted glass: the wallpaper shines through slightly (recording7 24.5 s)
             io.github.janhurn9400.liquidy.glass.GlassSurface(
                 wallpaper = wallpaper,
@@ -171,7 +171,7 @@ fun StyledIcon(
                 modifier = modifier,
                 tint = 0f, whiteTint = 0f,
             ) {
-                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = TINT_GLASS_TOP), bg.copy(alpha = TINT_GLASS_BOTTOM)))))
+                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = io.github.janhurn9400.liquidy.design.DesignTokens.TINT_GLASS_TOP), bg.copy(alpha = io.github.janhurn9400.liquidy.design.DesignTokens.TINT_GLASS_BOTTOM)))))
                 Image(layers.mono, app.label, Modifier.matchParentSize(), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(fg))
             }
         }
@@ -181,15 +181,8 @@ fun StyledIcon(
 // Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
 private val DARK_TOP = Color(0xFF3A3A3C)
 private val DARK_BOTTOM = Color(0xFF1C1C1E)
-private const val CLEAR_LIGHT_TINT = 0.22f
-private const val CLEAR_DARK_TINT = 0.35f
 private val CLEAR_GLYPH_LIGHT = Color(0xF2FFFFFF)
 private val CLEAR_GLYPH_DARK = Color(0xD9FFFFFF)
-private const val TINT_DARK_BG_V = 0.38f
-private const val TINT_DARK_BG_S = 1.15f
-private const val TINT_DARK_FG_S = 0.45f
-private const val TINT_GLASS_TOP = 0.8f    // a bit more transparent at the top (gloss)
-private const val TINT_GLASS_BOTTOM = 0.93f
 
 /**
  * Shared cell for app and folder icons: squircle clip, dimming, label, badge, jiggle.
