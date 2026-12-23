@@ -220,9 +220,6 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         GlassCapsule(if (model.adding) "Add" else "Done", Modifier.align(Alignment.TopEnd).padding(end = 20.dp).offset(y = y)) {
             if (model.adding) model.confirmAdd() else model.finishEdit(true, context)
         }
-        // Depth Effect on / off, offered for photos (above the bottom buttons)
-        if (!LockStyle.compact && (LockStyle.wallpaper.startsWith("photo:") || LockStyle.wallpaper.startsWith(LockWallpapers.SHUFFLE))) GlassCapsule(
-            if (LockStyle.depth) "Depth Effect: On" else "Depth Effect: Off", Modifier.align(Alignment.BottomCenter).padding(bottom = DEPTH_BUTTON_BOTTOM.dp)) { LockStyle.depth = !LockStyle.depth }
         // the date gets its own box (20.2 s)
         Box(Modifier.padding(horizontal = NcLayout.editBoxSide.value.dp + 4.dp).offset(y = NcLayout.dateBoxTop.value.dp).fillMaxWidth()
             .height(NcLayout.dateBoxH.value.dp).border(1.5.dp, Color.White.copy(alpha = BOX_LINE), CircleShape)
@@ -260,6 +257,51 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
                 BasicText("⊕  ADD WIDGETS", style = text(13f, FontWeight.Bold, Color.White.copy(alpha = 0.9f)))
             }
         }
+        if (LockStyle.wallpaper.startsWith("photo:") || LockStyle.wallpaper.startsWith(LockWallpapers.SHUFFLE)) {
+            // where the original has it (332, 710 pt on 402 × 874); above the widgets when they sit at the bottom
+            WallpaperOptions(bottomRowTop = if (LockStyle.widgetsLow) lowSlotPt else null)
+        }
+    }
+}
+
+/** The wallpaper options button of the edit view: Depth Effect and Extend for photo wallpapers. */
+@Composable
+private fun WallpaperOptions(bottomRowTop: Float?) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        val bottom = if (bottomRowTop == null) OPTIONS_BOTTOM.dp
+            else (maxHeight - bottomRowTop.dp + 8.dp).coerceAtLeast(OPTIONS_BOTTOM.dp)
+        if (open) Box(Modifier.fillMaxSize().tap { open = false })
+        if (open) io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(22.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = OPTIONS_END.dp, bottom = bottom + (OPTIONS_D + 10f).dp).width(OPTIONS_MENU_W.dp),
+            whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                if (!LockStyle.compact) OptionRow("Depth Effect", LockStyle.depth) { LockStyle.depth = !LockStyle.depth }
+                OptionRow("Extend", LockStyle.extend) { LockStyle.extend = !LockStyle.extend }
+            }
+        }
+        Canvas(Modifier.align(Alignment.BottomEnd).padding(end = OPTIONS_END.dp, bottom = bottom).size(OPTIONS_D.dp)
+            .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape)
+            .semantics { contentDescription = "Wallpaper Options" }.tap { open = !open }) {
+            // two stacked sheets
+            val s = size.minDimension
+            for ((dy, a) in listOf(0.08f to 0.45f, -0.08f to 1f)) {
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(s * 0.5f, s * (0.34f + dy)); lineTo(s * 0.72f, s * (0.46f + dy))
+                    lineTo(s * 0.5f, s * (0.58f + dy)); lineTo(s * 0.28f, s * (0.46f + dy)); close()
+                }
+                drawPath(p, Color.White.copy(alpha = a), style = Stroke(1.8f * density, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionRow(label: String, on: Boolean, onTap: () -> Unit) {
+    Row(Modifier.fillMaxWidth().semantics { contentDescription = "$label: ${if (on) "On" else "Off"}" }.tap(onTap)
+        .padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(24.dp)) { if (on) BasicText("✓", style = text(16f, FontWeight.Bold)) }
+        BasicText(label, style = text(16f, FontWeight.Medium))
     }
 }
 
@@ -447,13 +489,18 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCategory(kind: 
 @Composable
 fun BoxWithConstraintsScope.LockSheets(model: NotificationCenterModel) {
     val controls = rememberGlassSheetState()
+    var numerals by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(model.sheet) {
+        if (model.sheet != "font") numerals = false
         if (model.sheet == "left" || model.sheet == "right") controls.open() else if (controls.visible) controls.close()
     }
     // Font & Colour and Add Widgets: floating clear Liquid Glass panels (79.8 / 133 s); the controls gallery is a dark
     // full-height sheet (161 s)
     FloatingPanel(model, "font", "Font & Colour", if (LockStyle.compact) 0f else FONT_SHEET_H,
-        minHeight = if (LockStyle.compact) PANEL_COMPACT_H else PANEL_MIN_H, action = { ClockSizeButton() }) { FontColour() }
+        minHeight = if (LockStyle.compact) PANEL_COMPACT_H else PANEL_MIN_H, action = { ClockSizeButton() },
+        leading = { NumeralsButton(numerals) { numerals = !numerals } }) {
+        if (numerals) NumeralsList { numerals = false } else FontColour()
+    }
     FloatingPanel(model, "widgets", "Add Widgets", WIDGET_SHEET_H) { AddWidgets(model) }
     GlassSheet(controls, "Controls", heightShare = CONTROL_SHEET_H, onClose = { model.sheet = null }) { ChooseControl(model) }
 }
@@ -461,6 +508,7 @@ fun BoxWithConstraintsScope.LockSheets(model: NotificationCenterModel) {
 @Composable
 private fun BoxWithConstraintsScope.FloatingPanel(model: NotificationCenterModel, key: String, title: String, heightShare: Float,
                                                   /** at the right end of the title row */ action: @Composable () -> Unit = {}, minHeight: Float = PANEL_MIN_H,
+                                                  /** at its left end */ leading: @Composable () -> Unit = {},
                                                   content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val p = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     val open = model.sheet == key
@@ -483,6 +531,7 @@ private fun BoxWithConstraintsScope.FloatingPanel(model: NotificationCenterModel
             Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) {
                 BasicText(title, style = text(17f))
                 Box(Modifier.align(Alignment.CenterEnd).padding(end = PANEL_ACTION_END.dp)) { action() }
+                Box(Modifier.align(Alignment.CenterStart).padding(start = PANEL_ACTION_END.dp)) { leading() }
             }
             content()
         }
@@ -503,6 +552,34 @@ private fun ClockSizeButton() {
         val half = 7.dp.toPx(); val h = 2.5.dp.toPx()
         for (dy in listOf(-3.5.dp.toPx(), 3.5.dp.toPx()))
             drawLine(c, Offset(center.x - half, center.y + dy), Offset(center.x + half, center.y + dy), h, StrokeCap.Round)
+    }
+}
+
+/** The globe at the top left of Font & Colour: the clock's numeral system. Lit up while the list is open. */
+@Composable
+private fun NumeralsButton(open: Boolean, onTap: () -> Unit) {
+    Canvas(Modifier.size(SIZE_BUTTON_D.dp).clip(CircleShape).background(Color.White.copy(alpha = if (open) 0.9f else 0.16f))
+        .semantics { contentDescription = "Numerals" }.tap(onTap)) {
+        val c = if (open) Color.Black else Color.White
+        val r = size.minDimension * 0.28f; val st = Stroke(1.5f * density)
+        drawCircle(c, r, style = st)
+        drawOval(c, Offset(center.x - r * 0.45f, center.y - r), Size(r * 0.9f, 2 * r), style = st)
+        drawLine(c, Offset(center.x - r, center.y), Offset(center.x + r, center.y), 1.5f * density)
+    }
+}
+
+@Composable
+private fun NumeralsList(onPicked: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Numerals.all.forEach { n ->
+            Row(Modifier.fillMaxWidth().tap { LockStyle.numerals = n.id; onPicked() }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(28.dp)) { if (LockStyle.numerals == n.id) BasicText("✓", style = text(16f, FontWeight.Bold)) }
+                BasicText(n.label, style = text(16f, FontWeight.Medium))
+                Spacer(Modifier.weight(1f))
+                BasicText(Numerals.convert("123", n.id), style = text(16f, FontWeight.Normal, Color.White.copy(alpha = 0.7f)))
+            }
+        }
     }
 }
 
@@ -658,7 +735,10 @@ private const val GALLERY_FADE_FROM = 0.1f   // gallery progress where the chrom
 private const val GALLERY_FADE_SPAN = 0.45f  // … and is fully there (≈ 0.18 s into the 0.33 s spring)
 private const val GALLERY_CARD_TOP = 127f   // [MEASURED] card top at 28.3 s (874 pt screen)
 private const val BOX_LINE = 0.55f
-private const val DEPTH_BUTTON_BOTTOM = 36   // [ESTIMATED]
+private const val OPTIONS_D = 44f            // wallpaper options button [ESTIMATED size]
+private const val OPTIONS_END = 48f          // centre at x 332 of 402 [MEASURED 50.0 s]
+private const val OPTIONS_BOTTOM = 142f      // centre at y 710 of 874
+private const val OPTIONS_MENU_W = 210f
 private const val EDIT_BOX_PAD = 14f
 private const val EDIT_BOX_CORNER = 22f
 // Font & Colour face row [MEASURED user's screenshots 11-30, 920 px = 402 pt]
@@ -701,18 +781,18 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
         for (j in 0..faces.size) {
             if (j == cur) continue
             val face = faces.getOrNull(j)
-            val bmp = androidx.compose.runtime.remember(face?.wallpaper, face?.variant) {
-                face?.let { LockWallpapers.bitmap(context, it.wallpaper, it.variant, (screenW / PREVIEW_DIV).toInt(), (screenH / PREVIEW_DIV).toInt()) }
+            val bmp = androidx.compose.runtime.remember(face?.wallpaper, face?.variant, face?.extend) {
+                face?.let { LockWallpapers.bitmap(context, it.wallpaper, it.variant, (screenW / PREVIEW_DIV).toInt(), (screenH / PREVIEW_DIV).toInt(), it.extend) }
             }
             // the face's own glass clock (same mask + shader + its glass setting as the real one) — plain translucent
             // digits switched visibly into the refracting glass when a page turned (user 11-30)
             val clockTop = NcLayout.clockTop.value * density
             val clockW = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
-            val mask = androidx.compose.runtime.remember(timeText, face?.font, face?.weight, face?.solid, face?.compact, face?.height, screenW, screenH) {
+            val mask = androidx.compose.runtime.remember(timeText, face?.numerals, face?.font, face?.weight, face?.solid, face?.compact, face?.height, screenW, screenH) {
                 if (face == null || face.solid || face.compact) null
                 else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
                     drawLockClock(timeText, measurer, density, screenW / 2, clockTop, NcLayout.clockHeight.value * density, clockW,
-                        font = face.font, weight = face.weight, colour = Color.White, solid = true, heightScale = face.height)
+                        font = face.font, weight = face.weight, colour = Color.White, solid = true, heightScale = face.height, numerals = face.numerals)
                 }
             }
             val glassShader = androidx.compose.runtime.remember { GlassClockShader() }
@@ -748,12 +828,12 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
                         // the same time, date and clock width as the face itself: a placeholder "9:41" across the whole
                         // card swapped visibly for the real clock when a page turned (user 11-30)
                         val dl = measurer.measure(dateText, dateStyle)
-                        drawDateRow(dl, NcLayout.dateTop.value * density, density, face.compact, timeText, face.font, face.weight, LockStyle.clockColourOf(face.colour))
+                        drawDateRow(dl, NcLayout.dateTop.value * density, density, face.compact, timeText, face.font, face.weight, LockStyle.clockColourOf(face.colour), face.numerals)
                         if (mask != null) with(glassShader) {
                             drawGlassClockShader(mask, img, 0f, face.tone, LockStyle.clockColourOf(face.colour), density, wallScale = sc)
                         } else if (!face.compact) drawLockClock(timeText, measurer, density, size.width / 2, top, NcLayout.clockHeight.value * density,
                             clockW, font = face.font, weight = face.weight, colour = LockStyle.clockColourOf(face.colour), solid = face.solid,
-                            heightScale = face.height)
+                            heightScale = face.height, numerals = face.numerals)
                     }
                 }
             }

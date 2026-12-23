@@ -36,6 +36,10 @@ object LockStyle {
     var wallpaper by mutableStateOf("home")
     var left by mutableStateOf("torch")
     var right by mutableStateOf("camera")
+    /** The clock's digits (ui.notifications.Numerals, the globe in Font & Colour). */
+    var numerals by mutableStateOf("latn")
+    /** Extend: the whole photo, moved down, its surroundings continued from its edges (instead of cropping it). */
+    var extend by mutableStateOf(false)
     /** Depth Effect: the photo's subject stands in front of the clock. */
     var depth by mutableStateOf(true)
     /** This Lock Screen is linked to the Focus: it shows while Do Not Disturb is on. */
@@ -70,28 +74,30 @@ object LockStyle {
     class Snapshot(val font: Int, val weight: Float, val colour: Int, val tone: Float, val solid: Boolean,
                    val widgets: List<String>, val left: String, val right: String, val wallpaper: String, val variant: Int,
                    val height: Float = 1f, val widgetsLow: Boolean = false, val compact: Boolean = false,
-                   val focus: Boolean = false, val depth: Boolean = true) {
+                   val focus: Boolean = false, val depth: Boolean = true,
+                   val numerals: String = "latn", val extend: Boolean = false) {
         fun toJson() = org.json.JSONObject().put("face", font).put("weight", weight.toDouble()).put("colour", colour)
             .put("tone", tone.toDouble()).put("solid", solid).put("widgets", widgets.joinToString(",")).put("left", left)
             .put("right", right).put("wallpaper", wallpaper).put("variant", variant).put("height", height.toDouble()).put("widgetsLow", widgetsLow)
-            .put("compact", compact).put("focus", focus).put("depth", depth)
+            .put("compact", compact).put("focus", focus).put("depth", depth).put("numerals", numerals).put("extend", extend)
         companion object {
             fun fromJson(o: org.json.JSONObject) = Snapshot(if (o.has("face")) o.optInt("face").coerceIn(0, FONTS - 1) else oldFace(o.optInt("font")), o.optDouble("weight", 0.5).toFloat(),
                 o.optInt("colour").coerceIn(0, PALETTE.lastIndex), o.optDouble("tone", 0.6).toFloat(), o.optBoolean("solid"),
                 o.optString("widgets").split(',').filter { it.isNotBlank() }, o.optString("left", "torch"), o.optString("right", "camera"),
                 o.optString("wallpaper", "home"), o.optInt("variant"), o.optDouble("height", 1.0).toFloat(),
                 // faces before 0.12.3 always had their widgets at the bottom
-                o.optBoolean("widgetsLow", true), o.optBoolean("compact"), o.optBoolean("focus"), o.optBoolean("depth", true))
+                o.optBoolean("widgetsLow", true), o.optBoolean("compact"), o.optBoolean("focus"), o.optBoolean("depth", true),
+                o.optString("numerals", "latn"), o.optBoolean("extend"))
             /** A fresh face with the default look on [wallpaper]. */
             fun fresh(wallpaper: String, variant: Int = 0) = Snapshot(0, DEFAULT_WEIGHT, 0, 0.6f, false, emptyList(), "torch", "camera", wallpaper, variant)
         }
     }
 
-    fun snapshot() = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper, variant, height, widgetsLow, compact, focus, depth)
+    fun snapshot() = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper, variant, height, widgetsLow, compact, focus, depth, numerals, extend)
     fun restore(s: Snapshot) {
         font = s.font; weight = s.weight; colour = s.colour; tone = s.tone; solid = s.solid
         widgets = s.widgets; left = s.left; right = s.right; wallpaper = s.wallpaper; variant = s.variant; height = s.height
-        widgetsLow = s.widgetsLow; compact = s.compact; focus = s.focus; depth = s.depth
+        widgetsLow = s.widgetsLow; compact = s.compact; focus = s.focus; depth = s.depth; numerals = s.numerals; extend = s.extend
     }
 
     private fun commitCurrent() {
@@ -122,7 +128,7 @@ object LockStyle {
     }
 
     private fun Snapshot.with(focus: Boolean) = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper,
-        variant, height, widgetsLow, compact, focus, depth)
+        variant, height, widgetsLow, compact, focus, depth, numerals, extend)
 
     /** A Focus went on or off: show its Lock Screen, and afterwards the one that was there before. */
     fun applyFocus(c: Context, on: Boolean) {

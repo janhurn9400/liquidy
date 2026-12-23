@@ -136,14 +136,28 @@ object ClockFaces {
                 DIDONE -> "'wght' ${wght(face, weight)}"
                 else -> "'wght' ${wght(face, weight)}, 'opsz' $INTER_OPSZ" // Inter Display: tighter, like the original's
             }
+            // other numeral systems come from Android's fallback fonts: ask for the weight there too
+            if (text.any { it.isDigit() && it !in '0'..'9' }) typeface = Typeface.create(
+                if (face == SERIF || face == DIDONE) Typeface.SERIF else Typeface.DEFAULT, wght(face, weight).toInt().coerceIn(1, 1000), false)
             textSize = MEASURE
             // lining figures only for Playfair (old-style by default); Inter's 'lnum' switches to a 4 whose counter is filled
             if (face == DIDONE) fontFeatureSettings = "'lnum' 1"
         }
         // digit height = the "8"'s ink (the original's digits are all cap height)
-        val ref = android.graphics.Rect().also { paint.getTextBounds("8", 0, 1, it) }
+        // other numeral systems: all ten digits, their heights differ and the clock must not jump from minute to minute
+        val sample = text.firstOrNull { it.isDigit() }?.let { d ->
+            val zero = d - Character.digit(d, 10)
+            if (zero == '0') "8" else String(CharArray(10) { zero + it })
+        } ?: "8"
+        val ref = android.graphics.Rect()
+        fun inkBounds() {
+            ref.setEmpty()
+            val one = android.graphics.Rect()
+            sample.forEach { paint.getTextBounds(it.toString(), 0, 1, one); ref.union(one) }
+        }
+        inkBounds()
         paint.textSize = MEASURE * cap / ref.height()
-        paint.getTextBounds("8", 0, 1, ref)
+        inkBounds()
         val baseline = -ref.top.toFloat()
         val tracking = paint.textSize * (when (face) { DIDONE, SERIF -> TRACK_SERIF; else -> TRACK_SANS }) +
             // heavier than the default: bold glyphs grow past their advance — open the spacing so they never touch
@@ -518,9 +532,11 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
                             tallH: Float, maxW: Float,
                             alpha: Float = 1f, font: Int = LockStyle.font, weight: Float = LockStyle.weight,
                             colour: Color = LockStyle.clockColour, solid: Boolean = LockStyle.solid,
-                            heightScale: Float = LockStyle.height): Float {
+                            heightScale: Float = LockStyle.height, numerals: String = LockStyle.numerals): Float {
     val cap = tallH * NcLayout.clockHMinScale.value
-    val o = ClockFaces.outline(if (time.length > 2) LockStyle.debugTime ?: time else time, font, weight, cap)
+    val shown = Numerals.convert(if (time.length > 2) LockStyle.debugTime ?: time else time, numerals)
+    val drawn = Numerals.faceFor(font, numerals)
+    val o = ClockFaces.outline(shown, drawn, weight, cap)
     val stretch = (tallH * LockStyle.heightFor(font, heightScale) / cap).coerceAtLeast(1f)
     // taller clock: the digits widen a little too (pure vertical stretch flattens the bowls and thickens horizontals,
     // user 11-30) — as far as the width allows
@@ -538,7 +554,7 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
         var k = 0; while (k < pts.size) { dotsPath.addCircle(pts[k], pts[k + 1], o.dotR * fit * grow, android.graphics.Path.Direction.CW); k += 2 }
     }
     val rim = NcLayout.clockRim.value * density * fit
-    if (font == ClockFaces.RAILS) {
+    if (drawn == ClockFaces.RAILS) {
         // rails are lines only: the outline of a thin stroke
         drawContext.canvas.saveLayer(Rect(cx - w / 2 - 20f, top - 20f, cx + w / 2 + 20f, top + h + 20f), Paint().apply { this.alpha = alpha })
         drawPath(placed.asComposePath(), colour.copy(alpha = if (solid) 1f else RAILS_GLASS_ALPHA),
@@ -556,15 +572,16 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
  * date's height in the clock's face and colour (iOS 27's compact clock — always solid, too small to be glass).
  */
 internal fun DrawScope.drawDateRow(date: androidx.compose.ui.text.TextLayoutResult, capTop: Float, density: Float, compact: Boolean, time: String,
-                                   font: Int = LockStyle.font, weight: Float = LockStyle.weight, colour: Color = LockStyle.clockColour) {
+                                   font: Int = LockStyle.font, weight: Float = LockStyle.weight, colour: Color = LockStyle.clockColour,
+                                   numerals: String = LockStyle.numerals) {
     val cap = NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
     val gap = NcLayout.compactGap.value * density
-    val timeW = if (compact) ClockFaces.outline(LockStyle.debugTime ?: time, font, weight, cap).width else 0f
+    val timeW = if (compact) ClockFaces.outline(Numerals.convert(LockStyle.debugTime ?: time, numerals), Numerals.faceFor(font, numerals), weight, cap).width else 0f
     val left = (size.width - date.size.width - if (compact) gap + timeW else 0f) / 2
     drawText(date, color = Color.White.copy(alpha = DATE_ALPHA), topLeft = Offset(left, capTop - (date.firstBaseline - cap)))
     // at the lowest handle position the digits have their plain proportions → tallH × min = cap
     if (compact) drawLockClock(time, null, density, left + date.size.width + gap + timeW / 2, capTop, cap / NcLayout.clockHMinScale.value, timeW + 1f,
-        font = font, weight = weight, colour = colour, solid = true, heightScale = NcLayout.clockHMinScale.value)
+        font = font, weight = weight, colour = colour, solid = true, heightScale = NcLayout.clockHMinScale.value, numerals = numerals)
 }
 
 private const val RAILS_GLASS_ALPHA = 0.85f

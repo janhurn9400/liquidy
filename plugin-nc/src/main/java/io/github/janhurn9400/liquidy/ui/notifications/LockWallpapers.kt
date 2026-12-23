@@ -36,6 +36,7 @@ object LockWallpapers {
         "Slate" to Color(0xFF3A3F47), "Amber" to Color(0xFFB8781F), "Plum" to Color(0xFF5B3A73),
     )
     private val filters = listOf("Natural", "Mono", "Dim")
+    private val photoVariants = filters + PhotoStyles.RETRO + PhotoStyles.ANIMATION
     /** Photo Shuffle's variants: how often the photo changes. */
     private val frequencies = listOf("Each Time", "Hourly", "Daily")
     const val SHUFFLE = "shuffle:"
@@ -81,7 +82,8 @@ object LockWallpapers {
         id == "gradient" -> gradients.map { it.first }
         id == ASTRONOMY -> skies
         id == "colour" -> colours.map { it.first }
-        id == "stripes" || id.startsWith("photo:") -> filters
+        id == "stripes" -> filters
+        id.startsWith("photo:") -> photoVariants
         id.startsWith(SHUFFLE) -> frequencies
         else -> emptyList()
     }
@@ -123,14 +125,14 @@ object LockWallpapers {
     }
 
     /** Screen-sized bitmap of [id] / [variant]; null = use the home's wallpaper. */
-    fun bitmap(context: Context, id: String, variant: Int, w: Int, h: Int): ImageBitmap? {
+    fun bitmap(context: Context, id: String, variant: Int, w: Int, h: Int, extend: Boolean = false): ImageBitmap? {
         if (id == "home" || w <= 0 || h <= 0) return null
         if (id.startsWith(SHUFFLE)) {
             val file = shuffleFiles(id).getOrNull(shuffleKey(id, variant)) ?: return null
-            return loadPhoto(context, file, w, h)?.asImageBitmap()
+            return loadPhoto(context, file, w, h, extend)?.asImageBitmap()
         }
         val base: android.graphics.Bitmap = if (id.startsWith("photo:")) {
-            loadPhoto(context, id.removePrefix("photo:"), w, h) ?: return null
+            loadPhoto(context, id.removePrefix("photo:"), w, h, extend) ?: return null
         } else {
             val img = ImageBitmap(w, h)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w.toFloat(), h.toFloat())) {
@@ -139,7 +141,11 @@ object LockWallpapers {
             if (variants(id) != filters) return img
             img.asAndroidBitmap()
         }
-        return applyFilter(base, if (variants(id) == filters) variant else 0).asImageBitmap()
+        val name = variants(id).getOrNull(variant)
+        return when (name) {
+            PhotoStyles.RETRO, PhotoStyles.ANIMATION -> PhotoStyles.apply(base, name)
+            else -> applyFilter(base, variant)
+        }.asImageBitmap()
     }
 
     private fun applyFilter(b: android.graphics.Bitmap, variant: Int): android.graphics.Bitmap {
@@ -151,10 +157,11 @@ object LockWallpapers {
         return out
     }
 
-    /** Photo copied into filesDir, centre-cropped to the screen. */
-    private fun loadPhoto(context: Context, file: String, w: Int, h: Int): android.graphics.Bitmap? = runCatching {
+    /** Photo copied into filesDir, centre-cropped to the screen, or placed whole and continued (Extend). */
+    private fun loadPhoto(context: Context, file: String, w: Int, h: Int, extend: Boolean): android.graphics.Bitmap? = runCatching {
         val f = java.io.File(context.filesDir, file)
         val src = android.graphics.BitmapFactory.decodeFile(f.path) ?: return null
+        if (extend) return PhotoExtend.extend(src, w, h)
         val sc = maxOf(w.toFloat() / src.width, h.toFloat() / src.height)
         val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val m = android.graphics.Matrix().apply { setScale(sc, sc); postTranslate((w - src.width * sc) / 2, (h - src.height * sc) / 2) }

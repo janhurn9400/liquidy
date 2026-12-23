@@ -256,7 +256,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         io.github.janhurn9400.liquidy.data.LockStyle.addFace(fresh, c)
         if (pairHome) {
             val dm = c.resources.displayMetrics
-            LockWallpapers.bitmap(c, fresh.wallpaper, fresh.variant, dm.widthPixels, dm.heightPixels)?.let { setHome(it.asAndroidBitmap()) }
+            LockWallpapers.bitmap(c, fresh.wallpaper, fresh.variant, dm.widthPixels, dm.heightPixels, fresh.extend)?.let { setHome(it.asAndroidBitmap()) }
         }
         adding = false; editing = false; sheet = null
         dismissPair()
@@ -455,7 +455,8 @@ fun NotificationCenter(
         LaunchedEffect(model.open) { io.github.janhurn9400.liquidy.data.WeatherRepository.refresh(context) }
     }
     val shuffled = LockWallpapers.shuffleKey(lockId, lockVariant)
-    val lockWall = remember(lockId, lockVariant, shuffled, screenW, screenH) { LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt()) }
+    val extend = io.github.janhurn9400.liquidy.data.LockStyle.extend
+    val lockWall = remember(lockId, lockVariant, shuffled, extend, screenW, screenH) { LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt(), extend) }
     val homeWall = wallpaper
     // Depth Effect: only a photo has a subject to cut out; the compact clock is too small to stand behind anything
     val depthPhoto = lockWall?.takeIf { io.github.janhurn9400.liquidy.data.LockStyle.depth && !io.github.janhurn9400.liquidy.data.LockStyle.compact && (lockId.startsWith("photo:") || lockId.startsWith(LockWallpapers.SHUFFLE)) }
@@ -466,7 +467,8 @@ fun NotificationCenter(
         }
     }
     // Depth Effect steps back when the subject would hide too much of the time
-    val subject = remember(cutout, io.github.janhurn9400.liquidy.data.LockStyle.height, io.github.janhurn9400.liquidy.data.LockStyle.font) {
+    val subject = remember(cutout, io.github.janhurn9400.liquidy.data.LockStyle.height, io.github.janhurn9400.liquidy.data.LockStyle.font,
+        io.github.janhurn9400.liquidy.data.LockStyle.numerals) {
         cutout?.takeIf {
             val lock = io.github.janhurn9400.liquidy.data.LockStyle
             val w = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
@@ -774,7 +776,7 @@ fun NotificationCenter(
     val faceTints = remember(style.faces, style.current, lockWall) {
         style.faces.mapIndexed { i, f ->
             if (i == style.current) LockWallpapers.bottomTint(lockWall ?: homeWall)
-            else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H) ?: homeWall)
+            else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H, f.extend) ?: homeWall)
         } + listOf<Color?>(null) // the ADD NEW card
     }
     val rimTint = {
@@ -846,7 +848,7 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
     val shrinkSteps by remember { androidx.compose.runtime.derivedStateOf { (shrinkNow() / density / SHRINK_STEP_PT).roundToInt() } }
     fun heightNow(shrinkPx: Float) = style.height - shrinkPx / clockH
     // Glass: the digits become a mask + height field once per minute / style change, then one shader per frame
-    val glassMask = remember(time, style.font, style.weight, style.solid, style.compact, style.height, screenW, screenH, shrinkSteps) {
+    val glassMask = remember(time, style.numerals, style.font, style.weight, style.solid, style.compact, style.height, screenW, screenH, shrinkSteps) {
         if (style.solid || style.compact) null else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
             drawLockClock(time, measurer, density, screenW / 2, clockTop, clockH, avail,
                 colour = Color.White, solid = true, heightScale = heightNow(shrinkSteps * SHRINK_STEP_PT * density))
