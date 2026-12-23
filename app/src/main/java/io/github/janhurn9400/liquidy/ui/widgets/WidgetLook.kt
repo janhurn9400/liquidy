@@ -39,7 +39,7 @@ internal fun WidgetGlassPlate(look: WidgetLook, modifier: Modifier) {
     if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current != null) {
         io.github.janhurn9400.liquidy.glass.LiquidGlass(
             shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.widgetCorner.dp), modifier = modifier,
-            blur = DesignTokens.WIDGET_STYLE_BLUR.dp, onWallpaper = true,
+            blur = DesignTokens.WIDGET_STYLE_BLUR.dp, onWallpaper = true, rimAlpha = 0f, // the widget draws its own edge
             blackTint = if (!tintedDark && dark) DesignTokens.CLEAR_DARK_TINT else 0f,
             whiteTint = if (!tintedDark && !dark) DesignTokens.CLEAR_LIGHT_TINT else 0f,
         ) {
