@@ -80,6 +80,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
@@ -265,8 +266,15 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
         density: Float, screenW: Float, screenH: Float, duo: Boolean, unfolded: Boolean, statusColumnX: Float,
         drawBackdrop: (DrawScope.() -> Unit)?, statusBase: Color,
         statusStartScale: Float, statusStartShiftY: Float, statusStartShiftX: Float,
-    ) = ControlCenter(this, density, screenW, screenH, duo, unfolded, statusColumnX, drawBackdrop, statusBase,
-        statusStartScale, statusStartShiftY, statusStartShiftX)
+    ) {
+        // the tiles have fixed sizes: a larger system font would cut their words off (as in the home widgets)
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+            androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1f))) {
+            ControlCenter(this, density, screenW, screenH, duo, unfolded, statusColumnX, drawBackdrop, statusBase,
+                statusStartScale, statusStartShiftY, statusStartShiftX)
+        }
+    }
 
     // ── edit mode ("+", M-CC-EDIT) and the "Add a Control" gallery (M-CC-GALLERY)
     private var layoutStore: io.github.janhurn9400.liquidy.data.CcLayoutStore? = null
@@ -1308,8 +1316,8 @@ private fun MediaCompact() {
             if (!idle) Artwork(media, DesignTokens.ccArt.value)
             Spacer(Modifier.weight(1f))
             val title = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White)
-            BasicText(media?.title?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.cc_not_playing), style = title, maxLines = 1, softWrap = false)
-            if (!idle) BasicText(media?.artist.orEmpty(), style = title.copy(fontWeight = FontWeight.Normal, color = Color.White.copy(alpha = 0.55f)), maxLines = 1, softWrap = false)
+            BasicText(media?.title?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.cc_not_playing), style = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!idle) BasicText(media?.artist.orEmpty(), style = title.copy(fontWeight = FontWeight.Normal, color = Color.White.copy(alpha = 0.55f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.size(if (idle) 18.dp else 6.dp))
             TransportRow(media, 26f)
         }

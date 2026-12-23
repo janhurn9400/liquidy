@@ -56,6 +56,9 @@ object StatusOverlay {
     private const val OPEN_ON_CANCEL = Float.MAX_VALUE // marker: Android took the pull over → open on the spring
     /** While Android's shade may open below our panel: dismiss it again after these delays (ms) [ESTIMATED]. */
     private val SHADE_DROP_MS = longArrayOf(60L, 350L, 900L)
+    /** Looks at the status bar after a window event / a tap, and while it is hidden (ms) [ESTIMATED]. */
+    private val BAR_CHECK_MS = longArrayOf(100L, 600L, 1500L)
+    private const val BAR_POLL_MS = 1000L
     private const val NC_TOUCH_SHARE = 0.4f // the top-left pull zone: this share of the screen width
     private const val APP_ICON_PT = 40f
 
@@ -174,7 +177,7 @@ object StatusOverlay {
     fun onConfigChanged() {
         val s = host ?: return
         if (!phone) return
-        closeCc(); closeNc(); hide(); update(s)
+        closeCc(); closeNc(); hide(); update(s); checkStatusBar()
     }
 
     private var iconsHidden: Boolean? = null
@@ -270,6 +273,7 @@ object StatusOverlay {
     fun onForeground(pkg: String?, changes: Int = 0) {
         val s = host ?: return
         if (pkg.isNullOrEmpty()) return
+        if (phone) checkStatusBar()
         // System UI: the shade reports "pane appeared" when it opens and "pane disappeared" when it closes (measured in
         // the emulator); after closing, the app below reports itself again
         if (pkg == SYSTEM_UI) {
@@ -400,7 +404,7 @@ object StatusOverlay {
     // ── Control Center over apps (prototype) ─────────────────────────────────────────────────────────────
     // A tap on the symbols opens the Control Center in a full-screen overlay. Its blur is Android's own window
     // background blur (live, no screenshot — like the launcher's App Library, folder and search blur): small dialog
-    // windows below the panel blur whatever app is behind. Duo unfolded: only the right page, as BLUR_STEPS strips
+    // windows blur whatever app is behind (full screen: the panel's own window blurs behind it). Duo unfolded: only the right page, as BLUR_STEPS strips
     // from the hinge with a growing radius (the home screen fades its 4 own blur layers; windows can only step).
     private var touch: android.view.View? = null
     private var ccView: ComposeView? = null
@@ -425,6 +429,7 @@ object StatusOverlay {
         var downY = 0f; var pulling = false
         var tracker: android.view.VelocityTracker? = null
         t.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { checkStatusBar(); return@setOnTouchListener false }
             note("control", ev)
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -471,7 +476,8 @@ object StatusOverlay {
             if (ph) statusBarPx(wm, d) else (L.TOUCH_H * d).roundToInt(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                (if (ph) WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH else 0),
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
@@ -484,7 +490,7 @@ object StatusOverlay {
         t.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
         }
-        if (ph) followStatusBar(t, wm)
+        if (ph) followStatusBar(t)
         runCatching { wm.addView(t, lp); touch = t }.onFailure { android.util.Log.w("StatusOverlay", "addView touch", it) }
     }
 
@@ -494,21 +500,43 @@ object StatusOverlay {
         return if (top > 0) top else (L.PHONE_ZONE_FALLBACK_H * d).roundToInt()
     }
 
-    /** Phone style: an app that hides the status bar (video, game) gets its top edge back — the zone lets touches through. */
-    internal fun followStatusBar(t: android.view.View, wm: WindowManager) {
-        t.setOnApplyWindowInsetsListener { v, insets ->
-            val lp = v.layoutParams as? WindowManager.LayoutParams
-            if (lp != null) {
-                val off = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                // "hidden" only if the window is told of a status bar at all: one that lies above it may get no inset for it,
-                // which must not switch the zone off
-                val bars = android.view.WindowInsets.Type.statusBars()
-                val hidden = !insets.isVisible(bars) && insets.getInsetsIgnoringVisibility(bars).top > 0
-                val want = if (hidden) lp.flags or off else lp.flags and off.inv()
-                if (want != lp.flags) { lp.flags = want; v.post { runCatching { wm.updateViewLayout(v, lp) } } }
-            }
-            insets
+    /**
+     * Phone style: an app that hides the status bar (video, game, camera) gets its top edge back — the zones let touches
+     * through. Our windows lie above the status bar and are told no inset for it, so the window metrics are asked
+     * instead, whenever something may have changed ([checkStatusBar]).
+     */
+    internal fun followStatusBar(t: android.view.View) {
+        t.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) { followed += v; checkStatusBar() }
+            override fun onViewDetachedFromWindow(v: android.view.View) { followed -= v }
+        })
+    }
+
+    private val followed = LinkedHashSet<android.view.View>()
+    /** The metrics have reported the status bar as visible at least once; until then "hidden" is not believed. */
+    private var barsSeen = false
+    private val barCheck = Runnable { syncZones() }
+
+    /** An app settles its system bars a moment after its window event or the tap that asked for it. */
+    private fun checkStatusBar() {
+        main.removeCallbacks(barCheck)
+        BAR_CHECK_MS.forEach { main.postDelayed(barCheck, it) }
+    }
+
+    private fun syncZones() {
+        val wm = host?.getSystemService(WindowManager::class.java) ?: return
+        if (followed.isEmpty()) return
+        val visible = wm.currentWindowMetrics.windowInsets.isVisible(android.view.WindowInsets.Type.statusBars())
+        if (visible) barsSeen = true
+        val hidden = barsSeen && !visible
+        val off = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        followed.forEach { v ->
+            val lp = v.layoutParams as? WindowManager.LayoutParams ?: return@forEach
+            val want = if (hidden) lp.flags or off else lp.flags and off.inv()
+            if (want != lp.flags) { lp.flags = want; runCatching { wm.updateViewLayout(v, lp) } }
         }
+        // the bars can come back without an event we would see (a back swipe): look again while they are away
+        if (hidden) main.postDelayed(barCheck, BAR_POLL_MS)
     }
 
     /**
@@ -586,8 +614,21 @@ object StatusOverlay {
         val w = bounds.width().toFloat(); val h = bounds.height().toFloat()
         val duo = !phone
         val unfolded = duo && w > h
-        // blur windows first, so they sit below the panel
-        if (wm.isCrossWindowBlurEnabled) blurWindows = if (unfolded) {
+        // Full screen: the panel's own window blurs behind it (a separate blur window came out narrower than the screen on a
+        // Pixel 9 Pro, leaving a sharp strip). Duo unfolded: strip windows, added first so they sit below the panel.
+        val blurBehind = wm.isCrossWindowBlurEnabled && !unfolded
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            (if (duo) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE else 0) or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                (if (blurBehind) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0),
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            title = "Liquidy Control Center"
+        }
+        if (wm.isCrossWindowBlurEnabled && unfolded) blurWindows = run {
             val start = (w / 2).roundToInt()
             val feather = L.BLUR_FEATHER * d
             (1..L.BLUR_STEPS).mapNotNull { i ->
@@ -595,7 +636,7 @@ object StatusOverlay {
                 val x1 = if (i == L.BLUR_STEPS) bounds.width() else start + (feather * i / L.BLUR_STEPS).roundToInt()
                 blurWindow(s, x0, x1 - x0)
             }
-        } else listOfNotNull(blurWindow(s, 0, bounds.width()))
+        }
         val o = OverlayOwner().also { ccOwner = it; it.start() }
         val v = ComposeView(s).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
@@ -612,8 +653,12 @@ object StatusOverlay {
                         androidx.compose.runtime.snapshotFlow { m.shown.coerceIn(0f, 1f) }.collect { p ->
                             val r = io.github.janhurn9400.liquidy.design.DesignTokens.ccBlur.value * d * p
                             blurWindows.forEachIndexed { i, dlg ->
-                                val k = if (blurWindows.size == 1) 1f else (i + 1f) / blurWindows.size
-                                dlg.window?.setBackgroundBlurRadius((r * k).roundToInt())
+                                dlg.window?.setBackgroundBlurRadius((r * (i + 1f) / blurWindows.size).roundToInt())
+                            }
+                            val panel = ccView
+                            if (blurBehind && panel != null && lp.blurBehindRadius != r.roundToInt()) {
+                                lp.blurBehindRadius = r.roundToInt()
+                                runCatching { wm.updateViewLayout(panel, lp) }
                             }
                         }
                     }
@@ -652,16 +697,6 @@ object StatusOverlay {
             v.setOnKeyListener { _, code, ev ->
                 if (code == android.view.KeyEvent.KEYCODE_BACK) { if (ev.action == android.view.KeyEvent.ACTION_UP) ccModel?.back(); true } else false
             }
-        }
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            (if (duo) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE else 0) or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            title = "Liquidy Control Center"
         }
         runCatching { wm.addView(v, lp); ccView = v; if (!duo) v.requestFocus() }.onFailure { o.stop(); ccOwner = null; dropBlur(); return }
     }
@@ -744,7 +779,7 @@ object StatusOverlay {
         t.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
         }
-        if (ph) followStatusBar(t, wm)
+        if (ph) followStatusBar(t)
         runCatching { wm.addView(t, lp); ncTouch = t }.onFailure { android.util.Log.w("StatusOverlay", "addView ncTouch", it) }
     }
 

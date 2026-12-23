@@ -166,7 +166,7 @@ object SearchOverApps {
             title = "Liquidy search touch"
         }
         v.addOnLayoutChangeListener { it, _, _, _, _, _, _, _, _ -> it.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, it.width, it.height)) }
-        StatusOverlay.followStatusBar(v, wm)
+        StatusOverlay.followStatusBar(v)
         runCatching { wm.addView(v, lp); zone = v; setReach(half) }.onFailure { android.util.Log.w("SearchOverApps", "zone", it) }
     }
 
