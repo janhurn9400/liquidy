@@ -627,4 +627,8 @@
     <string name="widget_music">Musik</string>
     <string name="widget_music_desc">Was gerade läuft, mit Wiedergabe und Überspringen.</string>
     <string name="widget_music_idle">Keine Wiedergabe</string>
+    <string name="widget_shortcuts">Kurzbefehle</string>
+    <string name="widget_shortcuts_desc">Direkt zu Aktionen deiner Apps.</string>
+    <string name="widget_shortcuts_empty">Keine App-Kurzbefehle gefunden</string>
+    <string name="widget_shortcuts_default">Lege Liquidy als Start-App fest, um Kurzbefehle zu sehen</string>
 </resources>

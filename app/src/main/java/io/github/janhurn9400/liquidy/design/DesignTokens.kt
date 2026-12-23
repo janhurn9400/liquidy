@@ -884,3 +884,19 @@ object MusicWidgetLayout {
     const val glyph = 22f
     const val refreshMs = 1000L
 }
+
+/** The Shortcuts widget, all [ESTIMATED]. */
+object ShortcutsWidgetLayout {
+    val background = Color(0xFF1C1C1E)
+    val tiles = listOf(Color(0xFFFF6B6B) to Color(0xFFE5484D), Color(0xFF5AA9FF) to Color(0xFF2F7CF6), Color(0xFF4CD4A8) to Color(0xFF1FA67A),
+        Color(0xFFFFB340) to Color(0xFFF08A00), Color(0xFFB98CFF) to Color(0xFF8A55E6), Color(0xFFFF85B8) to Color(0xFFE2508C))
+    const val pad = 11f
+    const val gap = 8f
+    const val corner = 16f
+    const val tilePad = 8f
+    const val icon = 24f
+    const val textSize = 12f            // sp
+    const val hintAlpha = 0.65f
+    const val refreshMs = 60_000L
+    const val usageWindowMs = 7L * 24 * 60 * 60 * 1000
+}

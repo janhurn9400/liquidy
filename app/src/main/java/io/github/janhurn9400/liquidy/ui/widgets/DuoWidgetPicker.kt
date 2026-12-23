@@ -272,6 +272,9 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                 IosWidgetTypes.SCREEN_TIME -> listOf(0.3f, 0.5f, 0.38f).forEachIndexed { i, h -> // three bars
                     drawRoundRect(Color(0xFF5E5CE6), Offset(s * (0.24f + 0.2f * i), s * (0.74f - h)), Size(s * 0.13f, s * h), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
                 }
+                IosWidgetTypes.SHORTCUTS -> listOf(Color(0xFFFF5A5F), Color(0xFF2F7CF6), Color(0xFF1FA67A), Color(0xFFF08A00)).forEachIndexed { i, tile ->
+                    drawRoundRect(tile, Offset(s * (0.2f + 0.32f * (i % 2)), s * (0.2f + 0.32f * (i / 2))), Size(s * 0.28f, s * 0.28f), androidx.compose.ui.geometry.CornerRadius(s * 0.07f))
+                }
                 IosWidgetTypes.MUSIC -> { // a note
                     drawCircle(Color(0xFFFF2D55), s * 0.1f, Offset(s * 0.38f, s * 0.68f))
                     drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
@@ -395,6 +398,7 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     IosWidgetTypes.REMINDERS -> stringResource(R.string.widget_reminders_long)
     IosWidgetTypes.SCREEN_TIME -> stringResource(R.string.widget_screen_time)
     IosWidgetTypes.MUSIC -> stringResource(R.string.widget_music)
+    IosWidgetTypes.SHORTCUTS -> stringResource(R.string.widget_shortcuts)
     else -> e.subtitle
 }
 

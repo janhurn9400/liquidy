@@ -65,7 +65,8 @@ object IosWidgetTypes {
     const val REMINDERS = "ios:reminders"
     const val SCREEN_TIME = "ios:screentime"
     const val MUSIC = "ios:music"
-    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC)
+    const val SHORTCUTS = "ios:shortcuts"
+    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
     val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
 }
@@ -163,6 +164,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.BATTERY -> BatteryWidget(modifier)
         IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, modifier)
         IosWidgetTypes.MUSIC -> MusicWidget(cols, modifier)
+        IosWidgetTypes.SHORTCUTS -> ShortcutsWidget(cols, rows, modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }
 }

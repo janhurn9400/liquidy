@@ -627,4 +627,8 @@
     <string name="widget_music">Music</string>
     <string name="widget_music_desc">What is playing, with play and skip.</string>
     <string name="widget_music_idle">Nothing playing</string>
+    <string name="widget_shortcuts">Shortcuts</string>
+    <string name="widget_shortcuts_desc">Jump straight into things your apps can do.</string>
+    <string name="widget_shortcuts_empty">No app shortcuts found</string>
+    <string name="widget_shortcuts_default">Set Liquidy as your home app to show shortcuts</string>
 </resources>
