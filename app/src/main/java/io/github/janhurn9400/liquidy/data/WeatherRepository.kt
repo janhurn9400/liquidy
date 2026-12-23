@@ -96,7 +96,7 @@ object WeatherRepository {
     private fun fetch(lat: Double, lon: Double, place: String, current: Boolean): Weather {
         val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=7")
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=$FORECAST_DAYS")
         val c = url.openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
         return parse(JSONObject(c.inputStream.bufferedReader().use { it.readText() }), place, current, System.currentTimeMillis())
@@ -123,7 +123,7 @@ object WeatherRepository {
             runCatching {
                 val url = URL("https://api.open-meteo.com/v1/forecast?latitude=${loc.first}&longitude=${loc.second}" +
                     "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
-                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=7")
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=$FORECAST_DAYS")
                 val c = url.openConnection() as HttpURLConnection
                 c.connectTimeout = 8000; c.readTimeout = 8000
                 val body = c.inputStream.bufferedReader().use { it.readText() }
@@ -175,8 +175,9 @@ object WeatherRepository {
         val days = (0 until dt.length()).map { Day(LocalDate.parse(dt.getString(it)), dcode.getInt(it), Math.round(dmin.getDouble(it)).toInt(), Math.round(dmax.getDouble(it)).toInt()) }
         val today = days.firstOrNull { it.date == now.toLocalDate() } ?: days.first()
         return Weather(place, current, Math.round(cur.getDouble("temperature_2m")).toInt(), cur.getInt("weather_code"), cur.getInt("is_day") == 1,
-            today.max, today.min, hours.take(6), days.filter { it.date.isAfter(now.toLocalDate()) }.take(5), fetched)
+            today.max, today.min, hours.take(6), days.filter { it.date.isAfter(now.toLocalDate()) }.take(FORECAST_DAYS - 1), fetched)
     }
 
+    private const val FORECAST_DAYS = 11 // today + the ten days of the extra-large widget
     private const val CACHE = "json"; private const val PLACE = "place"; private const val TIME = "time"; private const val SAVED = "saved_places"
 }

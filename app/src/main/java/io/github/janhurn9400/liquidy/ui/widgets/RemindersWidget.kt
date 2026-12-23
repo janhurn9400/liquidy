@@ -102,7 +102,7 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
     remember { RemindersStore.load(context) }
     val open = RemindersStore.open
     BoxWithConstraints(modifier.background(widgetBackground(Color(0xFF1C1C1E)))) {
-        val s = maxHeight.value / (if (rows >= 4) 363f else 163f)
+        val s = maxHeight.value / (if (rows >= 6) 564f else if (rows >= 4) 363f else 163f)
         Column(Modifier.fillMaxSize().padding(horizontal = (16 * s).dp, vertical = (14 * s).dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ListGlyph((26 * s).dp)
@@ -113,7 +113,7 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
             BasicText(stringResource(R.string.widget_reminders), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
                 fontSize = (15 * s).sp, color = ORANGE))
             Spacer(Modifier.height((8 * s).dp))
-            val max = when { rows >= 4 -> 8; cols >= 4 -> 3; else -> 2 }
+            val max = when { rows >= 6 -> 20; rows >= 4 -> 8; cols >= 4 -> 3; else -> 2 }
             if (open.isEmpty()) BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
             Column(verticalArrangement = Arrangement.spacedBy((6 * s).dp)) {
                 open.take(max).forEach { r ->

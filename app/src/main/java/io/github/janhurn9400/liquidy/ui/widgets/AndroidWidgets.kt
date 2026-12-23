@@ -59,7 +59,7 @@ class AndroidWidgetHost(private val context: Context) {
     }
 
     /**
-     * All iOS sizes (small 2×2, medium 4×2, large 4×4) the widget fits into — like iOS offers several sizes per widget.
+     * All iOS sizes (small 2×2, medium 4×2, large 4×4, extra large 4×6) the widget fits into — like iOS offers several sizes per widget.
      * Measure: the smallest size the provider may shrink to (minResize…, otherwise min…), and the largest
      * (maxResize…, for a non-resizable axis not much larger than the minimum). Slightly too large is allowed —
      * [AndroidWidget] then shrinks uniformly down to [MIN_FIT_SCALE].
@@ -73,7 +73,8 @@ class AndroidWidgetHost(private val context: Context) {
         val maxW = if (rh) (if (p.maxResizeWidth > 0) p.maxResizeWidth / d else Float.MAX_VALUE) else p.minWidth / d * NON_RESIZABLE_STRETCH
         val maxH = if (rv) (if (p.maxResizeHeight > 0) p.maxResizeHeight / d else Float.MAX_VALUE) else p.minHeight / d * NON_RESIZABLE_STRETCH
         fun fits(w: Float, h: Float) = minW * MIN_FIT_SCALE <= w && minH * MIN_FIT_SCALE <= h && w <= maxW * 1.15f && h <= maxH * 1.15f
-        val all = listOf(Triple(2, 2, SLOT_SMALL to SLOT_SMALL), Triple(4, 2, SLOT_WIDE to SLOT_SMALL), Triple(4, 4, SLOT_WIDE to SLOT_LARGE_H))
+        val all = listOf(Triple(2, 2, SLOT_SMALL to SLOT_SMALL), Triple(4, 2, SLOT_WIDE to SLOT_SMALL), Triple(4, 4, SLOT_WIDE to SLOT_LARGE_H),
+            Triple(4, 6, SLOT_WIDE to SLOT_XL_H))
         val ok = all.filter { (_, _, wh) -> fits(wh.first, wh.second) }.map { it.first to it.second }
         return ok.ifEmpty { listOf(iosSize(p)) }
     }
@@ -174,6 +175,7 @@ class AndroidWidgetHost(private val context: Context) {
         private const val SLOT_SMALL = 158f
         private const val SLOT_WIDE = 338f
         private const val SLOT_LARGE_H = 354f
+        private const val SLOT_XL_H = 555f
         /** A too-large widget isn't shrunk below 72 % (unreadable otherwise) → don't offer the size. */
         const val MIN_FIT_SCALE = 0.72f
         /** Non-resizable axis: offer at most this much larger than the minimum (the rest would stay empty). */

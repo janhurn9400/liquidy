@@ -56,6 +56,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -225,11 +227,12 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         }
         // the date gets its own box (20.2 s)
         Box(Modifier.padding(horizontal = NcLayout.editBoxSide.value.dp + 4.dp).offset(y = NcLayout.dateBoxTop.value.dp).fillMaxWidth()
-            .height(NcLayout.dateBoxH.value.dp).border(1.5.dp, Color.White.copy(alpha = BOX_LINE), CircleShape))
+            .height(NcLayout.dateBoxH.value.dp).border(1.5.dp, Color.White.copy(alpha = BOX_LINE), CircleShape)
+            .then(if (LockStyle.compact) Modifier.tap { model.sheet = "font" } else Modifier)) // compact: the time sits in here
         // clock box
         val side = NcLayout.editBoxSide.value.dp
         val clockBoxTop = NcLayout.dateBoxTop.value + NcLayout.dateBoxH.value + 8f
-        Box(Modifier.padding(horizontal = side).offset(y = clockBoxTop.dp).fillMaxWidth()
+        if (!LockStyle.compact) Box(Modifier.padding(horizontal = side).offset(y = clockBoxTop.dp).fillMaxWidth()
             .height((clockBottomPt + EDIT_BOX_PAD - clockBoxTop).dp)
             .border(1.5.dp, Color.White.copy(alpha = BOX_LINE), RoundedCornerShape(EDIT_BOX_CORNER.dp))
             .tap { model.sheet = "font" }) {
@@ -427,13 +430,15 @@ fun BoxWithConstraintsScope.LockSheets(model: NotificationCenterModel) {
     }
     // Font & Colour and Add Widgets: floating clear Liquid Glass panels (79.8 / 133 s); the controls gallery is a dark
     // full-height sheet (161 s)
-    FloatingPanel(model, "font", "Font & Colour", FONT_SHEET_H) { FontColour() }
+    FloatingPanel(model, "font", "Font & Colour", if (LockStyle.compact) 0f else FONT_SHEET_H,
+        minHeight = if (LockStyle.compact) PANEL_COMPACT_H else PANEL_MIN_H, action = { ClockSizeButton() }) { FontColour() }
     FloatingPanel(model, "widgets", "Add Widgets", WIDGET_SHEET_H) { AddWidgets(model) }
     GlassSheet(controls, "Controls", heightShare = CONTROL_SHEET_H, onClose = { model.sheet = null }) { ChooseControl(model) }
 }
 
 @Composable
 private fun BoxWithConstraintsScope.FloatingPanel(model: NotificationCenterModel, key: String, title: String, heightShare: Float,
+                                                  /** at the right end of the title row */ action: @Composable () -> Unit = {}, minHeight: Float = PANEL_MIN_H,
                                                   content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val p = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     val open = model.sheet == key
@@ -444,7 +449,7 @@ private fun BoxWithConstraintsScope.FloatingPanel(model: NotificationCenterModel
     if (!open && p.value <= 0f) return
     val inset = NcLayout.panelInset.value.dp
     // short (unfolded) screens: never so low that the rows get cut; wide ones: not wider than a phone-ish panel
-    val h = minOf(maxOf(maxHeight * heightShare, PANEL_MIN_H.dp), maxHeight * PANEL_MAX_SHARE)
+    val h = minOf(maxOf(maxHeight * heightShare, minHeight.dp), maxHeight * PANEL_MAX_SHARE)
     // tap beside the panel closes it (the original has no ×)
     Box(Modifier.fillMaxSize().tap { model.sheet = null })
     io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.panelCorner.value.dp),
@@ -453,9 +458,29 @@ private fun BoxWithConstraintsScope.FloatingPanel(model: NotificationCenterModel
             .pointerInput(Unit) { detectTapGestures { } },
         thickness = 2f, whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) { BasicText(title, style = text(17f)) }
+            Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) {
+                BasicText(title, style = text(17f))
+                Box(Modifier.align(Alignment.CenterEnd).padding(end = PANEL_ACTION_END.dp)) { action() }
+            }
             content()
         }
+    }
+}
+
+/**
+ * Full ↔ compact clock (iOS 27): the button at the top right of Font & Colour, two horizontal bars [SOURCED: MacRumors
+ * how-to; size and look ESTIMATED]. Compact lights it up.
+ */
+@Composable
+private fun ClockSizeButton() {
+    val on = LockStyle.compact
+    Canvas(Modifier.size(SIZE_BUTTON_D.dp).clip(CircleShape).background(Color.White.copy(alpha = if (on) 0.9f else 0.16f))
+        .semantics { contentDescription = if (on) "Clock Size: Compact" else "Clock Size: Full" }
+        .tap { LockStyle.compact = !LockStyle.compact }) {
+        val c = if (on) Color.Black else Color.White
+        val half = 7.dp.toPx(); val h = 2.5.dp.toPx()
+        for (dy in listOf(-3.5.dp.toPx(), 3.5.dp.toPx()))
+            drawLine(c, Offset(center.x - half, center.y + dy), Offset(center.x + half, center.y + dy), h, StrokeCap.Round)
     }
 }
 
@@ -464,9 +489,11 @@ private fun FontColour() {
     val measurer = rememberTextMeasurer()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // compact: only the colours, like the original — faces, weight and glass belong to the full size [SOURCED: Calpaper guide]
+        val full = !LockStyle.compact
         // face tiles: "12" in each face, solid white; the selected tile gets a dark fill + light outline; more faces than
         // fit → scrolls sideways [MEASURED user's screenshots 11-30, 2.29 px/pt: tile 74 × 59 pt, pitch 95 pt, digits 33 pt]
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = FACE_ROW_PAD.dp),
+        if (full) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = FACE_ROW_PAD.dp),
             horizontalArrangement = Arrangement.spacedBy((FACE_PITCH - FACE_TILE_W).dp)) {
             for (i in 0 until LockStyle.FONTS) {
                 val sel = LockStyle.font == i
@@ -485,8 +512,8 @@ private fun FontColour() {
             }
         }
         // the original hides the weight slider for faces without weights (Rails); a line divides it from the colours
-        if (ClockFaces.hasWeight(LockStyle.font)) IosSlider(LockStyle.weight, wedge = true) { LockStyle.weight = it }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = DIVIDER_A)))
+        if (full && ClockFaces.hasWeight(LockStyle.font)) IosSlider(LockStyle.weight, wedge = true) { LockStyle.weight = it }
+        if (full) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = DIVIDER_A)))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(
             (NcLayout.colourPitch.value - NcLayout.colourDot.value).dp)) {
             LockStyle.PALETTE.forEachIndexed { i, c ->
@@ -500,9 +527,9 @@ private fun FontColour() {
                 }
             }
         }
-        IosSlider(LockStyle.tone) { LockStyle.tone = it }
+        if (full) IosSlider(LockStyle.tone) { LockStyle.tone = it }
         // Glass | Solid: no track, the chosen one sits on a light capsule [MEASURED 79.8 s crop]
-        Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp).height(40.dp)) {
+        if (full) Row(Modifier.fillMaxWidth().padding(horizontal = 40.dp).height(40.dp)) {
             listOf("Glass" to false, "Solid" to true).forEach { (label, solid) ->
                 val sel = LockStyle.solid == solid
                 Box(Modifier.weight(1f).fillMaxSize().clip(CircleShape).background(if (sel) Color.White.copy(alpha = 0.22f) else Color.Transparent)
@@ -588,6 +615,9 @@ private fun ChooseControl(model: NotificationCenterModel) {
     }
 }
 
+private const val SIZE_BUTTON_D = 32f      // compact clock button in Font & Colour [ESTIMATED]
+private const val PANEL_ACTION_END = 14f
+private const val PANEL_COMPACT_H = 140f     // Font & Colour with only the colours (compact clock) [ESTIMATED]
 private const val GALLERY_DOT_DIM = 0.35f   // inactive gallery dots [ESTIMATED]
 private const val FOCUS_GLYPH = 15f        // link glyph in the Focus capsule (pt)
 private const val CHIP_FILL = 0.12f
@@ -655,8 +685,8 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
             // digits switched visibly into the refracting glass when a page turned (user 11-30)
             val clockTop = NcLayout.clockTop.value * density
             val clockW = minOf(screenW - 2 * NcLayout.clockSide.value * density, CLOCK_MAX_W * density)
-            val mask = androidx.compose.runtime.remember(timeText, face?.font, face?.weight, face?.solid, face?.height, screenW, screenH) {
-                if (face == null || face.solid) null
+            val mask = androidx.compose.runtime.remember(timeText, face?.font, face?.weight, face?.solid, face?.compact, face?.height, screenW, screenH) {
+                if (face == null || face.solid || face.compact) null
                 else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
                     drawLockClock(timeText, measurer, density, screenW / 2, clockTop, NcLayout.clockHeight.value * density, clockW,
                         font = face.font, weight = face.weight, colour = Color.White, solid = true, heightScale = face.height)
@@ -695,11 +725,10 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
                         // the same time, date and clock width as the face itself: a placeholder "9:41" across the whole
                         // card swapped visibly for the real clock when a page turned (user 11-30)
                         val dl = measurer.measure(dateText, dateStyle)
-                        drawText(dl, color = Color.White.copy(alpha = DATE_ALPHA), topLeft = Offset((size.width - dl.size.width) / 2,
-                            NcLayout.dateTop.value * density - (dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT)))
+                        drawDateRow(dl, NcLayout.dateTop.value * density, density, face.compact, timeText, face.font, face.weight, LockStyle.clockColourOf(face.colour))
                         if (mask != null) with(glassShader) {
                             drawGlassClockShader(mask, img, 0f, face.tone, LockStyle.clockColourOf(face.colour), density, wallScale = sc)
-                        } else drawLockClock(timeText, measurer, density, size.width / 2, top, NcLayout.clockHeight.value * density,
+                        } else if (!face.compact) drawLockClock(timeText, measurer, density, size.width / 2, top, NcLayout.clockHeight.value * density,
                             clockW, font = face.font, weight = face.weight, colour = LockStyle.clockColourOf(face.colour), solid = face.solid,
                             heightScale = face.height)
                     }

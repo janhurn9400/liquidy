@@ -68,13 +68,12 @@ import io.github.janhurn9400.liquidy.glass.glassCapsule
 import io.github.janhurn9400.liquidy.glass.glassRect
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
+import io.github.janhurn9400.liquidy.ui.home.WIDGET_SIZES
+import io.github.janhurn9400.liquidy.ui.home.WIDGET_XL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-
-/** Sizes of the own widgets: small 2×2, medium 4×2, large 4×4 (same set as the resize handle). */
-private val WIDGET_SIZES = listOf(2 to 2, 4 to 2, 4 to 4)
 
 /** Entry in the picker: own iOS widget or Android provider. */
 internal class PickerEntry(
@@ -103,8 +102,7 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit) {
     fun close() = scope.launch { appear.animateTo(0f, Motion.wpeSheet.spec()); onClose() }
 
     val entries by produceState(emptyList<PickerEntry>(), host) {
-        // Every own widget can be resized to small, medium and large on the home screen (HomeModel.updateResize) →
-        // the size carousel offers all three, like iOS
+        // The size carousel offers the same sizes as the resize handle on the home screen (HomeModel.widgetSizes)
         val ios = listOf(
             Triple(R.string.widget_calendar, R.string.widget_calendar_desc, IosWidgetTypes.CALENDAR),
             Triple(R.string.widget_clock, R.string.widget_clock_desc, IosWidgetTypes.CLOCK),
@@ -113,7 +111,7 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit) {
             Triple(R.string.widget_photos, R.string.widget_photos_desc, IosWidgetTypes.PHOTOS),
             Triple(R.string.widget_reminders, R.string.widget_reminders_desc, IosWidgetTypes.REMINDERS),
         ).flatMap { (title, desc, type) ->
-            WIDGET_SIZES.map { (c, r) -> PickerEntry(context.getString(title), context.getString(desc), c, r, type) }
+            (if (type in IosWidgetTypes.extraLarge) WIDGET_SIZES + WIDGET_XL else WIDGET_SIZES).map { (c, r) -> PickerEntry(context.getString(title), context.getString(desc), c, r, type) }
         }
         val android = withContext(Dispatchers.IO) {
             host?.providers().orEmpty().map { p ->

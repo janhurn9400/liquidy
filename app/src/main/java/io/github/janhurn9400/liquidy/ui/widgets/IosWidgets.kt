@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -61,6 +62,8 @@ object IosWidgetTypes {
     const val PHOTOS = "ios:photos"
     const val REMINDERS = "ios:reminders"
     val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS)
+    /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
+    val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
 }
 
 /** Tapping an own widget opens the matching app (iOS: Calendar → Calendar, Clock → Clock, Batteries → nothing). */
@@ -132,7 +135,7 @@ private fun IosWidgetContent(type: String, cols: Int, rows: Int, modifier: Modif
         IosWidgetTypes.PHOTOS -> PhotoWidget(modifier, config)
         IosWidgetTypes.REMINDERS -> RemindersWidget(cols, rows, modifier)
         IosWidgetTypes.CLOCK -> ClockWidget(modifier, io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config))
-        IosWidgetTypes.CALENDAR -> CalendarWidget(cols, modifier, config)
+        IosWidgetTypes.CALENDAR -> if (rows >= 4) CalendarList(rows, modifier, config) else CalendarWidget(cols, modifier, config)
         IosWidgetTypes.BATTERY -> BatteryWidget(modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }
@@ -206,7 +209,7 @@ private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.
 }
 
 // ── Calendar (black, red weekday, large number, next events with colour bars — recording6 0.2 s) ─────────
-data class CalEvent(val title: String, val time: String, val color: Int)
+data class CalEvent(val title: String, val time: String, val color: Int, val date: LocalDate = LocalDate.now())
 
 @Composable
 private fun CalendarWidget(cols: Int, modifier: Modifier, config: String? = null) {
@@ -226,6 +229,51 @@ private fun CalendarWidget(cols: Int, modifier: Modifier, config: String? = null
             }
         }
         if (cols >= 4) EventList(events, max = 3, Modifier.fillMaxHeight())
+    }
+}
+
+/**
+ * Large and extra large: today's date on top, below it the coming events grouped by day (iOS "Up Next" / "List"), as many as
+ * fit [ESTIMATED: structure sourced, spacing not measured yet].
+ */
+@Composable
+private fun CalendarList(rows: Int, modifier: Modifier, config: String?) {
+    val context = LocalContext.current
+    val today = LocalDate.now()
+    val xl = rows >= 6
+    val events by produceState(emptyList<CalEvent>(), today, config, xl) {
+        value = loadEvents(context, config, days = if (xl) LIST_DAYS_XL else LIST_DAYS_LARGE, max = if (xl) LIST_MAX_XL else LIST_MAX_LARGE)
+    }
+    val locale = Locale.getDefault()
+    val heading = remember(locale) { java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMM"), locale) }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(widgetBackground(Color.Black)).padding(WIDGET_PAD.dp)) {
+        // only whole rows: count what fits below the date
+        var room = maxHeight.value - LIST_DATE_H
+        val shown = ArrayList<Pair<LocalDate, List<CalEvent>>>()
+        for ((date, list) in events.groupBy { it.date }.toSortedMap()) {
+            if (date != today) room -= LIST_HEADING_H
+            val n = (room / LIST_ROW_H).toInt().coerceIn(0, list.size)
+            if (n == 0) break
+            shown += date to list.take(n)
+            room -= n * LIST_ROW_H
+            if (n < list.size) break
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.height(LIST_DATE_H.dp)) {
+                BasicText(today.dayOfWeek.getDisplayName(JTextStyle.FULL, locale).uppercase(locale),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = RED))
+                BasicText(today.dayOfMonth.toString(),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 32.sp, lineHeight = 34.sp, color = Color.White))
+            }
+            if (shown.firstOrNull()?.first != today) Box(Modifier.height(LIST_ROW_H.dp)) { EventList(emptyList(), max = 0) } // "No more events today"
+            shown.forEach { (date, list) ->
+                if (date != today) Box(Modifier.height(LIST_HEADING_H.dp), contentAlignment = Alignment.CenterStart) {
+                    BasicText(date.format(heading).uppercase(locale), maxLines = 1,
+                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = Color(0x99FFFFFF)))
+                }
+                list.forEach { e -> Box(Modifier.height(LIST_ROW_H.dp)) { EventList(listOf(e), max = 1) } }
+            }
+        }
     }
 }
 
@@ -251,7 +299,6 @@ private fun EventList(events: List<CalEvent>, max: Int, modifier: Modifier = Mod
 
 private fun Color.lighten() = Color(red + (1 - red) * 0.35f, green + (1 - green) * 0.35f, blue + (1 - blue) * 0.35f, alpha)
 
-/** Events today + tomorrow (only with calendar permission; without it the list stays empty). */
 /** The device's calendars (id, name, colour) for the widget setting "Calendars". */
 internal fun deviceCalendars(context: Context): List<Triple<Long, String, Int>> {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
@@ -265,12 +312,15 @@ internal fun deviceCalendars(context: Context): List<Triple<Long, String, Int>> 
     return out
 }
 
-/** [config] = selected calendar ids, comma-separated; null = all. */
-suspend fun loadEvents(context: Context, config: String? = null): List<CalEvent> = withContext(Dispatchers.IO) {
+/**
+ * The next [max] events within [days] days, today + tomorrow by default (only with calendar permission; without it the list
+ * stays empty). [config] = selected calendar ids, comma-separated; null = all.
+ */
+suspend fun loadEvents(context: Context, config: String? = null, days: Int = 2, max: Int = 4): List<CalEvent> = withContext(Dispatchers.IO) {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return@withContext emptyList()
     val now = System.currentTimeMillis()
     val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
-        .let { ContentUrisCompat.appendRange(it, now, now + 2 * 24 * 3600_000L) }.build()
+        .let { ContentUrisCompat.appendRange(it, now, now + days * 24 * 3600_000L) }.build()
     val proj = arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
         CalendarContract.Instances.DISPLAY_COLOR, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.CALENDAR_ID)
     val only = config?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet()
@@ -278,12 +328,15 @@ suspend fun loadEvents(context: Context, config: String? = null): List<CalEvent>
     val out = mutableListOf<CalEvent>()
     runCatching {
         context.contentResolver.query(uri, proj, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
-            while (c.moveToNext() && out.size < 4) {
+            while (c.moveToNext() && out.size < max) {
                 val end = c.getLong(2)
                 if (end < now) continue
                 if (only != null && c.getLong(5) !in only) continue
                 val time = if (c.getInt(4) == 1) "" else fmt.format(java.util.Date(c.getLong(1))) + " – " + fmt.format(java.util.Date(end))
-                out += CalEvent(c.getString(0) ?: "", time, c.getInt(3) or (0xFF shl 24))
+                // all-day events are stored as midnight UTC; one that has already begun counts for today
+                val zone = if (c.getInt(4) == 1) java.time.ZoneOffset.UTC else java.time.ZoneId.systemDefault()
+                val date = java.time.Instant.ofEpochMilli(c.getLong(1)).atZone(zone).toLocalDate()
+                out += CalEvent(c.getString(0) ?: "", time, c.getInt(3) or (0xFF shl 24), maxOf(date, LocalDate.now()))
             }
         }
     }
@@ -329,6 +382,14 @@ private fun batteryLevel(context: Context): Int {
 private val RED = Color(0xFFFF3B30)
 private const val WIDGET_PAD = 16f   // [ESTIMATED] padding of iOS widgets
 private const val MEDIUM_DATE_W = 110f
+// Calendar list (large / extra large) [ESTIMATED]
+private const val LIST_DATE_H = 60f     // weekday + day number
+private const val LIST_HEADING_H = 26f  // day heading above its events
+private const val LIST_ROW_H = 36f      // event 32 pt + gap
+private const val LIST_DAYS_LARGE = 7
+private const val LIST_DAYS_XL = 14
+private const val LIST_MAX_LARGE = 8
+private const val LIST_MAX_XL = 16
 private const val CLOCK_DIAL_SHARE = 0.434f // dial radius ÷ widget edge [MEASURED 10-18: 182 / 420 px, side by side]
 private val CLOCK_NIGHT_PLATE_TOP = Color(0xFF3A3A3C)    // [MEASURED] plate 58 at the top …
 private val CLOCK_NIGHT_PLATE_BOTTOM = Color(0xFF2A2A2C) // … 42 at the bottom

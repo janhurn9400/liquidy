@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(apps) { apps?.let { homeModel.onAppsLoaded(it) } }
             LaunchedEffect(Unit) {
                 homeModel.onAndroidWidgetRemoved = { widgetHost.delete(it) }
+                homeModel.androidWidgetOffersXl = { id -> widgetHost.info(id)?.let { io.github.janhurn9400.liquidy.ui.home.WIDGET_XL in widgetHost.iosSizes(it) } == true }
                 widgetHost.widgetKeyForId = { id -> homeModel.widgets.entries.firstOrNull { it.value.appWidgetId == id }?.key }
             }
             LaunchedEffect(Unit) {

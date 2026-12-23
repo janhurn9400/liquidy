@@ -40,6 +40,8 @@ Measurement scripts: see `tools/measure/`.
 | App icons | several glass layers, sharper; **tilt sparkle removed**; light rim at the top | [SOURCED] + [MEASURED] rim | [Design Compass](https://designcompass.org/en/2026/09/16/ios-27-liquid-glass-icons/) |
 | Icon styles | Default / Dark / Clear / Tinted ("Customise" panel, IMG_3127) | [SOURCED] + screenshot | Design Compass |
 | Widgets | new: full-screen widget (XL) | [SOURCED] | [TechCrunch](https://techcrunch.com/2026/06/09/ios-27-features-we-didnt-see-on-stage/) |
+| Extra-large widget (4 × 6) | fills a whole Home Screen page, also in the Today view and in Smart Stacks; own size in the size bar and at the end of the resize handle. Offered by Calendar, Photos, Weather, Reminders, Music, News, Notes, Stocks, TV, Home, Shortcuts — not by Clock or Batteries. Foldable simulator: 334 × 550 pt on both displays | [SOURCED] | [MacRumors](https://www.macrumors.com/2026/09/23/50-new-things-iphone-can-do-ios-27/), [app list](https://appdook.com/news/ios-27-extra-large-widgets-iphone-home-screen-apps), [size](https://github.com/ricsantos/ios-widget-sizes) |
+| Compact lock-screen clock | Font & Colour › button with two bars at the top right: the time shrinks to the date's height and sits beside it in one row; per lock screen; tapping again brings the full clock back with its font / weight / glass. While compact the panel only offers the colours | [SOURCED] | [MacRumors](https://www.macrumors.com/how-to/ios-use-compact-lock-screen-clock/), [Calpaper](https://calpaper.app/guides/compact-clock-iphone-lock-screen/) |
 | Search | swipe down → search with "Siri Suggestions" at the top, search field above the keyboard at the bottom (IMG_3131) | [SOURCED] + screenshot | [Macworld](https://www.macworld.com/article/3236198/ios-27-is-driving-my-fingers-insane.html) |
 | Edit menu | Add Widget / Customise / Edit Wallpaper / Edit Pages — **no undo/redo** in the shipped version | [MEASURED] IMG_3125 | — |
 
@@ -69,7 +71,8 @@ Basic structure (4×6, dock of 4, pages, folders, App Library) unchanged. We do 
 | T-LABEL-COLOR | on a light wallpaper **dark, warm tinted** ≈ `#493A36` (iOS tints labels to match the wallpaper) | — |
 | T-WIDGET-S | small widget **164.33 × 164.33 pt**, r = **27.75 pt** continuous (fit 0.37 px); vertically exactly 2 rows (icon top row 1 to icon bottom row 2), horizontally **4 pt** wider than the icons on each side; x = 26 / 211.33 pt | 493 px |
 | T-WIDGET-LABEL | widget label cap top 8.67 pt below the widget | 26 px |
-| T-WIDGET-GRID | S 2×2, M 4×2, L 4×4, XL 4×6 (full screen, iOS 27) | [SOURCED] layout gist / TechCrunch |
+| T-WIDGET-GRID | S 2×2, M 4×2, L 4×4, XL 4×6 (full screen, iOS 27); height = small + (rows − 2) × row pitch → XL 565 pt, foldable 556 pt (simulator 550) | [SOURCED] layout gist / TechCrunch, height [DERIVED] |
+| T-WIDGET-XL | an XL widget keeps its page to itself: what was there moves to the next page if it fits, otherwise onto an own page right behind | [ESTIMATED] |
 
 **Layout formula:** `iconX(col) = 30 + col·92.67`, `iconY(row) = 90 + row·100.33` (pt). Row 6 ends at 655.67 pt + label.
 
@@ -213,6 +216,8 @@ Deceleration `UIScrollView.DecelerationRate.normal` = 0.998/ms, `.fast` = 0.99/m
 Done by measurement: model/dimensions ✔ · pill exists in iOS 27 ✔ · tap feedback ✔ · icon corner rounder ✔ · no undo/redo ✔ · default icon size ✔
 
 Still open:
+- [ ] iOS 27 extra-large widgets: a screenshot of Weather "Forecast", Calendar "List" and Reminders "List" at 4 × 6 (ours are [ESTIMATED]); where do the icons go when a widget on a full page is made extra large?
+- [ ] iOS 27 compact clock: is the time left or right of the date (ours: right), the gap between them (T-NC.compactGap), and does it glide or jump when toggled?
 - [ ] iPhone **17 Pro** or **16 Pro**? (dimensions identical — documentation only)
 - [ ] Tap an icon and **drag the finger away** (without launching the app): does the darkening fade back softly or jump?
 - [ ] How long do you have to press an icon / empty area for edit mode? (feel: ~0.5 s or ~1 s?)
@@ -239,7 +244,7 @@ Still open:
 | T-TODAY | Today view (12.5 s) | widgets without labels, top 91.67, margin 26.33, gap 21.33; wallpaper strongly blurred; Batteries widget = dark tinted glass (inside ≈ 35 % of the background brightness) | [MEASURED] |
 | T-WIDGET-HANDLE | size handle (39.55 s) | curved glass bean ≈ 13 pt thick, centre line 3 pt inside the edge, legs ≈ 26 pt | [MEASURED] |
 | M-WIDGET-RESIZE | resize via the handle (39.5–48 s) | frame follows the finger, icons reflow live (always from the starting layout), blur = distance to the next size (user observation), snap spring 0.35/0.86 [ESTIMATED] | [MEASURED]/[ESTIMATED] |
-| T-WIDGET-MENU | widget context menu (15.2 s) | size bar at the top (small · medium · large · extra large greyed out), current one with a grey background; menu centred below the widget | [MEASURED] |
+| T-WIDGET-MENU | widget context menu (15.2 s) | size bar at the top (small · medium · large · extra large, greyed out unless the widget offers it), current one with a grey background; menu centred below the widget | [MEASURED] |
 | T-PICKER | widget picker (26.5 s) | sheet from 123 pt, search field white 11 % (field 57 vs. sheet 32 brightness), widgets at their real size, title bold + grey subtitle | [MEASURED] |
 
 ## Control Center (user's iPhone recording 10-19 16-26, 1206 px = 402 pt)

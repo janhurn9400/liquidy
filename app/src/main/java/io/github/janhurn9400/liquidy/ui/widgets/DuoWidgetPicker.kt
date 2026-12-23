@@ -343,7 +343,7 @@ private fun DetailSheet(
             val pe = entries[i]
             val wide = DesignTokens.widgetWide.value
             val w = if (pe.cols >= 4) wide else small
-            val h = if (pe.rows >= 4) wide * LARGE_ASPECT else small
+            val h = if (pe.rows >= 6) wide * XL_ASPECT else if (pe.rows >= 4) wide * LARGE_ASPECT else small
             // fits in height and width (neighbours peek in further)
             val fit = minOf(1f, pagerH / h, (sheetW - 2 * PAGER_PEEK) / w)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -413,6 +413,7 @@ private const val CLOSE_RIGHT = 32f
 private const val TITLE_Y = 92f
 private const val PREVIEW_CY = 295f
 private const val LARGE_PAGER_GROW = 1.45f
+private const val XL_ASPECT = 550f / 334f // [SOURCED] foldable simulator, extra large portrait 334 × 550 pt
 private const val LARGE_ASPECT = 830f / 796f // iPhone large [MEASURED docs/reference/widgets/03]
 private const val PAGER_PEEK = 70f
 private const val DOTS_Y = 426f

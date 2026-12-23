@@ -133,16 +133,15 @@ class HomeGeometry(
     }
 
     // ── Widgets ───────────────────────────────────────────────────────────────
-    /** Edge length of a widget with [cols]×[rows] cells (small 164, wide 349.33; height 4 rows = 2·164 + row gap). */
+    /** Edge length of a widget with [cols]×[rows] cells (small 164, wide 349.33; every two more rows add two row pitches). */
     fun widgetSize(cols: Int, rows: Int): Size {
-        if (duo) { // Duo: small = gap + icon + 2·4.5 pt (measured 157 pt), height 4 rows = small + 2 row pitches
+        if (duo) { // Duo: small = gap + icon + 2·4.5 pt (measured 157 pt), each row beyond two adds a row pitch — 4×6 = 556 pt, simulator 550
             val w = if (cols >= 4) 2 * colPitch + small else small
-            val h = if (rows >= 4) small + 2 * rowPitch else small
+            val h = small + (rows - 2).coerceAtLeast(0) * rowPitch
             return Size(px(w), px(h))
         }
         val w = if (cols >= 4) DesignTokens.widgetWide.value else DesignTokens.widgetSmall.value
-        val h = if (rows >= 4) 2 * DesignTokens.widgetSmall.value + (2 * DesignTokens.gridRowPitch.value - DesignTokens.widgetSmall.value)
-            else DesignTokens.widgetSmall.value
+        val h = DesignTokens.widgetSmall.value + (rows - 2).coerceAtLeast(0) * DesignTokens.gridRowPitch.value
         return Size(px(w), px(h))
     }
 

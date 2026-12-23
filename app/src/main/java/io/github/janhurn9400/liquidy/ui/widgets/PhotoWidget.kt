@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * Photos (small 2×2, large 4×4) after the iPhone screenshots 10-11 16:39 (docs/reference/widgets/08–10): a photo from the
+ * Photos (small 2×2 to extra large 4×6) after the iPhone screenshots 10-11 16:39 (docs/reference/widgets/08–10): a photo from the
  * gallery borderless in the widget, without a caption inside; changes hourly. Without gallery access a hint.
  */
 @Composable

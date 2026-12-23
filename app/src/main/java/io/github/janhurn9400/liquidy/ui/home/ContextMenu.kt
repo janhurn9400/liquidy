@@ -305,7 +305,7 @@ private fun MenuRow(item: MenuItem, onTap: (MenuItem) -> Unit) {
 
 /**
  * Size bar at the top of the widget menu (recording8 15.2 s): four glyphs small · medium · large · extra large,
- * current size with a grey background, extra large greyed out (doesn't exist on the iPhone).
+ * current size with a grey background, extra large (iOS 27) greyed out if the widget doesn't offer it.
  */
 @Composable
 private fun SizeRow(m: ContextMenuState, model: HomeModel, onPick: (Int, Int) -> Unit) {
@@ -315,8 +315,9 @@ private fun SizeRow(m: ContextMenuState, model: HomeModel, onPick: (Int, Int) ->
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        (m.sizes + listOf(-1 to -1)).forEach { (c, r) ->
-            val enabled = c > 0
+        (WIDGET_SIZES + WIDGET_XL).forEach { step ->
+            val (c, r) = step
+            val enabled = step in m.sizes
             val selected = current == (c to r)
             Box(
                 Modifier
@@ -331,7 +332,7 @@ private fun SizeRow(m: ContextMenuState, model: HomeModel, onPick: (Int, Int) ->
                     val u = size.width
                     // Frame in the shape of the widget size
                     val (gw, gh) = when {
-                        !enabled -> u * 0.62f to u * 0.92f
+                        step == WIDGET_XL -> u * 0.62f to u * 0.92f
                         c == 2 -> u * 0.72f to u * 0.72f
                         r == 2 -> u to u * 0.62f
                         else -> u * 0.86f to u * 0.86f
@@ -340,8 +341,8 @@ private fun SizeRow(m: ContextMenuState, model: HomeModel, onPick: (Int, Int) ->
                     drawRoundRect(color, tl, Size(gw, gh), CornerRadius(u * 0.14f), style = Stroke(sw))
                     // small square top left + content lines (like the iOS glyphs)
                     drawRoundRect(color, tl + Offset(u * 0.1f, u * 0.1f), Size(u * 0.18f, u * 0.18f), CornerRadius(u * 0.04f))
-                    if (enabled && (c == 4)) drawLine(color, tl + Offset(u * 0.1f, gh - u * 0.16f), tl + Offset(gw - u * 0.1f, gh - u * 0.16f), sw, StrokeCap.Round)
-                    if (enabled && r == 4) drawLine(color, tl + Offset(u * 0.1f, gh - u * 0.3f), tl + Offset(gw - u * 0.1f, gh - u * 0.3f), sw, StrokeCap.Round)
+                    if (enabled && c == 4) drawLine(color, tl + Offset(u * 0.1f, gh - u * 0.16f), tl + Offset(gw - u * 0.1f, gh - u * 0.16f), sw, StrokeCap.Round)
+                    if (enabled && r >= 4) drawLine(color, tl + Offset(u * 0.1f, gh - u * 0.3f), tl + Offset(gw - u * 0.1f, gh - u * 0.3f), sw, StrokeCap.Round)
                 }
             }
         }

@@ -27,7 +27,7 @@ data class HiddenPage(val pos: Int, val items: List<String>)
 
 /**
  * Widget on a page: [type] = "ios:clock" / "ios:calendar" / "ios:battery" or "android" ([appWidgetId] + [provider]).
- * Size in grid cells like iOS: small 2×2, medium 4×2, large 4×4.
+ * Size in grid cells like iOS: small 2×2, medium 4×2, large 4×4, extra large 4×6 (a whole page, iOS 27).
  */
 data class WidgetSpec(
     val type: String, val cols: Int, val rows: Int, val appWidgetId: Int = -1, val provider: String? = null,

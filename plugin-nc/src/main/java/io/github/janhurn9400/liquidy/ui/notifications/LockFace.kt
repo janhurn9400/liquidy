@@ -550,6 +550,22 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
     return top + h
 }
 
+/**
+ * The date's row with its cap top at [capTop] (px), centred: the date alone, or with [compact] the time beside it at the
+ * date's height in the clock's face and colour (iOS 27's compact clock — always solid, too small to be glass).
+ */
+internal fun DrawScope.drawDateRow(date: androidx.compose.ui.text.TextLayoutResult, capTop: Float, density: Float, compact: Boolean, time: String,
+                                   font: Int = LockStyle.font, weight: Float = LockStyle.weight, colour: Color = LockStyle.clockColour) {
+    val cap = NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
+    val gap = NcLayout.compactGap.value * density
+    val timeW = if (compact) ClockFaces.outline(LockStyle.debugTime ?: time, font, weight, cap).width else 0f
+    val left = (size.width - date.size.width - if (compact) gap + timeW else 0f) / 2
+    drawText(date, color = Color.White.copy(alpha = DATE_ALPHA), topLeft = Offset(left, capTop - (date.firstBaseline - cap)))
+    // at the lowest handle position the digits have their plain proportions → tallH × min = cap
+    if (compact) drawLockClock(time, null, density, left + date.size.width + gap + timeW / 2, capTop, cap / NcLayout.clockHMinScale.value, timeW + 1f,
+        font = font, weight = weight, colour = colour, solid = true, heightScale = NcLayout.clockHMinScale.value)
+}
+
 private const val RAILS_GLASS_ALPHA = 0.85f
 private const val STRETCH_WIDEN = 0.35f   // width grows with height^this when the clock is stretched [ESTIMATED]
 

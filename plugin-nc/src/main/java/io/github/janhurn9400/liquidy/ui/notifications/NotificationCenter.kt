@@ -445,7 +445,9 @@ fun NotificationCenter(
     val style = io.github.janhurn9400.liquidy.data.LockStyle
     // where the clock ends and the widgets / list start (pt)
     // every face is one clock whose height the edit handle sets (ClockFaces; the old short "wide" face is gone)
-    val clockBottomPt = NcLayout.clockTop.value + NcLayout.clockHeight.value * style.heightFor(style.font, style.height)
+    // compact (iOS 27): the row with date and time is all there is, widgets and list move up below it
+    val clockBottomPt = if (style.compact) NcLayout.dateTop.value + NcLayout.dateSize.value * CAP_HEIGHT
+        else NcLayout.clockTop.value + NcLayout.clockHeight.value * style.heightFor(style.font, style.height)
     // widgets: right under the clock, or at the bottom above the buttons — the user drags them in the edit view
     // [user's iPhone recording 12-01: 16.5 s under the clock, 37.6 s at the bottom]
     val widgetsHighPt = clockBottomPt + NcLayout.widgetTop.value
@@ -481,7 +483,7 @@ fun NotificationCenter(
     }
     // a clock stretched with the handle is pushed smaller by the list scrolling up, down to its normal height; only then
     // does it move up with the list [user's iPhone recording 12-01 11:48, 9.5–13 s]. The date stays meanwhile.
-    val clockStretchPx = NcLayout.clockHeight.value * density *
+    val clockStretchPx = if (style.compact) 0f else NcLayout.clockHeight.value * density *
         (style.heightFor(style.font, style.height) - NcLayout.clockHMinScale.value).coerceAtLeast(0f)
     val p = { model.progress.value }
     // how far the NC's own wallpaper covers the sheet (M-NC.cover): 0 while it is clear glass, 1 once arrived
@@ -782,8 +784,8 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
     val shrinkSteps by remember { androidx.compose.runtime.derivedStateOf { (shrinkNow() / density / SHRINK_STEP_PT).roundToInt() } }
     fun heightNow(shrinkPx: Float) = style.height - shrinkPx / clockH
     // Glass: the digits become a mask + height field once per minute / style change, then one shader per frame
-    val glassMask = remember(time, style.font, style.weight, style.solid, style.height, screenW, screenH, shrinkSteps) {
-        if (style.solid) null else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
+    val glassMask = remember(time, style.font, style.weight, style.solid, style.compact, style.height, screenW, screenH, shrinkSteps) {
+        if (style.solid || style.compact) null else buildGlassClockMask(screenW.toInt(), screenH.toInt(), density, GLASS_BLUR_PT * density) {
             drawLockClock(time, measurer, density, screenW / 2, clockTop, clockH, avail,
                 colour = Color.White, solid = true, heightScale = heightNow(shrinkSteps * SHRINK_STEP_PT * density))
         }
@@ -792,14 +794,11 @@ private fun ClockAndDate(density: Float, screenW: Float, screenH: Float, wallpap
     Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha(); translationY = -scroll() }) {
         // date: cap top at T-NC.dateTop
         val dl = measurer.measure(date, dateStyle)
-        val dateCapTop = dl.firstBaseline - NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
-        drawText(dl, color = Color.White.copy(alpha = DATE_ALPHA),
-            topLeft = Offset((size.width - dl.size.width) / 2,
-                (NcLayout.dateTop.value + (NcLayout.editDateTop.value - NcLayout.dateTop.value) * edit()) * density - dateCapTop))
+        drawDateRow(dl, (NcLayout.dateTop.value + (NcLayout.editDateTop.value - NcLayout.dateTop.value) * edit()) * density, density, style.compact, time)
         // clock in the chosen face: Liquid Glass refracting the wallpaper, or solid colour (LockStyle)
         val m = glassMask
         if (m != null) { if (behind == null) with(glassShader) { drawGlassClockShader(m, wallpaper, wallTop() + scroll(), style.tone, style.clockColour, density) } }
-        else drawLockClock(time, measurer, density, size.width / 2, clockTop, clockH, avail, heightScale = heightNow(shrink()))
+        else if (!style.compact) drawLockClock(time, measurer, density, size.width / 2, clockTop, clockH, avail, heightScale = heightNow(shrink()))
     }
     // glass clock over what really lies behind: a layer drawing it, refracted through the digits (RenderEffect)
     val m = glassMask

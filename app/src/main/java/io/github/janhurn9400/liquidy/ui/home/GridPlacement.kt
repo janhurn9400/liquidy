@@ -4,7 +4,7 @@ import io.github.janhurn9400.liquidy.design.DesignTokens
 
 /**
  * Grid placement like iOS: items in order into the first free spot (row by row) they fit into.
- * Icons occupy 1 cell, widgets 2×2 / 4×2 / 4×4 and snap like on iOS only into column 0 or 2 and into the row pairs
+ * Icons occupy 1 cell, widgets 2×2 / 4×2 / 4×4 / 4×6 and snap like on iOS only into column 0 or 2 and into the row pairs
  * (row 1, 3, 5) — no single app row above a widget (user 10-14); can be relaxed via Quirks.freeWidgetRows.
  * cell = row · columns + column.
  */
@@ -110,11 +110,28 @@ object GridPlacement {
         return out
     }
 
+    /** Extra-large widget: takes the whole page (iOS 27, T-WIDGET-GRID). */
+    fun isFullPage(size: Pair<Int, Int>) = size.first >= COLS && size.second >= ROWS
+
+    /**
+     * A full-page widget keeps its page to itself. What was there with it moves to the next page if there is room, otherwise
+     * onto a page of its own right behind (arrangement unchanged) — the pages after that are not reshuffled.
+     */
+    private fun isolateFullPage(p: MutableList<MutableList<String>>, i: Int, size: (String) -> Pair<Int, Int>) {
+        val full = p[i].firstOrNull { isFullPage(size(it)) } ?: return
+        val rest = trim(p[i] - full)
+        p[i] = mutableListOf(full)
+        if (rest.isEmpty() || isBlank(rest)) return
+        val next = p.getOrNull(i + 1)
+        if (next != null && fits(stripGaps(rest) + next, size)) next.addAll(0, stripGaps(rest)) else p.add(i + 1, rest.toMutableList())
+    }
+
     /** Pushes what doesn't fit anymore onto the following pages (like iOS when inserting); placeholders at the end drop out. */
     fun flow(pages: List<List<String>>, size: (String) -> Pair<Int, Int>): List<List<String>> {
         val p = pages.map { trim(it).toMutableList() }.toMutableList()
         var i = 0
         while (i < p.size) {
+            isolateFullPage(p, i, size)
             while (p[i].size > 1 && !fits(p[i], size)) {
                 val overflow = p[i].removeAt(p[i].lastIndex)
                 if (isGap(overflow)) continue

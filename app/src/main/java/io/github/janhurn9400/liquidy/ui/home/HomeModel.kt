@@ -160,9 +160,16 @@ class WidgetResize(val key: String, val start: androidx.compose.ui.geometry.Size
     val blur = Animatable(0f)
 }
 
-/** iOS sizes: small, medium, large (extra large doesn't exist on the iPhone — greyed out in the menu). */
+/** iOS sizes: small, medium, large. Extra large ([WIDGET_XL]) only for widgets that offer it — greyed out in the menu otherwise. */
 val WIDGET_SIZES = listOf(2 to 2, 4 to 2, 4 to 4)
+/** Extra large: a whole page (new on phones in iOS 27, T-WIDGET-GRID). */
+val WIDGET_XL = 4 to 6
 const val STACK = "stack"
+
+/** New size — for a stack also for the widgets in it (they lay out their content by their own cols/rows). */
+private fun WidgetSpec.resized(cols: Int, rows: Int): WidgetSpec =
+    copy(cols = cols, rows = rows, stack = stack.map { it.copy(cols = cols, rows = rows) })
+
 const val SHOCK_DURATION_S = 0.6f
 // Flight from the picker [MEASURED] recording 10:40 (green ring tracked): flight 47.56 → 47.94 s, landing 1.16× →
 // 0.87× (48.25 s) → 1.0 (48.50 s) ⇒ 0.94 s total. t runs linearly, HomeScreen computes the phases (WidgetFlight).
@@ -367,6 +374,19 @@ class HomeModel(
     /** Set by MainActivity: remove an Android widget (AppWidgetHost.deleteAppWidgetId). */
     var onAndroidWidgetRemoved: (Int) -> Unit = {}
 
+    /** Set by MainActivity: does the Android widget's provider allow the extra-large size? */
+    var androidWidgetOffersXl: (Int) -> Boolean = { false }
+
+    /** Sizes this widget offers (size bar, resize handle); a stack offers extra large only if everything in it does. */
+    fun widgetSizes(key: String): List<Pair<Int, Int>> {
+        fun xl(w: WidgetSpec): Boolean = when (w.type) {
+            STACK -> w.stack.isNotEmpty() && w.stack.all(::xl)
+            "android" -> androidWidgetOffersXl(w.appWidgetId)
+            else -> w.type in io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.extraLarge
+        }
+        return if (widgets[key]?.let(::xl) == true) WIDGET_SIZES + WIDGET_XL else WIDGET_SIZES
+    }
+
     /** Insert a widget at the top of the current page (iOS), the rest flows on. */
     /**
      * New widget flies from the picker into its slot and triggers a shock wave (recording 10-09 10:40, 47.6–48.3 s):
@@ -435,7 +455,9 @@ class HomeModel(
     /** Rect follows the finger (rubber-band-like beyond small/large); size step changes live → icons reflow. */
     fun updateResize(delta: Offset, geo: HomeGeometry) {
         val r = resize ?: return
-        val min = geo.widgetSize(2, 2); val max = geo.widgetSize(4, 4)
+        val spec = widgets[r.key] ?: return
+        val steps = widgetSizes(r.key).map { it to geo.widgetSize(it.first, it.second) }
+        val min = steps.first().second; val max = steps.last().second; val large = geo.widgetSize(4, 4)
         fun rb(v: Float, lo: Float, hi: Float): Float = when {
             v < lo -> lo - (lo - v) * RESIZE_RUBBER
             v > hi -> hi + (v - hi) * RESIZE_RUBBER
@@ -443,20 +465,17 @@ class HomeModel(
         }
         val w = rb(r.start.width + delta.x, min.width, max.width)
         val h = rb(r.start.height + delta.y, min.height, max.height)
-        // Blur = distance to the nearest allowed size (iOS: the closer to small/medium/large, the sharper)
-        val half = Offset((max.width - min.width) / 2, (max.height - min.height) / 2)
-        val sizes = listOf(min.width to min.height, max.width to min.height, max.width to max.height)
-        val d = sizes.minOf { (sw, sh) -> maxOf(kotlin.math.abs(w - sw) / half.x, kotlin.math.abs(h - sh) / half.y) }.coerceIn(0f, 1f)
+        // Blur = distance to the nearest allowed size (iOS: the closer to a real size, the sharper). Half a step in height is
+        // the same between all sizes (two rows apart each)
+        val half = Offset((max.width - min.width) / 2, (large.height - min.height) / 2)
+        fun distance(s: androidx.compose.ui.geometry.Size) = maxOf(kotlin.math.abs(w - s.width) / half.x, kotlin.math.abs(h - s.height) / half.y)
+        val d = steps.minOf { distance(it.second) }.coerceIn(0f, 1f)
         val blur = d * d * (3f - 2f * d) // soft (smoothstep)
         scope.launch { r.w.snapTo(w); r.h.snapTo(h); r.blur.snapTo(blur) }
-        // only real sizes (small 2×2, medium 4×2, large 4×4) — the nearest one; never tall and narrow (2×4)
-        val (cols, rows) = listOf(2 to 2, 4 to 2, 4 to 4).minBy { (c, rw) ->
-            val sw = if (c == 4) max.width else min.width; val sh = if (rw == 4) max.height else min.height
-            maxOf(kotlin.math.abs(w - sw) / half.x, kotlin.math.abs(h - sh) / half.y)
-        }
-        val spec = widgets[r.key] ?: return
+        // only real sizes (small 2×2, medium 4×2, large 4×4, extra large 4×6) — the nearest one; never tall and narrow (2×4)
+        val (cols, rows) = steps.minBy { distance(it.second) }.first
         if (spec.cols != cols || spec.rows != rows) {
-            widgets = widgets + (r.key to spec.copy(cols = cols, rows = rows))
+            widgets = widgets + (r.key to spec.resized(cols, rows))
             // push on only as much as needed — always from the starting layout
             pages = GridPlacement.flow(resizeBasePages, ::sizeOf).filterIndexed { i, pg -> pg.isNotEmpty() || i == 0 }
         }
@@ -486,7 +505,7 @@ class HomeModel(
         resize = r
         // undispatched: blurred before the next frame (a dispatched launch could let one sharp frame of the new size through)
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { r.blur.snapTo(1f) }
-        widgets = widgets + (key to spec.copy(cols = cols, rows = rows))
+        widgets = widgets + (key to spec.resized(cols, rows))
         pages = GridPlacement.flow(pages, ::sizeOf)
         endResize(geo)
     }
@@ -1554,7 +1573,7 @@ class HomeModel(
             }
         }
         shortcutPrefetch = null
-        val m = ContextMenuState(key, iconTopLeft, items, widgetRect, if (isWidget(key)) WIDGET_SIZES else emptyList(), iconScale)
+        val m = ContextMenuState(key, iconTopLeft, items, widgetRect, if (isWidget(key)) widgetSizes(key) else emptyList(), iconScale)
         contextMenu = m
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { pressAlpha.snapTo(0f); pressedKey = null }
         // Widgets barely lift (large area) — icons as measured 1.15× and 10 pt

@@ -51,10 +51,12 @@ object TodayLayout {
         val side = (if (geo.duo) (avail - geo.widgetSize(4, 2).width / density) / 2 else DesignTokens.todaySide.value) * density
         val colX = floatArrayOf(side, side + (small + colGap) * density)
         val top = (if (geo.duo) DUO_TODAY_TOP else DesignTokens.todayTop.value) * density
-        return keys.map { k ->
+        val fullRows = ArrayList<Int>() // first rows of the extra-large widgets
+        val placedAll = keys.map { k ->
             val (c, r) = size(k)
             val w = if (c >= 4) 2 else 1
-            val h = if (r >= 4) 2 else 1
+            val h = (r / 2).coerceAtLeast(1)
+            val full = GridPlacement.isFullPage(c to r)
             var placed: Rect? = null
             var y = 0
             while (placed == null) {
@@ -62,12 +64,20 @@ object TodayLayout {
                     if ((y until y + h).all { yy -> (x until x + w).none { xx -> row(yy)[xx] } }) {
                         for (yy in y until y + h) for (xx in x until x + w) row(yy)[xx] = true
                         placed = Rect(Offset(colX[x], top + y * unit), geo.widgetSize(c, r))
+                        if (full) fullRows += y
                         break
                     }
                 }
                 y++
             }
             k to placed!!
+        }
+        if (fullRows.isEmpty()) return placedAll
+        // An extra-large widget keeps its home screen height, taller than three small rows with their gaps → what lies below moves down
+        val extra = (geo.widgetSize(4, 6).height + gap * density - 3 * unit).coerceAtLeast(0f)
+        return placedAll.map { (k, r) ->
+            val row = ((r.top - top) / unit).roundToInt()
+            k to r.translate(0f, extra * fullRows.count { it < row })
         }
     }
 
