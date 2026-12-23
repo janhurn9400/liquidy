@@ -250,7 +250,12 @@ object StatusOverlay {
 
     /** Everything that decides whether something shows over apps (`adb shell dumpsys activity service …PowerButtonService`). */
     fun state(): String = "StatusOverlay host=${host != null} enabled=$enabled phone=$phone locked=$locked shadeOpen=$shadeOpen home=$home " +
-        "foreground=$foreground roomy=${host?.let { roomy(it) }} excluded=${excluded.size} windows: touch=${touch?.isAttachedToWindow} ncTouch=${ncTouch?.isAttachedToWindow}"
+        "foreground=$foreground roomy=${host?.let { roomy(it) }} excluded=${excluded.size} windows: touch=${describe(touch)} ncTouch=${describe(ncTouch)}"
+
+    private fun describe(v: android.view.View?) = v?.let {
+        val off = ((it.layoutParams as? WindowManager.LayoutParams)?.flags ?: 0) and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0
+        "${it.width}x${it.height} attached=${it.isAttachedToWindow} touchable=${!off}"
+    }
 
     /** The last touches on the pull zones, for the service's dump: which zone, what, and where (screen px). */
     val touches = ArrayDeque<String>()
@@ -495,7 +500,11 @@ object StatusOverlay {
             val lp = v.layoutParams as? WindowManager.LayoutParams
             if (lp != null) {
                 val off = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                val want = if (insets.isVisible(android.view.WindowInsets.Type.statusBars())) lp.flags and off.inv() else lp.flags or off
+                // "hidden" only if the window is told of a status bar at all: one that lies above it may get no inset for it,
+                // which must not switch the zone off
+                val bars = android.view.WindowInsets.Type.statusBars()
+                val hidden = !insets.isVisible(bars) && insets.getInsetsIgnoringVisibility(bars).top > 0
+                val want = if (hidden) lp.flags or off else lp.flags and off.inv()
                 if (want != lp.flags) { lp.flags = want; v.post { runCatching { wm.updateViewLayout(v, lp) } } }
             }
             insets

@@ -624,4 +624,7 @@
     <string name="widget_screen_time">Bildschirmzeit</string>
     <string name="widget_screen_time_desc">Deine Zeit in Apps heute.</string>
     <string name="widget_screen_time_access">Tippen, um Nutzungszugriff zu erlauben</string>
+    <string name="widget_music">Musik</string>
+    <string name="widget_music_desc">Was gerade läuft, mit Wiedergabe und Überspringen.</string>
+    <string name="widget_music_idle">Keine Wiedergabe</string>
 </resources>

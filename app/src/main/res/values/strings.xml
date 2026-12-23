@@ -624,4 +624,7 @@
     <string name="widget_screen_time">Screen Time</string>
     <string name="widget_screen_time_desc">Your time in apps today.</string>
     <string name="widget_screen_time_access">Tap to allow Usage access</string>
+    <string name="widget_music">Music</string>
+    <string name="widget_music_desc">What is playing, with play and skip.</string>
+    <string name="widget_music_idle">Nothing playing</string>
 </resources>

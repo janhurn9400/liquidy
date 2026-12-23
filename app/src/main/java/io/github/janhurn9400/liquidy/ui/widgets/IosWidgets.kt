@@ -64,7 +64,8 @@ object IosWidgetTypes {
     const val PHOTOS = "ios:photos"
     const val REMINDERS = "ios:reminders"
     const val SCREEN_TIME = "ios:screentime"
-    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME)
+    const val MUSIC = "ios:music"
+    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
     val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
 }
@@ -81,6 +82,10 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
             ?: Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
         IosWidgetTypes.SCREEN_TIME -> Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
             .takeIf { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) == null } ?: Intent("android.settings.DIGITAL_WELLBEING_SETTINGS")
+        // the app that is playing, else any music app
+        IosWidgetTypes.MUSIC -> io.github.janhurn9400.liquidy.data.SystemControls.media.value?.controller?.packageName
+            ?.let { context.packageManager.getLaunchIntentForPackage(it) }
+            ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
         IosWidgetTypes.PHOTOS -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
         else -> return
     }
@@ -157,6 +162,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.CALENDAR -> if (rows >= 4) CalendarList(rows, modifier, config) else CalendarWidget(cols, modifier, config)
         IosWidgetTypes.BATTERY -> BatteryWidget(modifier)
         IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, modifier)
+        IosWidgetTypes.MUSIC -> MusicWidget(cols, modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }
 }

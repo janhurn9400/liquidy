@@ -868,3 +868,19 @@ object StandByLayout {
     const val dotIdleAlpha = 0.35f
     const val recentPhotos = 30
 }
+
+/** The Music widget (T-WIDGET-MUSIC) [ESTIMATED]. */
+object MusicWidgetLayout {
+    val background = Color(0xFF1C1C1E)
+    val artEmpty = Color(0xFF3A3A3C)
+    const val pad = 16f
+    const val artSmall = 64f
+    const val artWide = 112f
+    const val artCorner = 8f
+    const val titleSize = 15f           // sp
+    const val artistSize = 13f          // sp
+    const val artistAlpha = 0.6f
+    const val button = 36f
+    const val glyph = 22f
+    const val refreshMs = 1000L
+}

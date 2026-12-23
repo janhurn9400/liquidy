@@ -272,6 +272,11 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                 IosWidgetTypes.SCREEN_TIME -> listOf(0.3f, 0.5f, 0.38f).forEachIndexed { i, h -> // three bars
                     drawRoundRect(Color(0xFF5E5CE6), Offset(s * (0.24f + 0.2f * i), s * (0.74f - h)), Size(s * 0.13f, s * h), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
                 }
+                IosWidgetTypes.MUSIC -> { // a note
+                    drawCircle(Color(0xFFFF2D55), s * 0.1f, Offset(s * 0.38f, s * 0.68f))
+                    drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
+                    drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.28f), Offset(s * 0.66f, s * 0.38f), s * 0.09f)
+                }
                 else -> { // calendar: red header bar + day number
                     drawRect(Color(0xFFFF3B30), Offset.Zero, Size(s, s * 0.28f))
                     drawCircle(Color(0xFF1C1C1E), s * 0.05f, Offset(s * 0.35f, s * 0.6f))
@@ -389,6 +394,7 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     IosWidgetTypes.PHOTOS -> stringResource(R.string.widget_photos_long)
     IosWidgetTypes.REMINDERS -> stringResource(R.string.widget_reminders_long)
     IosWidgetTypes.SCREEN_TIME -> stringResource(R.string.widget_screen_time)
+    IosWidgetTypes.MUSIC -> stringResource(R.string.widget_music)
     else -> e.subtitle
 }
 
