@@ -44,6 +44,8 @@ class PowerButtonService : AccessibilityService() {
         writer.println(StatusOverlay.state())
         writer.println(io.github.janhurn9400.liquidy.ui.island.IslandOverlay.state())
         writer.println("notifications=${NotificationStore.items.size} liveActivities=${LiveActivities.all.size} now=${android.os.SystemClock.uptimeMillis()}")
+        LiveActivities.describe().forEach { writer.println(it) }
+        StatusOverlay.touches.forEach { writer.println(it) }
         recent.forEach { writer.println(it) }
     }
     private fun detachAll() {

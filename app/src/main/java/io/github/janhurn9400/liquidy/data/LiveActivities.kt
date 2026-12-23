@@ -55,6 +55,8 @@ object LiveActivities {
         val ringing: Boolean = false,
         /** When this run of the clock was first seen (ms), for the ring of a countdown. */
         val seen: Long = System.currentTimeMillis(),
+        /** The notification's style and the names of its extras, for [describe]. */
+        val layout: String = "",
     )
 
     private var fromNotifications by mutableStateOf<List<Activity>>(emptyList())
@@ -103,17 +105,51 @@ object LiveActivities {
         // music comes from the media session, group summaries have nothing of their own to show
         if (!ongoing || x.containsKey(Notification.EXTRA_MEDIA_SESSION) || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
         val clock = x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
+        val metric = x.getString(Notification.EXTRA_TEMPLATE)?.endsWith("MetricStyle") == true
         return when {
             n.category == Notification.CATEGORY_CALL || x.getString(Notification.EXTRA_TEMPLATE)?.endsWith("CallStyle") == true -> Kind.Call
             n.category == Notification.CATEGORY_NAVIGATION -> Kind.Navigation
             clock && (n.category == Notification.CATEGORY_STOPWATCH || n.category == Notification.CATEGORY_ALARM ||
                 x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)) -> Kind.Timer
+            // Android 17's metric notifications (timers, stopwatches, workouts …): a running time shows as a timer
+            metric && promoted(n) && n.category.let { it == Notification.CATEGORY_STOPWATCH || it == Notification.CATEGORY_ALARM } -> Kind.Timer
             promoted(n) -> Kind.Other
             else -> null
         }
     }
 
     private fun promoted(n: Notification) = n.flags and FLAG_PROMOTED != 0 || n.extras?.getBoolean(EXTRA_REQUEST_PROMOTED) == true
+
+    /** What a metric notification shows: a running clock, or a fixed text. */
+    private class Shown(val clock: Long?, val countDown: Boolean?, val text: String?)
+
+    private fun metricOf(c: Context, n: Notification): Shown? {
+        if (Build.VERSION.SDK_INT < METRIC_SDK) return null
+        return runCatching {
+            val style = Notification.Builder.recoverBuilder(c, n).style as? Notification.MetricStyle ?: return null
+            val value = (style.criticalMetric ?: style.metrics.firstOrNull())?.value
+            when (value) {
+                is Notification.Metric.TimeDifference -> {
+                    val paused = value.pausedDuration
+                    if (paused != null) Shown(null, value.isTimer, android.text.format.DateUtils.formatElapsedTime(paused.seconds))
+                    else {
+                        // the zero point is either wall-clock time or time since boot
+                        val zero = value.zeroTime?.toEpochMilli()
+                            ?: value.zeroElapsedRealtime?.let { System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime() + it }
+                        zero?.let { Shown(it, value.isTimer, null) }
+                    }
+                }
+                is Notification.Metric.FixedText -> Shown(null, null, value.value.toString())
+                is Notification.Metric.FixedInt -> Shown(null, null, listOfNotNull(value.value, value.unit).joinToString(" "))
+                else -> null
+            }
+        }.onFailure { android.util.Log.w("LiveActivities", "metric", it) }.getOrNull()
+    }
+
+    /** For the service's dump: how each activity was understood — names and flags only, never what it says. */
+    fun describe(): List<String> = all.map {
+        "${it.kind} ${it.pkg} clock=${it.clock != null} countDown=${it.countDown} short=${it.short != null} progress=${it.progress != null} actions=${it.actions.size} ${it.layout}"
+    }
 
     private fun read(c: Context, sbn: StatusBarNotification): Activity? {
         val kind = kindOf(sbn) ?: return null
@@ -133,25 +169,28 @@ object LiveActivities {
         val calls = hangUp.filter { h -> given.none { it.intent == h } }.map { Action(c.getString(io.github.janhurn9400.liquidy.R.string.island_end), it, ends = true, answers = false) } +
             listOfNotNull(answer?.takeIf { a -> given.none { it.intent == a } }?.let { Action(c.getString(io.github.janhurn9400.liquidy.R.string.island_answer), it, ends = false, answers = true) })
         val max = x.getInt(Notification.EXTRA_PROGRESS_MAX)
+        val metric = metricOf(c, n)
         return Activity(
-            key = sbn.key, kind = kind, pkg = sbn.packageName, appLabel = label,
+            key = sbn.key, kind = if (metric?.clock != null) Kind.Timer else kind, pkg = sbn.packageName, appLabel = label,
             title = text(Notification.EXTRA_TITLE).ifEmpty { label }, text = text(Notification.EXTRA_TEXT),
-            short = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) n.shortCriticalText?.takeIf { it.isNotBlank() } else null,
+            short = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) n.shortCriticalText?.takeIf { it.isNotBlank() } ?: metric?.text else metric?.text,
             icon = runCatching { pm.getApplicationIcon(sbn.packageName).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull(),
             picture = runCatching { n.getLargeIcon()?.loadDrawable(c)?.toBitmap(PICTURE_PX, PICTURE_PX)?.asImageBitmap() }.getOrNull(),
-            clock = n.`when`.takeIf { x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && it > 0 },
-            countDown = x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
+            clock = metric?.clock ?: n.`when`.takeIf { x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && it > 0 },
+            countDown = metric?.countDown ?: x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
             progress = if (max > 0 && !x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) (x.getInt(Notification.EXTRA_PROGRESS).toFloat() / max).coerceIn(0f, 1f) else null,
             actions = given + calls, open = n.contentIntent,
             ringing = kind == Kind.Call && answer != null,
             // the same countdown posted again (many clocks do that every second) keeps its start
             seen = cache[sbn.key]?.activity?.takeIf { x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) && kotlin.math.abs((it.clock ?: 0) - n.`when`) < SAME_RUN_MS }?.seen
                 ?: System.currentTimeMillis(),
+            layout = "template=${x.getString(Notification.EXTRA_TEMPLATE)?.substringAfterLast('$')} extras=${x.keySet().sorted()}",
         )
     }
 
     // ── music ────────────────────────────────────────────────────────────────
 
+    private const val METRIC_SDK = 37   // Android 17: Notification.MetricStyle
     private val main = Handler(Looper.getMainLooper())
     private var sessions: MediaSessionManager? = null
     private var watched: List<MediaController> = emptyList()

@@ -49,6 +49,7 @@ import kotlinx.coroutines.launch
  * tall as the status bar take the pulls of the original: right half → Control Center, left half → Notification Center.
  */
 object StatusOverlay {
+    private const val TOUCHES = 24
     private const val PREFS = "status_overlay"
     private const val UNKNOWN_APP = "?"
     private const val SYSTEM_UI = "com.android.systemui"
@@ -251,6 +252,15 @@ object StatusOverlay {
     fun state(): String = "StatusOverlay host=${host != null} enabled=$enabled phone=$phone locked=$locked shadeOpen=$shadeOpen home=$home " +
         "foreground=$foreground roomy=${host?.let { roomy(it) }} excluded=${excluded.size} windows: touch=${touch?.isAttachedToWindow} ncTouch=${ncTouch?.isAttachedToWindow}"
 
+    /** The last touches on the pull zones, for the service's dump: which zone, what, and where (screen px). */
+    val touches = ArrayDeque<String>()
+    private fun note(zone: String, ev: android.view.MotionEvent) {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_MOVE && touches.lastOrNull()?.startsWith("$zone move") == true) touches.removeLast()
+        if (touches.size >= TOUCHES) touches.removeFirst()
+        val what = android.view.MotionEvent.actionToString(ev.actionMasked).removePrefix("ACTION_").lowercase()
+        touches.addLast("$zone $what x=${ev.rawX.toInt()} y=${ev.rawY.toInt()} t=${ev.eventTime}")
+    }
+
     /** From TYPE_WINDOW_STATE_CHANGED: the package now in front ([changes] = AccessibilityEvent.contentChangeTypes). */
     fun onForeground(pkg: String?, changes: Int = 0) {
         val s = host ?: return
@@ -410,6 +420,7 @@ object StatusOverlay {
         var downY = 0f; var pulling = false
         var tracker: android.view.VelocityTracker? = null
         t.setOnTouchListener { _, ev ->
+            note("control", ev)
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downY = ev.rawY; pulling = false
@@ -425,7 +436,7 @@ object StatusOverlay {
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     tracker?.addMovement(ev)
                     // a fast pull may be taken over before our first move past the slop arrives
-                    if (ph && !pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY > downY) {
+                    if (ph && !pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY >= downY) {
                         pulling = true; openCc(s, tap = false)
                     }
                     if (pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
@@ -669,6 +680,7 @@ object StatusOverlay {
         var downY = 0f; var pulling = false
         var tracker: android.view.VelocityTracker? = null
         t.setOnTouchListener { _, ev ->
+            note("notification", ev)
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downY = ev.rawY; pulling = false
@@ -686,7 +698,7 @@ object StatusOverlay {
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     tracker?.addMovement(ev)
-                    if (ph && !pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY > downY) {
+                    if (ph && !pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY >= downY) {
                         pulling = true; ncPullPt = (ev.rawY - slop).coerceAtLeast(0f) / d; openNc(s)
                     }
                     if (pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
