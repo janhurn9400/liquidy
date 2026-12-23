@@ -366,6 +366,17 @@ object DesignTokens {
         0xFFACC0A4.toInt(), 0xFF9BB8C0.toInt(), 0xFFC0A9BF.toInt(), 0xFFC9BDB0.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(),
     )
 
+    // ── Clear and Tinted Dark, icons and widgets (T-CLEAR / T-TINT-DARK) [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
+    const val CLEAR_LIGHT_TINT = 0.22f
+    const val CLEAR_DARK_TINT = 0.35f
+    const val TINT_DARK_BG_V = 0.38f
+    const val TINT_DARK_BG_S = 1.15f
+    const val TINT_DARK_FG_S = 0.45f
+    const val TINT_GLASS_TOP = 0.8f    // a bit more transparent at the top (gloss)
+    const val TINT_GLASS_BOTTOM = 0.93f
+    const val CLEAR_WIDGET_GAIN = 1.5f // [ESTIMATED]
+    const val WIDGET_STYLE_BLUR = 24f // glass behind Clear and Tinted Dark widgets [ESTIMATED]
+
     // ── Tinted icon style, Light variant (T-TINT) [MEASURED] user iPhone 10-16 (iOS 27, hue 315, saturation slider at max):
     // icons AND widgets get the same opaque plate hsv(h, 0.69, 0.54 → 0.51 top to bottom); icon glyphs almost white with
     // a hint of the hue (S 0.07–0.21, V 0.85–1.0); widget text white. Saturations scale with the saturation slider.

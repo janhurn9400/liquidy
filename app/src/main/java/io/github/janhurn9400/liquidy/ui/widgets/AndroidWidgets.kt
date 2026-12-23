@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -209,8 +210,18 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
     // Tinted icon style: like iOS for third-party widgets the whole widget is mapped by brightness — dark → deep tint,
     // middle → muted tint, light → almost white (measured on the user's iPhone 10-18, Spotify/Tesla widgets)
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
-    val tinted = ia.effective == io.github.janhurn9400.liquidy.design.IconStyle.Tinted && !ia.dark
-    val tintEffect = if (!tinted) null else remember(ia.hue, ia.saturation) { widgetTintEffect(ia.hue, ia.saturation) }
+    val look = WidgetLook.current()
+    val tintEffect = if (look != WidgetLook.TintedLight) null else remember(ia.hue, ia.saturation) { widgetTintEffect(ia.hue, ia.saturation) }
+    // the widget's own background inside its view (android:id/background), in view pixels — where the plate colour is read
+    var plateArea by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    var viewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val styleEffect = if (look == WidgetLook.Original || look == WidgetLook.TintedLight || viewSize.width == 0) null else {
+        val ink = widgetInk(look)
+        remember(look, ink, plateArea, viewSize) {
+            val a = plateArea?.takeIf { it.width() > 0 && it.height() > 0 } ?: android.graphics.Rect(0, 0, viewSize.width, viewSize.height)
+            widgetStyleEffect(look, floatArrayOf(a.left.toFloat(), a.top.toFloat(), a.right.toFloat(), a.bottom.toFloat()), ink)
+        }
+    }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val slotW = constraints.maxWidth / density
         val slotH = constraints.maxHeight / density
@@ -225,12 +236,19 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         // — iOS widgets fill the frame. So measure the area and scale it up to the frame + centre it.
         var fit by remember { mutableStateOf(Triple(1f, 0f, 0f)) }
         var view by remember { mutableStateOf<android.appwidget.AppWidgetHostView?>(null) }
+        if (look == WidgetLook.Clear || look == WidgetLook.TintedDark) {
+            val wallpaper = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
+            if (wallpaper == null) WidgetGlassPlate(look, Modifier.matchParentSize())
+            else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, Modifier.matchParentSize()) }
+        }
         AndroidView(
             factory = { ctx ->
                 host.host.createView(ctx, spec.appWidgetId, info).also { view = it }.apply {
                     setPadding(0, 0, 0, 0)
                     viewTreeObserver.addOnGlobalLayoutListener {
                         val bg = findViewById<android.view.View>(android.R.id.background)
+                        plateArea = if (bg == null || bg === this || bg.width == 0) null else android.graphics.Rect(0, 0, bg.width, bg.height)
+                            .also { runCatching { offsetDescendantRectToMyCoords(bg, it) } }
                         fit = if (bg == null || bg === this || width == 0 || bg.width == 0 || drawsOutside(this, bg)) Triple(1f, 0f, 0f) else {
                             val r = android.graphics.Rect(0, 0, bg.width, bg.height)
                             runCatching { offsetDescendantRectToMyCoords(bg, r) }
@@ -251,8 +269,8 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                 val k = scale * fit.first
                 scaleX = k; scaleY = k
                 translationX = k * fit.second; translationY = k * fit.third
-                renderEffect = tintEffect
-            }.onGloballyPositioned { c -> view?.let { AndroidWidgetTaps.register(spec.appWidgetId, it, c) } },
+                renderEffect = styleEffect ?: tintEffect
+            }.onSizeChanged { viewSize = it }.onGloballyPositioned { c -> view?.let { AndroidWidgetTaps.register(spec.appWidgetId, it, c) } },
         )
     }
 }

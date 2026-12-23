@@ -6,6 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -74,6 +82,8 @@ fun CustomiseSheet(model: HomeModel, sample: AppEntry?, wallpaper: ImageBitmap, 
         if (model.customiseClosing) { appear.animateTo(0f, Motion.wpeSheet.spec()); onClose() }
     }
     fun save() = IconAppearance.save(context)
+    // eyedropper: the sheet steps aside and a loupe picks the tint colour off the wallpaper
+    var picking by remember { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current.density
@@ -92,6 +102,7 @@ fun CustomiseSheet(model: HomeModel, sample: AppEntry?, wallpaper: ImageBitmap, 
         Box(
             Modifier
                 .offset { IntOffset((left * density).roundToInt(), ((top() + (1f - appear.value) * (screenH - top())) * density).roundToInt()) }
+                .graphicsLayer { alpha = if (picking) 0f else 1f }
                 .size(Dp(width), Dp(SHEET_BOTTOM + yShift - top()))
                 .pointerInput(Unit) { detectTapGestures { } }
         ) {
@@ -143,6 +154,7 @@ fun CustomiseSheet(model: HomeModel, sample: AppEntry?, wallpaper: ImageBitmap, 
                     io.github.janhurn9400.liquidy.design.TintSource.entries.forEachIndexed { i, src ->
                         SourceButton(width / 2 + (i - 1) * SOURCE_PITCH, { y(0f, 757.5f) }, src, IconAppearance.tintSource == src) {
                             IconAppearance.applySource(context, src)
+                            if (src == io.github.janhurn9400.liquidy.design.TintSource.Custom) picking = true
                         }
                     }
                 }
@@ -159,6 +171,45 @@ fun CustomiseSheet(model: HomeModel, sample: AppEntry?, wallpaper: ImageBitmap, 
                 }
             }
         }
+        if (picking) Eyedropper(wallpaper) { picking = false; save() }
+    }
+}
+
+/**
+ * Eyedropper of the Tinted style: a ring with the colour under its centre follows the finger over the wallpaper, the
+ * icons retint while it moves; lifting the finger keeps the colour.
+ */
+@Composable
+internal fun Eyedropper(wallpaper: ImageBitmap, onDone: () -> Unit) {
+    // hardware bitmaps can't be read
+    val pixels = remember(wallpaper) {
+        val b = wallpaper.asAndroidBitmap()
+        if (b.config == android.graphics.Bitmap.Config.HARDWARE) b.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else b
+    }
+    var at by remember { mutableStateOf(Offset.Unspecified) }
+    var ring by remember { mutableStateOf(Color.White) }
+    fun pick(p: Offset, w: Int, h: Int) {
+        at = Offset(p.x.coerceIn(0f, w - 1f), p.y.coerceIn(0f, h - 1f))
+        val c = pixels.getPixel((at.x * pixels.width / w).toInt().coerceIn(0, pixels.width - 1), (at.y * pixels.height / h).toInt().coerceIn(0, pixels.height - 1))
+        ring = Color(c)
+        val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(c, it) }
+        IconAppearance.hue = hsv[0]; IconAppearance.saturation = hsv[1]
+        IconAppearance.tintSource = io.github.janhurn9400.liquidy.design.TintSource.Custom
+    }
+    Canvas(Modifier.fillMaxSize().pointerInput(pixels) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            pick(down.position, size.width, size.height)
+            drag(down.id) { pick(it.position, size.width, size.height); it.consume() }
+            onDone()
+        }
+    }) {
+        val p = if (at.isSpecified) at else center
+        val r = LOUPE_R.dp.toPx(); val w = LOUPE_RING.dp.toPx()
+        drawCircle(ring, r, p, style = Stroke(w))
+        drawCircle(Color.White, r + w / 2, p, style = Stroke(1.5.dp.toPx()))
+        drawCircle(Color.White, r - w / 2, p, style = Stroke(1.5.dp.toPx()))
+        drawCircle(Color.White, 2.dp.toPx(), p)
     }
 }
 
@@ -312,6 +363,8 @@ private const val HEADER_INSET = 27f  // [MEASURED 10-18] sun / size toggle cent
 private const val HEADER_HIT = 30f
 private const val SOURCE_PITCH = 78f  // [MEASURED 10-18] colour source buttons, centre to centre
 private const val SOURCE_D = 47f
+private const val LOUPE_R = 46f       // eyedropper ring, radius to the middle of the colour band [ESTIMATED]
+private const val LOUPE_RING = 16f    // width of the colour band [ESTIMATED]
 private const val TRACK = 30f
 private const val THUMB = 22f
 private const val THUMB_R = 15f
