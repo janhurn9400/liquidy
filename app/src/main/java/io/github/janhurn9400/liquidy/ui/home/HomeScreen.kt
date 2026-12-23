@@ -1830,6 +1830,24 @@ fun HomeScreen(
             }
         }
 
+        // ── Shake to undo / redo (only listens while editing) ──────────────────────
+        val shakeContext = androidx.compose.ui.platform.LocalContext.current
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        if (model.editing) androidx.compose.runtime.DisposableEffect(lifecycle) {
+            val shake = io.github.janhurn9400.liquidy.data.ShakeDetector(shakeContext) { model.shaken() }
+            val watch = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) shake.start()
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) shake.stop()
+            }
+            lifecycle.addObserver(watch) // a resumed screen gets ON_RESUME at once
+            onDispose { lifecycle.removeObserver(watch); shake.stop() }
+        }
+        if (model.undoAsked) {
+            androidx.activity.compose.BackHandler { model.undoAsked = false }
+            UndoMoveAlert(model.canUndo, model.canRedo, onUndo = model::undoMove, onRedo = model::redoMove,
+                onCancel = { model.undoAsked = false })
+        }
+
         // ── Delete dialog ──────────────────────────────────────────────────────────
         model.pendingRemoval?.let { key ->
             model.apps[key]?.let { app ->

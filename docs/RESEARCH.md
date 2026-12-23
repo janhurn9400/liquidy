@@ -406,6 +406,11 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
   The vertical centre stays put. The blur radius is [ESTIMATED]; how it leaves is not shown in the video.
 - Please check on the iPhone: pill size and spring when expanding, the split of the second activity, how long a banner stays and how it leaves.
 
+## Undo and redo of moves (2026-12-23, not yet tried on a phone)
+Code: `ui/home/LayoutHistory.kt`, `data/ShakeDetector.kt`. From the same review video (3:55 to 4:20): shaking while editing offers
+Undo, Redo and Cancel, and it now goes back more than one step. Only moves can be taken back (dock and folders included);
+removing, adding or resizing something starts the history again. Shake strength is [ESTIMATED].
+
 ### Control Center opening — user's iPhone recording 2026-11-29
 
 | ID | Value | Status |
