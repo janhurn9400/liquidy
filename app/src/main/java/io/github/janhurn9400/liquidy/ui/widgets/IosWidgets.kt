@@ -66,7 +66,8 @@ object IosWidgetTypes {
     const val SCREEN_TIME = "ios:screentime"
     const val MUSIC = "ios:music"
     const val SHORTCUTS = "ios:shortcuts"
-    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS)
+    const val NOTES = "ios:notes"
+    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
     val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
 }
@@ -74,6 +75,7 @@ object IosWidgetTypes {
 /** Tapping an own widget opens the matching app (iOS: Calendar → Calendar, Clock → Clock, Batteries → nothing). */
 fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? = null, widgetKey: String? = null) {
     if (type == IosWidgetTypes.REMINDERS) { RemindersStore.sheetOpen = true; return } // own list instead of a third-party app
+    if (type == IosWidgetTypes.NOTES) { NotesStore.sheetOpen = true; return }
     val intent = when (type) {
         IosWidgetTypes.CALENDAR -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
         // open the clock APP (its normal start screen), found via the alarm action — only resolved, never sent: sending
@@ -165,6 +167,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, modifier)
         IosWidgetTypes.MUSIC -> MusicWidget(cols, modifier)
         IosWidgetTypes.SHORTCUTS -> ShortcutsWidget(cols, rows, modifier)
+        IosWidgetTypes.NOTES -> NotesWidget(cols, rows, modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }
 }

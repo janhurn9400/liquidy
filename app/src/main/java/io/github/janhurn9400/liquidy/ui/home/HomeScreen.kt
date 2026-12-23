@@ -1672,6 +1672,16 @@ fun HomeScreen(
             io.github.janhurn9400.liquidy.ui.widgets.RemindersSheet({ remindersAnim.value }, close)
         }
 
+        // ── Notes (tapping the Notes widget) ───────────────────────────────────
+        val notesOpen = io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen
+        val notesAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(notesOpen) { notesAnim.animateTo(if (notesOpen) 1f else 0f, androidx.compose.animation.core.spring(0.85f, 500f)) }
+        if (notesOpen || notesAnim.value > 0f) {
+            val close = { io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen = false }
+            if (notesOpen) androidx.activity.compose.BackHandler(onBack = close)
+            io.github.janhurn9400.liquidy.ui.widgets.NotesSheet({ notesAnim.value }, close)
+        }
+
         // ── Widget-Picker ─────────────────────────────────────────────────────────────
         if (model.widgetPickerOpen) {
             val calendarPermission = androidx.activity.compose.rememberLauncherForActivityResult(

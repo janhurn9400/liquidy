@@ -427,6 +427,7 @@ fun widgetLabel(spec: WidgetSpec): String {
         IosWidgetTypes.SCREEN_TIME -> stringResource(R.string.widget_screen_time)
         IosWidgetTypes.MUSIC -> stringResource(R.string.widget_music)
         IosWidgetTypes.SHORTCUTS -> stringResource(R.string.widget_shortcuts)
+        IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
         else -> spec.provider?.let { ComponentName.unflattenFromString(it) }?.let { cn ->
             runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(cn.packageName, 0)).toString() }.getOrNull()
         } ?: ""

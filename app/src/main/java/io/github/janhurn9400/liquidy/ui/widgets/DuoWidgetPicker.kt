@@ -275,6 +275,10 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                 IosWidgetTypes.SHORTCUTS -> listOf(Color(0xFFFF5A5F), Color(0xFF2F7CF6), Color(0xFF1FA67A), Color(0xFFF08A00)).forEachIndexed { i, tile ->
                     drawRoundRect(tile, Offset(s * (0.2f + 0.32f * (i % 2)), s * (0.2f + 0.32f * (i / 2))), Size(s * 0.28f, s * 0.28f), androidx.compose.ui.geometry.CornerRadius(s * 0.07f))
                 }
+                IosWidgetTypes.NOTES -> { // a yellow-topped page
+                    drawRect(Color(0xFFFFD60A), Offset.Zero, Size(s, s * 0.26f))
+                    for (i in 0..2) drawLine(Color(0xFFC7C7CC), Offset(s * 0.18f, s * (0.44f + 0.17f * i)), Offset(s * 0.82f, s * (0.44f + 0.17f * i)), s * 0.05f, StrokeCap.Round)
+                }
                 IosWidgetTypes.MUSIC -> { // a note
                     drawCircle(Color(0xFFFF2D55), s * 0.1f, Offset(s * 0.38f, s * 0.68f))
                     drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
@@ -399,6 +403,7 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     IosWidgetTypes.SCREEN_TIME -> stringResource(R.string.widget_screen_time)
     IosWidgetTypes.MUSIC -> stringResource(R.string.widget_music)
     IosWidgetTypes.SHORTCUTS -> stringResource(R.string.widget_shortcuts)
+    IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
     else -> e.subtitle
 }
 

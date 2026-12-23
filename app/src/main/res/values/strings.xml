@@ -631,4 +631,9 @@
     <string name="widget_shortcuts_desc">Jump straight into things your apps can do.</string>
     <string name="widget_shortcuts_empty">No app shortcuts found</string>
     <string name="widget_shortcuts_default">Set Liquidy as your home app to show shortcuts</string>
+    <string name="widget_notes">Notes</string>
+    <string name="widget_notes_desc">Your latest notes, one tap away.</string>
+    <string name="notes_none">No notes yet</string>
+    <string name="notes_new">New</string>
+    <string name="notes_delete">Delete</string>
 </resources>
