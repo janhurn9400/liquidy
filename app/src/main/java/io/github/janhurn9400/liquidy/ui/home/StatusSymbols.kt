@@ -151,6 +151,16 @@ fun IosStatusBar(info: StatusInfo, height: Float, density: Float, color: Color) 
             val fill = if (info.charging) CHARGE_GREEN else if (info.battery < 0.2f) LOW_RED else color
             drawRoundRect(fill, Offset(x + 2f * u, cy - bh / 2 + 2f * u), Size((bw - 4f * u) * info.battery.coerceAtLeast(0.05f), bh - 4f * u), CornerRadius(2.5f * u))
             drawRoundRect(color.copy(alpha = 0.4f), Offset(x + bw + 1f * u, cy - 2f * u), Size(1.5f * u, 4f * u), CornerRadius(1f * u))
+            if (info.charging) {
+                // the bolt in the middle of the cell, with a dark edge so it reads on the green fill and on the empty part
+                val h = bh * 1.15f; val w = h * 0.55f; val l = x + (bw - w) / 2; val t = cy - h / 2
+                val bolt = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(l + w * 0.65f, t); lineTo(l, t + h * 0.58f); lineTo(l + w * 0.45f, t + h * 0.58f)
+                    lineTo(l + w * 0.35f, t + h); lineTo(l + w, t + h * 0.42f); lineTo(l + w * 0.55f, t + h * 0.42f); close()
+                }
+                drawPath(bolt, Color.Black.copy(alpha = 0.55f), style = Stroke(1.6f * u))
+                drawPath(bolt, Color.White)
+            }
         }
     }
 }
