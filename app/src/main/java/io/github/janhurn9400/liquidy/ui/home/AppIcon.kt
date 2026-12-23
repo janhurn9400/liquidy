@@ -186,8 +186,8 @@ fun StyledIcon(
 }
 
 // Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
-private val DARK_TOP = Color(0xFF3A3A3C)
-private val DARK_BOTTOM = Color(0xFF1C1C1E)
+private val DARK_TOP = Color(0xFF262628)
+private val DARK_BOTTOM = Color(0xFF101012)
 private val CLEAR_GLYPH_LIGHT = Color(0xF2FFFFFF)
 private val CLEAR_GLYPH_DARK = Color(0xD9FFFFFF)
 
