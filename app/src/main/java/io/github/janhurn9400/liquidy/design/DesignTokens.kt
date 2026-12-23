@@ -847,3 +847,24 @@ object PluginTipLayout {
     const val title = 15f          // sp
     const val body = 14f           // sp
 }
+
+/** StandBy (T-STANDBY): a screen saver with pages side by side, each with faces above one another [ESTIMATED]. */
+object StandByLayout {
+    const val nightFrom = 22            // hour from which everything turns red
+    const val nightTo = 6
+    val nightInk = Color(0xFFFF3B30)
+    const val clockShareWide = 0.22f    // clock size ÷ screen width
+    const val clockShareTall = 0.28f
+    const val thinShare = 1.15f         // the thin face is a little larger
+    const val dialShare = 0.8f          // analogue dial ÷ shorter screen side
+    const val lineSize = 20f            // date line, sp
+    const val lineAlpha = 0.75f
+    const val widgetShare = 0.42f       // one widget ÷ longer screen side
+    const val widgetMax = 0.78f         // … but never more than this of the shorter side
+    const val widgetGap = 24f           // pt
+    const val dot = 6f
+    const val dotGap = 8f
+    const val dotBottom = 14f
+    const val dotIdleAlpha = 0.35f
+    const val recentPhotos = 30
+}
