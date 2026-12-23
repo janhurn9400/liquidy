@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -714,7 +715,10 @@ object StatusOverlay {
     // of its sheet refracts what lies behind: Liquidy can't read the app's pixels live, so the service takes ONE
     // screenshot when the finger lands (ScreenBackdrop) — while the sheet is pulled the app behind practically never
     // moves. Without a shot (secure window) the edge bends nothing but still dims and tints.
+    // Only the pulled sheet shows the app; arrived, it shows the home wallpaper ([homeWallpaper]).
     private var ncTouch: android.view.View? = null
+    /** The home screen's wallpaper as the launcher last showed it (null until the launcher ran in this process). */
+    @Volatile var homeWallpaper: androidx.compose.ui.graphics.ImageBitmap? = null
     private var ncView: ComposeView? = null
     private var ncOwner: OverlayOwner? = null
     private var ncModel: io.github.janhurn9400.liquidy.plugins.NcModel? = null
@@ -806,10 +810,16 @@ object StatusOverlay {
             setContent {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 val m = androidx.compose.runtime.remember { plugin.createModel(scope, {}, {}).also { ncModel = it } }
-                // until the shot arrives (a frame or two) the glass shows a plain backdrop of the same size
-                val blank = androidx.compose.runtime.remember { androidx.compose.ui.graphics.ImageBitmap(1, 1) }
+                // What the sheet shows once it has arrived is the wallpaper, never the app: the shot is sharp, and the
+                // white text on top of it could not be read. The app is only seen through the glass while pulling.
+                val wall = androidx.compose.runtime.remember {
+                    homeWallpaper?.let {
+                        if (it.width == w.toInt() && it.height == h.toInt()) it
+                        else Bitmap.createScaledBitmap(it.asAndroidBitmap(), w.toInt(), h.toInt(), true).asImageBitmap()
+                    } ?: io.github.janhurn9400.liquidy.glass.Wallpaper.generate(w.toInt(), h.toInt())
+                }
                 val shot = ncShot
-                m.Content(d, w, h, shot ?: blank,
+                m.Content(d, w, h, wall,
                     iconFor = { pkg, _ -> icons.getOrPut(pkg) { appIcon(s, pkg) } },
                     drawBackdrop = { shot?.let { drawImage(it) } },
                     onAddWallpaper = {}, overApp = true)

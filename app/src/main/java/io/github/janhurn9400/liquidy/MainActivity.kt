@@ -265,6 +265,8 @@ class MainActivity : ComponentActivity() {
                 }
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
                 val drawOwnWallpaper = colorful || (systemPixelsTried && !systemOurs && systemPixels == null)
+                // the Notification Center over other apps covers them with this same wallpaper
+                androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.StatusOverlay.homeWallpaper = homeWallpaper }
                 val launchNow: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->
                         // without an icon rect (search, A–Z list): no specific home icon
                         if (bounds.isEmpty) homeModel.launchedIconKey = null
