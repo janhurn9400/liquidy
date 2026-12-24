@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener, android.os.Handler(mainLooper))
         refreshSystemWallpaperId()
 
-        // Launcher: Back only ends edit mode
+        // Launcher: Back closes what is on top, at last edit mode
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val m = model ?: return
@@ -113,6 +113,10 @@ class MainActivity : ComponentActivity() {
                     m.searchOpen || m.askOpen -> m.closeSearch()
                     m.openCategory != null -> m.closeCategory()
                     m.libListActive -> m.closeLibList()
+                    m.editMenuOpen -> m.closeEditMenu()
+                    m.pendingRemoval != null -> m.pendingRemoval = null
+                    m.contextMenu != null -> m.closeContextMenu()
+                    m.stackEditKey != null -> m.closeStackEditor()
                     m.openFolder != null -> m.closeFolder()
                     else -> m.exitEdit()
                 }

@@ -1258,6 +1258,8 @@ class HomeModel(
 
     fun exitEdit() {
         if (!editing) return
+        // The Home button leaves edit mode with the menu still up, or about to appear
+        if (editMenuOpen || editMenuJob?.isActive == true) closeEditMenu()
         drag = null
         editing = false
         undoAsked = false
@@ -1564,13 +1566,16 @@ class HomeModel(
     /** Duo: menu is flowing back into the brush right now (different droplet shape than when opening). */
     var editMenuClosing by mutableStateOf(false)
 
+    /** The Duo menu flows out in stages; closing has to stop them, or the menu comes back. */
+    private var editMenuJob: Job? = null
+
     fun openEditMenu(duo: Boolean = false) {
         if (!duo) {
             editMenuOpen = true
-            scope.launch { editMenu.animateTo(1f, Motion.ctxMenu.spec()) }
+            editMenuJob = scope.launch { editMenu.animateTo(1f, Motion.ctxMenu.spec()) }
             return
         }
-        scope.launch {
+        editMenuJob = scope.launch {
             // Droplet lies congruently on the button immediately (button itself hidden) → it lights up and flows off
             editMenu.snapTo(0f)
             editMenuOpen = true
@@ -1583,7 +1588,9 @@ class HomeModel(
     }
 
     fun closeEditMenu() {
-        scope.launch {
+        editMenuJob?.cancel()
+        editMenuJob = scope.launch {
+            launch { editBrushFlash.animateTo(0f, androidx.compose.animation.core.tween(BRUSH_FLASH_OUT_MS)) }
             // Duo: droplet withdraws into the brush (same path backwards, a bit faster)
             if (io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle) {
                 // [MEASURED video 4] closing ≈ 0.22 s into the button: shrinks quickly at first, then drawn in slowly
