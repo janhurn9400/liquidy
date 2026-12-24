@@ -48,6 +48,6 @@ object QsTiles {
 
     /** Taps the tile like in the Android panel (root or Shizuku); false without either. */
     fun click(tile: Tile): Boolean {
-        return Privileged.run("cmd statusbar click-tile ${tile.component.flattenToString()}")
+        return Privileged.run("cmd statusbar click-tile ${shellQuote(tile.component.flattenToString())}")
     }
 }

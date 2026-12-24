@@ -24,7 +24,7 @@ object RootShell {
     /** Runs [cmd] as root (fire and forget, output discarded). Does nothing without root. */
     fun run(cmd: String) = exec.execute {
         if (!ensure()) return@execute
-        runCatching { proc!!.outputStream.apply { write("$cmd >/dev/null 2>&1\n".toByteArray()); flush() } }
+        runCatching { proc!!.outputStream.apply { write("{ $cmd\n} >/dev/null 2>&1\n".toByteArray()); flush() } }
             .onFailure { proc = null }
     }
 
