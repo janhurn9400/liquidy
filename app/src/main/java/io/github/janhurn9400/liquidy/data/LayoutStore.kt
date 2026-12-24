@@ -53,6 +53,8 @@ data class SavedFolder(val name: String, val apps: List<String>)
 
 class LayoutStore(context: Context) {
     private val prefs = context.getSharedPreferences("layout", Context.MODE_PRIVATE)
+    // usage history, apart from the layout so that it stays out of the cloud backup (res/xml/data_extraction_rules.xml)
+    private val recent = context.getSharedPreferences("recents", Context.MODE_PRIVATE)
 
     fun load(): SavedLayout? {
         val json = prefs.getString(KEY, null) ?: return null
@@ -107,9 +109,12 @@ class LayoutStore(context: Context) {
 
     fun clear() = prefs.edit().remove(KEY).apply()
 
-    fun loadRecents(): List<String> = prefs.getString(RECENTS, null)?.let { runCatching { JSONArray(it).toList() }.getOrNull() } ?: emptyList()
+    fun loadRecents(): List<String> = (recent.getString(RECENTS, null) ?: prefs.getString(RECENTS, null))?.let { runCatching { JSONArray(it).toList() }.getOrNull() } ?: emptyList()
 
-    fun saveRecents(keys: List<String>) = prefs.edit().putString(RECENTS, JSONArray(keys).toString()).apply()
+    fun saveRecents(keys: List<String>) {
+        recent.edit().putString(RECENTS, JSONArray(keys).toString()).apply()
+        if (prefs.contains(RECENTS)) prefs.edit().remove(RECENTS).apply() // older versions kept it with the layout
+    }
 
     private fun JSONArray.toList(): List<String> = List(length()) { getString(it) }
 

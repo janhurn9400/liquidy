@@ -244,7 +244,7 @@
     <string name="search_suggestions">Vorschläge</string>
     <string name="settings_sec_search">Suche</string>
     <string name="settings_web_suggest">Web-Vorschläge</string>
-    <string name="settings_web_suggest_footer">Zeigt beim Tippen Vorschläge von Google. Dafür wird der getippte Text an Google gesendet; alles andere bleibt auf dem Gerät.</string>
+    <string name="settings_web_suggest_footer">Zeigt beim Tippen Vorschläge von Google. Dafür wird der getippte Text an Google gesendet. Ausgeschaltet wird erst beim Antippen eines Web-Treffers etwas gesendet.</string>
     <string name="search_settings">Einstellungen</string>
     <string name="search_photos">Fotos</string>
     <string name="search_files">Dateien</string>
