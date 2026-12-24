@@ -1,5 +1,8 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -264,7 +267,17 @@ fun TwoButtonAlert(title: String, message: String?, confirm: String, cancel: Str
                         textAlign = if (message == null) TextAlign.Center else TextAlign.Start))
                 if (message != null) BasicText(message, style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertBodySize.value.sp, color = DesignTokens.alertSecondaryText))
                 Spacer(Modifier.height(DesignTokens.alertButtonGap.dp))
-                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.alertButtonGap.dp)) {
+                // like the original: side by side, unless a label doesn't fit into half the width — then stacked, Cancel below
+                val measurer = rememberTextMeasurer()
+                val labelStyle = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertTitleSize.value.sp)
+                val half = with(LocalDensity.current) {
+                    ((DesignTokens.alertWidth.value - 2 * DesignTokens.alertPadding.value - DesignTokens.alertButtonGap.value) / 2 -
+                        2 * ALERT_BUTTON_PAD).dp.toPx()
+                }
+                if (listOf(cancel, confirm).any { measurer.measure(it, labelStyle, maxLines = 1).size.width > half }) {
+                    AlertButton(confirm, confirmColor, false, onConfirm)
+                    AlertButton(cancel, DesignTokens.alertText, false, onCancel)
+                } else androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.alertButtonGap.dp)) {
                     Box(Modifier.weight(1f)) { AlertButton(cancel, DesignTokens.alertText, false, onCancel) }
                     Box(Modifier.weight(1f)) { AlertButton(confirm, confirmColor, false, onConfirm) }
                 }
@@ -278,18 +291,21 @@ private fun AlertButton(text: String, color: Color, bold: Boolean, onClick: () -
     Box(
         Modifier
             .fillMaxWidth()
-            .height(DesignTokens.alertButtonHeight.dp)
+            .heightIn(min = DesignTokens.alertButtonHeight.dp) // a long label wraps at large font sizes
             .background(DesignTokens.alertButtonFill, RoundedCornerShape(50))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = ALERT_BUTTON_PAD.dp),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text,
             style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertTitleSize.value.sp, color = color,
-                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal),
+                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center),
         )
     }
 }
+
+private const val ALERT_BUTTON_PAD = 8f // pt, label to capsule edge
 
 // Duo edit buttons [MEASURED video 4, 1 s]: checkmark ≈ 17 × 13 pt, stroke ≈ 1.5 pt, white
 private const val POP_FROM = 0.6f // [MEASURED] first visible frame ≈ 60 % size, pale
