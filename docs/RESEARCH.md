@@ -832,3 +832,14 @@ estimated.
 Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
 connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].
 Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.
+
+## Tweaks (Settings › Tweaks, data/Tweaks)
+
+Not part of the original: customizations iPhone jailbreaks were known for, all off by default. Own code and artwork, no root.
+
+- Page effects (M-TWEAK-PAGE, `ui/home/PageEffects.kt`): Barrel, Cube, Cube Inside, Stack, Spin, Flip. Angles [ESTIMATED].
+- Scrolling dock (normal style): up to 8 apps, four visible (T-TWEAK-DOCK), snaps to an icon (M-TWEAK-DOCK). Icons stored
+  in the layout as usual; turning it off moves the extra ones to the home screen.
+- Gestures: double tap on an empty spot, swipe up, swipe down (T-TWEAK-SWIPE). Lock screen, screenshot and recent apps
+  go through the accessibility service.
+- Theme: hide names / badges / search pill, clear dock, own carrier name (Control Center).

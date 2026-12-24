@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.FontChoice.load(this)
         io.github.janhurn9400.liquidy.data.ShizukuShell.init(this)
         io.github.janhurn9400.liquidy.data.Quirks.load(this)
+        io.github.janhurn9400.liquidy.data.Tweaks.load(this)
         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.load(this)
         io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this)
         io.github.janhurn9400.liquidy.data.FocusState.start(this)

@@ -374,7 +374,7 @@
     <string name="cc_power_needs_access">Um das Ausschaltmenü ohne Root zu öffnen, schalte den Liquidy-Dienst für die Ein/Aus-Taste ein</string>
     <string name="power_service_label">Liquidy Ein/Aus-Taste &amp; Statussymbole</string>
     <string name="power_service_summary">Öffnet das Ausschaltmenü aus dem Kontrollzentrum sowie Kontrollzentrum und Mitteilungszentrale über Apps</string>
-    <string name="power_service_description">Damit die Ein/Aus-Taste im Kontrollzentrum von Liquidy das Ausschaltmenü von Android öffnen kann und Kontrollzentrum und Mitteilungszentrale auch über anderen Apps aufgehen, im Duo-Stil mit den Statussymbolen. Der Dienst liest keine Bildschirminhalte: Er erfährt nur, welche App vorne ist. Wenn ein Panel oder die Symbole erscheinen, nimmt er ein einziges Bild von dem auf, was dahinter liegt – für das Glas und um die Symbole schwarz oder weiß zu zeichnen. Nichts wird gespeichert oder gesendet.</string>
+    <string name="power_service_description">Damit die Ein/Aus-Taste im Kontrollzentrum von Liquidy das Ausschaltmenü von Android öffnen kann, die unter „Tweaks“ eingerichteten Gesten funktionieren (Sperren, Screenshot, letzte Apps) und Kontrollzentrum und Mitteilungszentrale auch über anderen Apps aufgehen, im Duo-Stil mit den Statussymbolen. Der Dienst liest keine Bildschirminhalte: Er erfährt nur, welche App vorne ist. Wenn ein Panel oder die Symbole erscheinen, nimmt er ein einziges Bild von dem auf, was dahinter liegt – für das Glas und um die Symbole schwarz oder weiß zu zeichnen. Nichts wird gespeichert oder gesendet.</string>
     <string name="settings_sec_switches">Kontrollzentrum</string>
     <string name="settings_switches">Systemschalter</string>
     <string name="settings_switches_why">WLAN, Bluetooth, Mobile Daten, Flugmodus, Dunkelmodus, Energiesparen … Android lässt diese nur Apps mit Root oder Shizuku schalten; ohne öffnet ein Tippen Androids eigenes Panel oder die passende Einstellung.</string>
@@ -681,4 +681,40 @@
     <string name="settings_search_engine">Suchmaschine</string>
     <string name="widget_month">Monat</string>
     <string name="widget_month_desc">Der Monat auf einen Blick, mit der aktuellen Woche.</string>
+
+    <!-- Settings › Tweaks -->
+    <string name="settings_cat_tweaks">Tweaks</string>
+    <string name="settings_tweaks_intro">Die Anpassungen, für die Jailbreaks bekannt waren. Alles ist aus, bis du es einschaltest.</string>
+    <string name="tweaks_sec_effect">Seiteneffekt</string>
+    <string name="tweaks_effect_none">Keiner</string>
+    <string name="tweaks_effect_barrel">Tonne</string>
+    <string name="tweaks_effect_cube_out">Würfel</string>
+    <string name="tweaks_effect_cube_in">Würfel von innen</string>
+    <string name="tweaks_effect_stack">Stapel</string>
+    <string name="tweaks_effect_spin">Drehen</string>
+    <string name="tweaks_effect_flip">Umklappen</string>
+    <string name="tweaks_sec_gestures">Gesten</string>
+    <string name="tweaks_gestures_footer">Doppeltippe auf eine leere Stelle oder wische auf dem Home-Bildschirm.</string>
+    <string name="tweaks_double_tap">Doppeltippen</string>
+    <string name="tweaks_swipe_up">Nach oben wischen</string>
+    <string name="tweaks_swipe_down">Nach unten wischen</string>
+    <string name="tweaks_action_default">Standard</string>
+    <string name="tweaks_action_search">Suchen</string>
+    <string name="tweaks_action_flashlight">Taschenlampe</string>
+    <string name="tweaks_action_lock">Bildschirm sperren</string>
+    <string name="tweaks_action_screenshot">Screenshot</string>
+    <string name="tweaks_action_recents">Letzte Apps</string>
+    <string name="tweaks_action_notifications">Mitteilungszentrale</string>
+    <string name="tweaks_action_edit">Home-Bildschirm bearbeiten</string>
+    <string name="tweaks_action_footer">Sperren, Screenshot und Letzte Apps brauchen den Bedienungshilfen-Dienst von Liquidy. Ist er aus, öffnet die Geste seine Einstellungen.</string>
+    <string name="tweaks_scroll_dock">Scrollbares Dock</string>
+    <string name="tweaks_scroll_dock_footer">Das Dock fasst bis zu 8 Apps; wische seitlich darüber. Beim Ausschalten wandern die übrigen auf den Home-Bildschirm.</string>
+    <string name="tweaks_clear_dock">Dock ohne Hintergrund</string>
+    <string name="tweaks_sec_theme">Thema</string>
+    <string name="tweaks_hide_labels">App-Namen ausblenden</string>
+    <string name="tweaks_hide_badges">Kennzeichen ausblenden</string>
+    <string name="tweaks_hide_pill">Suche und Seitenpunkte ausblenden</string>
+    <string name="tweaks_sec_carrier">Netzbetreibername</string>
+    <string name="tweaks_carrier_hint">Name deines Netzes</string>
+    <string name="tweaks_carrier_footer">Wird im Kontrollzentrum statt des Netznamens angezeigt. Leer lassen für den echten.</string>
 </resources>

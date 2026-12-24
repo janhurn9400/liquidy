@@ -546,4 +546,14 @@ object Motion {
     val bannerIn = iosSpring("M-BANNER.in", "Banner – back into place after a drag", response = 0.5f, dampingFraction = 0.82f) // [ESTIMATED]
     val bannerOut = iosSpring("M-BANNER.out", "Banner – goes up", response = 0.35f, dampingFraction = 1f)
     val bannerStay = tunable("M-BANNER.stay", "Banner – stays", "Notifications", 5000f, 1000f, 15000f, "ms")
+
+    // M-TWEAK-PAGE — page effects (Settings › Tweaks), per page of swipe distance [ESTIMATED, no original to measure]
+    const val TWEAK_CUBE_DEG = 90f
+    const val TWEAK_BARREL_DEG = 70f
+    const val TWEAK_BARREL_SHRINK = 0.22f
+    const val TWEAK_STACK_SHRINK = 0.3f
+    const val TWEAK_SPIN_DEG = 30f
+    const val TWEAK_CAMERA = 14f
+    /** M-TWEAK-DOCK: how much of its release speed (s of travel) the scrolling dock carries before it snaps to an icon. */
+    const val TWEAK_DOCK_FLING = 0.15f
 }

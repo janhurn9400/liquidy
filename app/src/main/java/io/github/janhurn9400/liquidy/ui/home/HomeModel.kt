@@ -859,6 +859,9 @@ class HomeModel(
     /** 0 = still, 1 = full jiggle amplitude (M-JIGGLE). */
     val jiggleAmount = Animatable(0f)
     /** Scale of the minus badges and edit buttons (M-BADGE). */
+    /** Scrolling dock (Tweaks): scrolled distance in px. */
+    val dockScroll = Animatable(0f)
+
     val badgeScale = Animatable(0f)
     /** Duo: ✓/brush top right (own curve, see enterEdit). 0 = gone, 1 = there. */
     val editButtons = Animatable(0f)
@@ -1365,7 +1368,7 @@ class HomeModel(
             else -> Container.Page(result.pages.indexOfFirst { d.key in it })
         }
         val local = when (container) {
-            Container.Dock -> screenTopLeft
+            Container.Dock -> screenTopLeft + Offset(dockScroll.value, 0f)
             is Container.Page -> screenTopLeft - Offset(geo.pageShift(container.index - pagerPosition), 0f)
         }
         val anim = anims.getOrPut(d.key) { IconAnim(container, local) }
