@@ -448,6 +448,8 @@ object StatusOverlay {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downY = ev.rawY; pulling = false
                     blockExpand(true)
+                    // what lies behind, for the tiles' glass, before anything of ours moves in
+                    if (ccView == null) { ccShot = null; ScreenBackdrop.capture(s) { ccShot = it } }
                     tracker?.recycle(); tracker = android.view.VelocityTracker.obtain().also { it.addMovement(ev) }
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
@@ -620,6 +622,8 @@ object StatusOverlay {
         dlg
     }.getOrNull()
 
+    private var ccShot by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+
     private fun openCc(s: AccessibilityService, tap: Boolean) {
         if (ccView != null) return
         // the Control Center is a plugin (docs/PLUGINS.md); the service may run before the launcher activity loaded it
@@ -661,7 +665,10 @@ object StatusOverlay {
                 // the model's springs need the composition's frame clock
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 val m = androidx.compose.runtime.remember { plugin.createModel(scope).also { it.duo = duo; ccModel = it } }
+                // the screenshot only feeds the tiles' glass; unfolded, the native strip windows blur (no picture drawn)
+                val shot = ccShot.takeIf { !unfolded }
                 m.Content(d, w, h, duo = duo, unfolded = unfolded, statusColumnX = w - L.COLUMN_FROM_RIGHT * d,
+                    drawBackdrop = shot?.let { image -> { drawImage(image) } },
                     statusBase = color, statusStartScale = L.SCALE, statusStartShiftY = (L.SHIFT_Y + offsetY) * d,
                     statusStartShiftX = (L.SHIFT_X + offsetX) * d)
                 androidx.compose.runtime.LaunchedEffect(m) {
@@ -912,7 +919,7 @@ object StatusOverlay {
     private fun closeCc() {
         val v = ccView ?: return
         val owner = ccOwner; val blur = blurWindows
-        ccView = null; ccModel = null; ccOwner = null; blurWindows = emptyList(); pendingRelease = null
+        ccView = null; ccModel = null; ccOwner = null; blurWindows = emptyList(); pendingRelease = null; ccShot = null
         // the floating symbols are already back (alpha, see floatingAlpha) — the panel can go
         floatingAlpha = 1f
         runCatching { host?.getSystemService(WindowManager::class.java)?.removeView(v) }

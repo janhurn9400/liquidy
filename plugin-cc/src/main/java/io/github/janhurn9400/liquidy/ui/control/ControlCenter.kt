@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.control
 
+import androidx.compose.ui.graphics.Outline
+import io.github.janhurn9400.liquidy.glass.drawGlassRim
+import io.github.janhurn9400.liquidy.glass.GlassStill
+import io.github.janhurn9400.liquidy.glass.GlassPane
 import androidx.compose.animation.core.animateFloatAsState
 import android.content.Context
 import android.content.Intent
@@ -95,7 +99,6 @@ import io.github.janhurn9400.liquidy.data.RootShell
 import io.github.janhurn9400.liquidy.data.SystemControls
 import io.github.janhurn9400.liquidy.design.CcLayout
 import io.github.janhurn9400.liquidy.design.DesignTokens
-import io.github.janhurn9400.liquidy.glass.drawObjectRim
 import com.kyant.backdrop.backdrops.layerBackdrop
 import io.github.janhurn9400.liquidy.glass.glassPull
 import androidx.compose.foundation.verticalScroll
@@ -491,6 +494,19 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
             }) { Canvas(Modifier.fillMaxSize()) { drawBackdrop() } }
         }
     }
+    // One blurred picture of what is behind, taken as the panel appears: the glass of the tiles refracts it
+    var still by remember { androidx.compose.runtime.mutableStateOf<GlassStill?>(null) }
+    val stillLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val stillDensity = androidx.compose.ui.platform.LocalDensity.current
+    val stillDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val visible = model.visible
+    androidx.compose.runtime.LaunchedEffect(visible, drawBackdrop != null) {
+        if (!visible || drawBackdrop == null) { still = null; return@LaunchedEffect }
+        still = runCatching {
+            stillLayer.record(stillDensity, stillDirection, androidx.compose.ui.unit.IntSize(screenW.toInt(), screenH.toInt())) { drawBackdrop() }
+            GlassStill.of(stillLayer.toImageBitmap(), DesignTokens.ccBlur.value * density)
+        }.getOrNull()
+    }
     val gridNow by rememberUpdatedState(grid)
     val pageScope = rememberCoroutineScope()
     Box(
@@ -567,6 +583,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                 }
             }
     )
+    androidx.compose.runtime.CompositionLocalProvider(LocalCcStill provides still) {
     // the finger drives the background and the chrome (status row, + / power) …
     Box(Modifier.fillMaxSize().graphicsLayer {
         alpha = p() * (1f - e().coerceIn(0f, 1f)) * (1f - model.edit.value.coerceIn(0f, 1f))
@@ -604,6 +621,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
             Modules(context, model, grid, density)
         }
         model.expanded?.let { m -> Expanded(context, model, m, grid, density) }
+    }
     }
     if (model.pageCount > 1) PageDots(model, grid, density) { model.reveal.value * (1f - e().coerceIn(0f, 1f)) }
     // Duo: the status column below the camera turns into the Control Center's (battery ring, Wi-Fi, carrier) and back
@@ -1683,13 +1701,26 @@ private fun launch(context: Context, intent: Intent) {
 }
 
 /** Translucent module glass: light veil, hairline and the object light rim (the blurred home screen shows through). */
-private fun Modifier.ccGlass(shape: Shape, fill: Color = Color.White.copy(alpha = DesignTokens.ccFill.value)) =
-    this.clip(shape).drawBehind {
-        val outline = shape.createOutline(size, layoutDirection, this)
-        drawOutline(outline, fill)
-        drawOutline(outline, Color.White.copy(alpha = HAIRLINE), style = Stroke(1.2f * density))
-        drawObjectRim(this, shape)
-    }
+@Composable
+private fun Modifier.ccGlass(shape: Shape, fill: Color = Color.White.copy(alpha = DesignTokens.ccFill.value)): Modifier {
+    val still = LocalCcStill.current
+    val pane = remember { GlassPane() }
+    return this.onGloballyPositioned { pane.track(it) }.clip(shape).drawBehind { drawCcSurface(pane, still, shape, fill) }
+}
+
+/** What the panel's glass refracts; null = no picture yet (or a secure window): flat fill. */
+private val LocalCcStill = androidx.compose.runtime.compositionLocalOf<GlassStill?> { null }
+
+/** A tile's surface: the folders' glass for the faint white tiles, the plain [fill] for switched-on and coloured ones. */
+private fun DrawScope.drawCcSurface(pane: GlassPane, still: GlassStill?, shape: Shape, fill: Color) {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val faint = fill.alpha < 0.5f && fill.red == 1f && fill.green == 1f && fill.blue == 1f
+    val radius = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
+    val glass = faint && still != null &&
+        pane.draw(this, still, outline, minOf(radius, size.minDimension / 2f), DesignTokens.ccDim.value, fill.alpha)
+    if (!glass) drawOutline(outline, fill)
+    drawGlassRim(shape, if (glass) 0f else DesignTokens.glassRimHighlight.value)
+}
 
 /**
  * M-CC-PRESS: grows a little under the finger and springs back; tap and optional long press. For things without
@@ -1716,8 +1747,11 @@ private fun Modifier.ccGlassPress(shape: Shape, fill: Color = Color.White.copy(a
     val s = remember { Animatable(1f) }
     val pull = remember { io.github.janhurn9400.liquidy.glass.GlassPull(scope) }
     val tap = rememberUpdatedState(onTap); val long = rememberUpdatedState(onLong)
+    val still = LocalCcStill.current
+    val pane = remember { GlassPane() }
     return this
         .composedPress(s, pull, tap, long, grow = true, stretch = true)
+        .onGloballyPositioned { pane.track(it) }
         // the element (with its icon) stretches only along x/y …
         .graphicsLayer {
             val st = pull.stretch(density) ?: return@graphicsLayer
@@ -1733,12 +1767,8 @@ private fun Modifier.ccGlassPress(shape: Shape, fill: Color = Color.White.copy(a
                     rotate(st.angle, pv); scale(1f + st.e, st.thin, pv); rotate(-st.angle, pv)
                 }
             }) {
-                val outline = shape.createOutline(size, layoutDirection, this)
-                drawOutline(outline, fill)
-                if (!plain) {
-                    drawOutline(outline, Color.White.copy(alpha = HAIRLINE), style = Stroke(1.2f * density))
-                    drawObjectRim(this, shape)
-                }
+                if (plain) drawOutline(shape.createOutline(size, layoutDirection, this), fill)
+                else drawCcSurface(pane, still, shape, fill)
                 drawGlassGlow(pull, shape)
             }
         }

@@ -21,9 +21,6 @@ android {
     // the phone test build only needs the phone's processor (≈ 9 MB smaller)
     if (findProperty("bundleRelease") != null) defaultConfig.ndk.abiFilters.retainAll(setOf("arm64-v8a"))
 
-    // the model runtime is large: keep native libraries compressed inside the APK
-    packaging.jniLibs.useLegacyPackaging = true
-
     buildTypes {
         debug {
             buildConfigField("boolean", "PLUGIN_TEST_KEY", "true")
@@ -83,6 +80,5 @@ dependencies {
     implementation(libs.shizuku.provider)
     implementation(libs.hiddenapibypass)
     implementation(libs.litert)
-    implementation(libs.litertlm)
     testImplementation(libs.junit)
 }

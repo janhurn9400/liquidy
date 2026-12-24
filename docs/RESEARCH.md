@@ -888,3 +888,9 @@ apple.com/os/ios, the close-up of a glass toolbar capsule (≈ 3 px per pt; meas
 edge is a dark hairline ≈ 0.5 pt all around: the background darkens by 0.35–0.53 at the sides and 0.13–0.22 at top and
 bottom, with the bright rim directly inside it. Before, we darkened only the sides, at 0.12 over 1.33 pt (T-GLASS.edge,
 T-GLASS.rimDark, T-GLASS.rimDarkTop). [MEASURED] from one picture of a light-appearance toolbar.
+
+## Control Center glass (2026-12-24)
+The tiles now use the folders' glass (lens, light rim, dark hairline) instead of a flat white veil. Their backdrop can't be
+sampled live cheaply, so one picture is taken as the panel appears (home screen: our own layers; over other apps: the
+accessibility service's screenshot, taken when the finger lands) and blurred by T-CC.blur (`GlassStill`). Secure windows
+give no picture and keep the flat fill. Checked in a render; not yet on a phone.

@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.glass
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -109,20 +110,23 @@ private const val RIM_BOTTOM = 0.9f  // bottom edge slightly weaker than the top
 
 @Composable
 fun GlassRim(shape: Shape, modifier: Modifier, lightAlpha: Float = DesignTokens.glassRimHighlight.value) {
-    Canvas(modifier) {
-        fun rim(width: Float, ends: Color, sides: Color) {
-            if (width <= 0f) return
-            // vertical gradient: the middle of the height is the side edges
-            val brush = Brush.verticalGradient(0f to ends, 0.3f to sides, 0.7f to sides, 1f to ends)
-            val outline = shape.createOutline(Size(size.width - width, size.height - width), layoutDirection, this)
-            translate(width / 2f, width / 2f) { drawOutline(outline, brush, style = Stroke(width = width)) }
-        }
-        // light rim top/bottom, then the dark hairline over its outermost part
-        if (lightAlpha > 0f) rim(DesignTokens.glassRimWidth.dp.toPx(), Color.White.copy(alpha = lightAlpha), Color.Transparent)
-        rim(
-            DesignTokens.glassEdgeWidth.dp.toPx(),
-            Color.Black.copy(alpha = DesignTokens.glassEdgeTop.value),
-            Color.Black.copy(alpha = DesignTokens.glassRimShadow.value),
-        )
+    Canvas(modifier) { drawGlassRim(shape, lightAlpha) }
+}
+
+/** The edge of our Liquid Glass: light top and bottom (skipped at [lightAlpha] 0) and the dark hairline all around. */
+fun DrawScope.drawGlassRim(shape: Shape, lightAlpha: Float = DesignTokens.glassRimHighlight.value) {
+    fun rim(width: Float, ends: Color, sides: Color) {
+        if (width <= 0f) return
+        // vertical gradient: the middle of the height is the side edges
+        val brush = Brush.verticalGradient(0f to ends, 0.3f to sides, 0.7f to sides, 1f to ends)
+        val outline = shape.createOutline(Size(size.width - width, size.height - width), layoutDirection, this)
+        translate(width / 2f, width / 2f) { drawOutline(outline, brush, style = Stroke(width = width)) }
     }
+    // light rim top/bottom, then the dark hairline over its outermost part
+    if (lightAlpha > 0f) rim(DesignTokens.glassRimWidth.dp.toPx(), Color.White.copy(alpha = lightAlpha), Color.Transparent)
+    rim(
+        DesignTokens.glassEdgeWidth.dp.toPx(),
+        Color.Black.copy(alpha = DesignTokens.glassEdgeTop.value),
+        Color.Black.copy(alpha = DesignTokens.glassRimShadow.value),
+    )
 }
