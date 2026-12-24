@@ -1127,14 +1127,21 @@ class HomeModel(
         save()
     }
 
+    /** The icon or widget just dragged, for the next [save]. */
+    private var droppedKey: String? = null
+
     private fun save() {
-        if (editing) history.record(snapshot())
+        if (editing) history.record(snapshot().also { it.movedWidget = droppedKey?.let(::isWidget) == true })
+        droppedKey = null
         store.save(SavedLayout(pages, dock, folders, hidden, widgets, today, hiddenPages, focus))
     }
 
     // ── Undo / redo of moves (shake while editing) ─────────────────────
     private data class Snapshot(val pages: List<List<String>>, val dock: List<String>, val folders: Map<String, SavedFolder>,
-                                val widgets: Map<String, WidgetSpec>)
+                                val widgets: Map<String, WidgetSpec>) {
+        /** Whether the move that led here was a widget's; not part of the layout, so not of equality. */
+        var movedWidget = false
+    }
 
     private val history = LayoutHistory<Snapshot> { s ->
         (s.pages.flatten() + s.dock).flatMap { s.folders[it]?.apps ?: listOf(it) }.filterNot(GridPlacement::isGap).sorted() to s.widgets
@@ -1145,6 +1152,8 @@ class HomeModel(
     var undoAsked by mutableStateOf(false)
     val canUndo get() = history.canUndo
     val canRedo get() = history.canRedo
+    val undoIsWidget get() = history.undoing?.movedWidget == true
+    val redoIsWidget get() = history.redoing?.movedWidget == true
 
     fun shaken() {
         // not over an open folder: the move taken back may be the one that made it
@@ -1337,6 +1346,7 @@ class HomeModel(
     /** Drops the dragged icon; screen→container conversion so it falls from the finger into the slot. */
     fun drop(geo: HomeGeometry, pagerPosition: Float) {
         val d = drag ?: return
+        droppedKey = d.key
         hoverJob?.cancel()
         mergeJob?.cancel()
         pendingHover = null

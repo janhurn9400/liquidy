@@ -1867,7 +1867,7 @@ fun HomeScreen(
         }
         if (model.undoAsked) {
             androidx.activity.compose.BackHandler { model.undoAsked = false }
-            UndoMoveAlert(model.canUndo, model.canRedo, onUndo = model::undoMove, onRedo = model::redoMove,
+            UndoMoveAlert(model.canUndo, model.canRedo, model.undoIsWidget, model.redoIsWidget, onUndo = model::undoMove, onRedo = model::redoMove,
                 onCancel = { model.undoAsked = false })
         }
 

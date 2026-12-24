@@ -803,3 +803,9 @@ down. Android keeps the lock: swipe up = `requestDismissKeyguard`. While locked 
 replies or editing; opening anything asks to unlock first; the camera is Android's secure camera; only the flashlight
 switches. Without "Show Previews While Locked" (default) notifications show only their app, calendar / reminders / notes /
 screen time widgets only their name; VISIBILITY_SECRET notifications never show. Skipped during calls.
+
+## Shake alert (2026-12-24, not yet tried on a phone)
+Video 4:19 to 4:23, a filmed phone (±4 pt): card ≈ 270 pt wide, capsules ≈ 42 pt high with 7 pt between them, 14 pt side
+padding; the lone title is in the regular weight, about 30 pt below the card's top. [MEASURED] These are the `T-ALERT` sizes, so
+the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
+the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
