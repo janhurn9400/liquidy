@@ -801,3 +801,6 @@ Video 4:19 to 4:23, a filmed phone (±4 pt): card ≈ 270 pt wide, capsules ≈ 
 padding; the lone title is in the regular weight, about 30 pt below the card's top. [MEASURED] These are the `T-ALERT` sizes, so
 the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
 the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
+
+A countdown that has just been started opens the island by itself for ≈ 3.5 s (pause and X on the left, time on the right),
+then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±1 s.
