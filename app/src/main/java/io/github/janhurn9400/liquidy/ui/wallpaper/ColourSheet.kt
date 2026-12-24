@@ -61,7 +61,7 @@ internal fun ColourSheet(backdrop: com.kyant.backdrop.Backdrop, draft: Wallpaper
         // Duo: sheet at iPhone width centred, height like on the iPhone from the bottom edge (otherwise below the display)
         val duo = io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle
         val screenW = constraints.maxWidth / density
-        val top = if (duo) screenH - (874f - DesignTokens.wpeSheetTop.value) else DesignTokens.wpeSheetTop.value
+        val top = screenH - (874f - DesignTokens.wpeSheetTop.value) // anchored at the bottom (874 pt = the measured phone)
         val width = if (duo) minOf(screenW, 402f) - 2 * side else screenW - 2 * side
         val left = (screenW - width) / 2
         Box(
