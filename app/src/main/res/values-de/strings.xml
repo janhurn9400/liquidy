@@ -745,4 +745,24 @@
     <string name="tweaks_sec_carrier">Netzbetreibername</string>
     <string name="tweaks_carrier_hint">Name deines Netzes</string>
     <string name="tweaks_carrier_footer">Wird im Kontrollzentrum statt des Netznamens angezeigt. Leer lassen für den echten.</string>
+    <string name="tweaks_endless">Endlose Seiten</string>
+    <string name="tweaks_endless_footer">Nach der letzten Seite kommt wieder die erste.</string>
+    <string name="tweaks_sec_icons">Wischen auf Symbolen</string>
+    <string name="tweaks_icon_preview">Hoch: Vorschau</string>
+    <string name="tweaks_sec_lock">Sperrbildschirm</string>
+    <string name="tweaks_lock_apps">Apps auf den Tasten</string>
+    <string name="tweaks_lock_apps_footer">Die beiden unteren Tasten des Sperrbildschirms können jede App öffnen: Sperrbildschirm bearbeiten und eine Taste antippen. Vor dem Öffnen muss entsperrt werden.</string>
+    <string name="tweaks_sec_folders">Ordner</string>
+    <string name="tweaks_nested">Ordner in Ordnern</string>
+    <string name="tweaks_nested_footer">Halte einen Ordner über einen anderen, um ihn hineinzulegen. Ein Ordner, der Ordner enthält, kann in keinen anderen.</string>
+    <string name="tweaks_icon_more">Runter: Weitere Apps</string>
+    <string name="tweaks_icons_footer">Die Vorschau zeigt Mitteilungen und Kurzbefehle der App. „Weitere Apps“ enthält Apps, die du unter ein Symbol legst.</string>
+    <string name="tweaks_preview_access">Mitteilungszugriff erlauben, um sie hier zu sehen</string>
+    <string name="tweaks_preview_none">Keine Mitteilungen</string>
+    <string name="tweaks_preview_shortcuts">Kurzbefehle</string>
+    <string name="tweaks_preview_open">%1$s öffnen</string>
+    <string name="tweaks_more_empty">Noch keine Apps unter diesem Symbol.</string>
+    <string name="tweaks_more_choose">Apps auswählen …</string>
+    <string name="tweaks_sec_grid">Raster</string>
+    <string name="tweaks_grid_footer">Spalten × Zeilen. Symbole bleiben an ihrem Platz; was nicht mehr passt, wandert auf die nächste Seite.</string>
 </resources>

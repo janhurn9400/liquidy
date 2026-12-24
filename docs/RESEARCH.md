@@ -869,3 +869,10 @@ Not part of the original: customizations iPhone jailbreaks were known for, all o
 - Gestures: double tap on an empty spot, swipe up, swipe down (T-TWEAK-SWIPE). Lock screen, screenshot and recent apps
   go through the accessibility service.
 - Theme: hide names / badges / search pill, clear dock, own carrier name (Control Center).
+
+Own additions after classic jailbreak tweaks (no tweak code or artwork), none measured on a reference:
+- Endless pages (normal style): paging wraps from the last page back to the first, Today View and App Library included.
+- Icon swipes: swiping up on an app icon shows its notifications and shortcuts, swiping down the apps kept under it.
+- Grid (normal style): 4×6, 4×7, 5×6 or 5×7 with the icon size unchanged and tighter pitches.
+- Apps on the lock screen: the two bottom buttons can be any app (hidden apps are not offered); opening goes through unlock, locked apps ask again.
+- Folders inside folders: one level. A folder held over another goes into it; tapping it changes the open panel's content and closing steps back out. The inner folder is drawn as a pale tile with its mini grid (not glass).

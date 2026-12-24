@@ -745,4 +745,24 @@
     <string name="tweaks_sec_carrier">Carrier Name</string>
     <string name="tweaks_carrier_hint">Your network’s name</string>
     <string name="tweaks_carrier_footer">Shown in the Control Center instead of your network’s name. Leave empty for the real one.</string>
+    <string name="tweaks_endless">Endless Pages</string>
+    <string name="tweaks_endless_footer">Swiping past the last page brings you round to the first.</string>
+    <string name="tweaks_sec_icons">Icon Swipes</string>
+    <string name="tweaks_icon_preview">Swipe Up: Preview</string>
+    <string name="tweaks_sec_lock">Lock Screen</string>
+    <string name="tweaks_lock_apps">Apps on the Buttons</string>
+    <string name="tweaks_lock_apps_footer">Lets the two bottom buttons of the lock screen open any app: edit the lock screen and tap a button. Opening one asks you to unlock first.</string>
+    <string name="tweaks_sec_folders">Folders</string>
+    <string name="tweaks_nested">Folders in Folders</string>
+    <string name="tweaks_nested_footer">Hold one folder over another to put it inside. A folder that has folders in it can’t go inside another.</string>
+    <string name="tweaks_icon_more">Swipe Down: More Apps</string>
+    <string name="tweaks_icons_footer">Preview shows the app’s notifications and shortcuts. More Apps holds apps you tuck under an icon.</string>
+    <string name="tweaks_preview_access">Allow notification access to see them here</string>
+    <string name="tweaks_preview_none">No notifications</string>
+    <string name="tweaks_preview_shortcuts">Shortcuts</string>
+    <string name="tweaks_preview_open">Open %1$s</string>
+    <string name="tweaks_more_empty">No apps under this icon yet.</string>
+    <string name="tweaks_more_choose">Choose Apps…</string>
+    <string name="tweaks_sec_grid">Grid</string>
+    <string name="tweaks_grid_footer">Columns × rows. Icons stay where they are; what no longer fits moves to the next page.</string>
 </resources>

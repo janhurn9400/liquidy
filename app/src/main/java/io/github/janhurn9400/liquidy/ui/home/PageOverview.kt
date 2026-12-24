@@ -274,7 +274,7 @@ private fun PageThumbnail(model: HomeModel, geo: HomeGeometry, items: List<Strin
                 Box(Modifier.offset { IntOffset(tl.x.roundToInt(), tl.y.roundToInt()) }.size(Dp(iconPx / density))) {
                     val folder = model.folders[key]
                     when {
-                        folder != null -> FolderIconView(key, folder, model.apps, showLabel = false, wallpaper = wallpaper,
+                        folder != null -> FolderIconView(key, folder, model.tiles, showLabel = false, wallpaper = wallpaper,
                             pressAlpha = { 0f }, jiggle = { 0f }, clockSeconds = { 0f }, mergeHint = false)
                         model.apps[key] != null -> Box(Modifier.fillMaxSize().clip(io.github.janhurn9400.liquidy.design.ContinuousRoundedShape(DesignTokens.iconCorner.dp))) {
                             StyledIcon(model.apps.getValue(key), wallpaper, Modifier.fillMaxSize().iconGlass())

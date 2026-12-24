@@ -81,7 +81,14 @@ class FolderFly(val key: String, val folder: String, val from: androidx.compose.
 /** Opened folder; [iconTopLeft] = screen position of the folder icon (start/end of the animation). */
 @Stable
 /** [iconScale] = visible size of the folder icon relative to the grid icon (Duo dock < 1, HomeGeometry.dockIconScale). */
-class OpenFolder(val id: String, val iconTopLeft: Offset, val iconScale: Float = 1f) {
+class OpenFolder(id: String, val iconTopLeft: Offset, val iconScale: Float = 1f) {
+    /** The folder whose icon was tapped; [id] is what the panel shows (a folder inside it, after tapping that). */
+    val rootId = id
+    var id by androidx.compose.runtime.mutableStateOf(id)
+    /** Page of the outer folder, to return to from a folder inside it. */
+    var rootPage = 0f
+    /** Content fading in after moving into or out of a folder inside (0 → 1). */
+    val swap = Animatable(1f)
     val progress = Animatable(0f)
     /** Being closed (morphs into the icon without a crossfade). */
     var closing by androidx.compose.runtime.mutableStateOf(false)
@@ -98,6 +105,9 @@ object LibraryFlying { var key by androidx.compose.runtime.mutableStateOf<String
 
 const val INSTANCE_SEP = "~i"
 fun appKeyOf(key: String) = key.substringBefore(INSTANCE_SEP)
+
+/** Every app and widget key behind [id]: a folder's contents, including folders inside it. */
+private fun leaves(id: String, folders: Map<String, SavedFolder>): List<String> = folders[id]?.apps?.flatMap { leaves(it, folders) } ?: listOf(id)
 
 class AppMap(private val base: Map<String, AppEntry>) : Map<String, AppEntry> by base {
     override fun get(key: String): AppEntry? = base[key] ?: if (INSTANCE_SEP in key) base[appKeyOf(key)] else null
@@ -339,7 +349,7 @@ class HomeModel(
         }
         widgets = widgets.filterKeys { it in keepToday }
         val T = io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes
-        val cols = DesignTokens.GRID_COLUMNS
+        val cols = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns
         fun page(vararg items: Pair<String?, Int>) = GridPlacement.canonical(items.mapNotNull { (k, c) -> k?.let { it to c } }, ::sizeOf)
         // Page 1: weather wide, below it calendar + clock, at the bottom the everyday apps
         val p1 = page(
@@ -845,6 +855,12 @@ class HomeModel(
     var openFolder by mutableStateOf<OpenFolder?>(null)
         private set
 
+    /** [apps] plus a drawn tile for every folder that sits inside another folder, so folders can show it like an app. */
+    val tiles: Map<String, AppEntry> by derivedStateOf {
+        val inner = folders.values.flatMap { it.apps }.filter { it in folders }
+        if (inner.isEmpty()) apps else AppMap(apps + inner.associateWith { folderTile(it, folders.getValue(it), apps) })
+    }
+
     /** Tap feedback (M-PRESS) — only one icon at a time. */
     var pressedKey by mutableStateOf<String?>(null)
     val pressAlpha = Animatable(0f)
@@ -859,6 +875,12 @@ class HomeModel(
     /** 0 = still, 1 = full jiggle amplitude (M-JIGGLE). */
     val jiggleAmount = Animatable(0f)
     /** Scale of the minus badges and edit buttons (M-BADGE). */
+    /** Tweaks: the sheet of a swiped app icon, null = none. */
+    var iconSheet by mutableStateOf<IconSheetRequest?>(null)
+
+    fun shortcutsOf(app: AppEntry, glyphPx: Int) = repository.shortcuts(app, glyphPx)
+    fun runShortcut(app: AppEntry, shortcut: io.github.janhurn9400.liquidy.data.AppShortcut) = startShortcut(app, shortcut)
+
     /** Scrolling dock (Tweaks): scrolled distance in px. */
     val dockScroll = Animatable(0f)
 
@@ -1099,8 +1121,9 @@ class HomeModel(
             today = defaultToday()
         } else {
             val valid = apps.keys
-            folders = saved.folders.mapValues { (_, f) -> f.copy(apps = f.apps.filter { appKeyOf(it) in valid }) }
+            fun installed(all: Map<String, SavedFolder>) = all.mapValues { (_, f) -> f.copy(apps = f.apps.filter { appKeyOf(it) in valid || it in all }) }
                 .filterValues { it.apps.isNotEmpty() }
+            folders = installed(installed(saved.folders)) // twice: an inner folder may have emptied
             widgets = saved.widgets
             today = saved.today?.filter { it in saved.widgets } ?: defaultToday()
             fun keep(id: String) = appKeyOf(id) in valid || id in folders || (id in widgets && id !in today) || GridPlacement.isGap(id)
@@ -1134,6 +1157,33 @@ class HomeModel(
         save()
     }
 
+    /**
+     * Another grid (Tweaks): everything keeps its row and column where the new grid has them; what no longer fits moves
+     * behind the page's last item and from there on to the next page.
+     */
+    fun regrid(columns: Int, rows: Int) {
+        val tweaks = io.github.janhurn9400.liquidy.data.Tweaks
+        val from = tweaks.gridColumns
+        // where everything is, in the old grid
+        val placed = (pages + hiddenPages.map { it.items }).map { page -> page to GridPlacement.place(page, ::sizeOf) }
+        tweaks.setGrid(repository.context, columns, rows)
+        val moved = placed.map { (page, cells) ->
+            val kept = ArrayList<Pair<String, Int>>()
+            val over = ArrayList<String>()
+            page.forEachIndexed { i, key ->
+                if (GridPlacement.isGap(key)) return@forEachIndexed
+                val (w, h) = sizeOf(key)
+                val col = cells[i] % from
+                val row = cells[i] / from
+                if (cells[i] >= 0 && col + w <= columns && row + h <= rows) kept += key to row * columns + col else over += key
+            }
+            GridPlacement.canonical(kept.sortedBy { it.second }, ::sizeOf) + over
+        }
+        hiddenPages = hiddenPages.mapIndexed { i, p -> p.copy(items = moved[pages.size + i]) }
+        pages = GridPlacement.flow(moved.take(pages.size), ::sizeOf)
+        save()
+    }
+
     /** The icon or widget just dragged, for the next [save]. */
     private var droppedKey: String? = null
 
@@ -1151,7 +1201,7 @@ class HomeModel(
     }
 
     private val history = LayoutHistory<Snapshot> { s ->
-        (s.pages.flatten() + s.dock + s.hiddenPages.flatMap { it.items }).flatMap { s.folders[it]?.apps ?: listOf(it) }.filterNot(GridPlacement::isGap).sorted() to s.widgets
+        (s.pages.flatten() + s.dock + s.hiddenPages.flatMap { it.items }).flatMap { leaves(it, s.folders) }.filterNot(GridPlacement::isGap).sorted() to s.widgets
     }
     private fun snapshot() = Snapshot(pages, dock, folders, widgets, hiddenPages)
 
@@ -1259,7 +1309,8 @@ class HomeModel(
         d.pointer = pointer
         // Folder intent: icon centre near the centre of another item → freeze reordering
         val merge = when {
-            isFolder(d.key) -> null
+            // Tweaks: a folder without folders of its own can go into another folder
+            isFolder(d.key) -> if (canNest(d.key)) findMergeCandidate(d, geo, pagerPage, pagerOffsetPx)?.takeIf(::isFolder) else null
             isWidget(d.key) -> findStackCandidate(d, geo, pagerPage, pagerOffsetPx) // equally sized widget → stack
             else -> findMergeCandidate(d, geo, pagerPage, pagerOffsetPx)
         }
@@ -1285,8 +1336,9 @@ class HomeModel(
         // Over an icon (not quite in the centre yet): DON'T make way — otherwise the target moves away before the folder intent
         // can arise. iOS makes way only when you hold next to it (user 10-14)
         // (not in the dock: there you're always close to a dock icon — inserting into the dock must still work)
-        if (!isFolder(d.key) && !isWidget(d.key) && !geo.inDockZone(d.pointer) &&
-            findMergeCandidate(d, geo, pagerPage, pagerOffsetPx, DesignTokens.folderMergeNear.value) != null) {
+        val near = if (isWidget(d.key) || geo.inDockZone(d.pointer)) null
+            else findMergeCandidate(d, geo, pagerPage, pagerOffsetPx, DesignTokens.folderMergeNear.value)
+        if (near != null && (!isFolder(d.key) || (isFolder(near) && canNest(d.key)))) {
             hoverJob?.cancel(); pendingHover = null
             return
         }
@@ -1343,7 +1395,7 @@ class HomeModel(
         }
         val local = center - Offset(pagerOffsetPx, 0f)
         // free placement: target is the cell under the icon (widget: top-left cell), no longer a list position
-        val targetCell = geo.slotAt(local, Int.MAX_VALUE).coerceIn(0, DesignTokens.GRID_COLUMNS * DesignTokens.GRID_ROWS - 1)
+        val targetCell = geo.slotAt(local, Int.MAX_VALUE).coerceIn(0, PER_PAGE - 1)
         return DropTarget.Page(page, targetCell)
     }
 
@@ -1433,6 +1485,9 @@ class HomeModel(
     }
 
     /** Puts [key] into folder [target] or creates a new folder from app [target] + [key] in its place. */
+    private fun canNest(folder: String) =
+        io.github.janhurn9400.liquidy.data.Tweaks.nestedFolders && folders[folder]?.apps?.none(::isFolder) == true
+
     private fun mergeInto(key: String, target: String) {
         val basePages = pagesWithHole(key)
         val baseDock = dock - key
@@ -1886,9 +1941,27 @@ class HomeModel(
         scope.launch { f.progress.animateTo(1f, Motion.folder.spec()) }
     }
 
+    /** Folders inside folders (Tweaks): the panel stays, its content changes to the inner folder. */
+    fun enterSubfolder(id: String) {
+        val f = openFolder ?: return
+        if (id !in folders) return
+        io.github.janhurn9400.liquidy.data.PerfBoost.kick()
+        f.rootPage = folderPage.value
+        swapFolder(f, id, 0f)
+    }
+
+    private fun swapFolder(f: OpenFolder, id: String, page: Float) {
+        folderDrag = null
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { f.swap.snapTo(0f); folderPage.snapTo(page) }
+        f.id = id
+        scope.launch { f.swap.animateTo(1f, Motion.folder.spec()) }
+    }
+
+    /** Closes the open folder; from a folder inside another, first back to the outer one. */
     fun closeFolder() {
         val f = openFolder ?: return
         folders[f.id]?.let { if (it.name.isBlank()) renameFolder(f.id, DEFAULT_FOLDER_NAME) }
+        if (f.id != f.rootId && f.rootId in folders) { swapFolder(f, f.rootId, f.rootPage); return }
         // from a later folder page back to the first — only that one sits as a mini grid in the folder icon
         if (folderPage.value != 0f) scope.launch { folderPage.animateTo(0f, Motion.folder.spec()) }
         // The spring creeps at the end (ζ 1) — a crossfade by progress therefore dragged on for a long time when closing
@@ -1917,15 +1990,21 @@ class HomeModel(
         val f = openFolder ?: return
         if (isLibraryFolder(f.id)) return
         val folder = folders[f.id] ?: return
-        val remaining = folder.apps - key
+        val id = f.id; val root = f.rootId
+        var remaining = folder.apps - key
         enterEdit() // before anything changes: undo goes back to the app being in the folder
+        folders = if (remaining.isEmpty()) folders - id else folders + (id to folder.copy(apps = remaining))
+        if (id != root) { // out of a folder inside another: an emptied one disappears from the outer folder
+            val outer = folders[root] ?: return
+            remaining = if (remaining.isEmpty()) outer.apps - id else outer.apps
+            folders = if (remaining.isEmpty()) folders - root else folders + (root to outer.copy(apps = remaining))
+            f.id = root // the panel closes all the way
+        }
         if (remaining.isEmpty()) { // the app takes the folder's place
-            folders = folders - f.id
-            pages = pages.map { pg -> pg.map { if (it == f.id) key else it } }
-            dock = dock.map { if (it == f.id) key else it }
+            pages = pages.map { pg -> pg.map { if (it == root) key else it } }
+            dock = dock.map { if (it == root) key else it }
         } else { // onto a free cell of the folder's page, so nothing moves while it is lifted
-            folders = folders + (f.id to folder.copy(apps = remaining))
-            val page = pages.indexOfFirst { f.id in it }.coerceAtLeast(0)
+            val page = pages.indexOfFirst { root in it }.coerceAtLeast(0)
             pages = pages.toMutableList().also { it[page] = GridPlacement.addFree(it[page], key, ::sizeOf) }
         }
         anims.remove(key)
@@ -2095,8 +2174,8 @@ class HomeModel(
             (w.stack + w).forEach { if (it.appWidgetId >= 0) onAndroidWidgetRemoved(it.appWidgetId) }
             widgets = widgets - id
         }
-        val gone = page.items.flatMap { folders[it]?.apps ?: listOf(it) }.filterNot { GridPlacement.isGap(it) || isWidget(it) }
-        folders = folders - page.items.toSet()
+        val gone = page.items.flatMap { leaves(it, folders) }.filterNot { GridPlacement.isGap(it) || isWidget(it) }
+        folders = folders - page.items.flatMap { listOf(it) + folders[it]?.apps.orEmpty().filter(::isFolder) }.toSet()
         hidden = hidden + gone.map(::appKeyOf).filterNot(::onHome)
         setOverview(ov.filterIndexed { i, _ -> i != index }) // saves
     }
@@ -2293,12 +2372,13 @@ class HomeModel(
         pages = pagesWithHole(key)
         dock = dock - key
         folders = folders.mapValues { (_, f) -> f.copy(apps = f.apps - key) }
-        folders.filterValues { it.apps.isEmpty() }.keys.forEach { id ->
+        while (true) { // an emptied inner folder can leave the outer one empty too
+            val id = folders.entries.firstOrNull { it.value.apps.isEmpty() }?.key ?: break
             pages = pagesWithHole(id)
             dock = dock - id
             hiddenPages = hiddenPages.map { it.copy(items = GridPlacement.lift(it.items, id, ::sizeOf)) }.filterNot { GridPlacement.isBlank(it.items) }
-            folders = folders - id
-            if (openFolder?.id == id) closeFolder()
+            folders = (folders - id).mapValues { (_, f) -> if (id in f.apps) f.copy(apps = f.apps - id) else f }
+            openFolder?.let { if (it.id == id || it.rootId == id) closeFolder() }
         }
         // "hidden" applies per app — only if no other icon of this app is on the home screen anymore
         if (!onHome(appKeyOf(key))) hidden = hidden + appKeyOf(key)
@@ -2365,7 +2445,7 @@ class HomeModel(
     fun isSystemApp(key: String) = apps[key]?.let { repository.isSystemApp(it) } ?: true
 
     companion object {
-        const val PER_PAGE = DesignTokens.GRID_COLUMNS * DesignTokens.GRID_ROWS
+        val PER_PAGE get() = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns * io.github.janhurn9400.liquidy.data.Tweaks.gridRows
         const val DOCK_MAX = DesignTokens.DOCK_SLOTS
         const val RECENTS_MAX = 8
         const val SMART_ROTATE_DELAY_MS = 700L

@@ -1,7 +1,5 @@
 package io.github.janhurn9400.liquidy.ui.home
 
-import io.github.janhurn9400.liquidy.design.DesignTokens
-
 /**
  * Grid placement like iOS: items in order into the first free spot (row by row) they fit into.
  * Icons occupy 1 cell, widgets 2×2 / 4×2 / 4×4 / 4×6 and snap like on iOS only into column 0 or 2 and into the row pairs
@@ -9,8 +7,8 @@ import io.github.janhurn9400.liquidy.design.DesignTokens
  * cell = row · columns + column.
  */
 object GridPlacement {
-    private const val COLS = DesignTokens.GRID_COLUMNS
-    private const val ROWS = DesignTokens.GRID_ROWS
+    private val COLS get() = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns
+    private val ROWS get() = io.github.janhurn9400.liquidy.data.Tweaks.gridRows
     /** Multi-row widgets only in even rows (iOS). */
     private val rowPairs get() = !io.github.janhurn9400.liquidy.data.Quirks.freeWidgetRows
 
