@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.drawOutline
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.runtime.collectAsState
@@ -197,7 +198,9 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         actionsKey = null; replyKey = null; expanded = emptySet()
         scope.launch { gallery.animateTo(1f, Motion.ncGallery.spec()) }
     }
-    fun exitGallery() { scope.launch { gallery.animateTo(0f, Motion.ncGalleryOut.spec()) } }
+    fun exitGallery() { deleteStep = 0; scope.launch { gallery.animateTo(0f, Motion.ncGalleryOut.spec()) } }
+    /** Gallery, swiped up on a Lock Screen: 0 = nothing, 1 = trash button, 2 = "Delete This Wallpaper". */
+    var deleteStep by mutableIntStateOf(0)
     // ── several lock screens (user's recording 2026-11-30 lock-wallpaper-editor) ──
     /** Gallery paging offset in pages from the current face while dragging / settling (M-NC-GALLERY-PAGE). */
     val galleryPage = Animatable(0f)
@@ -596,6 +599,23 @@ fun NotificationCenter(
     Box(
         Modifier
             .fillMaxSize()
+            // Lock Screen: swipe left opens the camera [iPhone User Guide]. Cards and widgets that take the drag keep it.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!LockScreen.restricted || down.isConsumed || model.editing || model.gallery.value > 0f) return@awaitEachGesture
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (c.isConsumed || !c.pressed) break
+                        val d = c.position - down.position
+                        if (-d.x > NcLayout.cameraSwipe.value * density && -d.x > 2 * abs(d.y)) {
+                            c.consume()
+                            LockControls.secureCamera(context)
+                            break
+                        }
+                    }
+                }
+            }
             // swipe up from the bottom (or anywhere once the list can't scroll further) takes the sheet away with the finger
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -616,7 +636,7 @@ fun NotificationCenter(
                         endDy = d.y / density; endMs = c.uptimeMillis - down.uptimeMillis
                         if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                             val fromBottom = down.position.y > size.height - NcLayout.edgeZone.value * density
-                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!model.listHidden && !listState.canScrollForward))) {
+                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!LockScreen.restricted && !model.listHidden && !listState.canScrollForward))) {
                                 taking = true
                                 model.beginClose()
                             } else break // the list / a card handles it
@@ -773,7 +793,14 @@ fun NotificationCenter(
                     // scaled card — the finger was measured in a frame that moved with it, so the card only half
                     // followed and jumped while the neighbours ran ahead)
                     val dx = c.position.x - down.position.x
-                    if (!dragging && abs(dx) > viewConfiguration.touchSlop) dragging = true
+                    val dy = c.position.y - down.position.y
+                    // swipe up on a Lock Screen offers to delete it [iPhone User Guide]; swipe down puts that away
+                    if (!dragging && abs(dy) > viewConfiguration.touchSlop && abs(dy) > abs(dx)) {
+                        model.deleteStep = if (dy < 0 && !model.onAddNewCard && style.faces.size > 1) 1 else 0
+                        c.consume()
+                        return@awaitEachGesture
+                    }
+                    if (!dragging && abs(dx) > viewConfiguration.touchSlop) { dragging = true; model.deleteStep = 0 }
                     if (dragging) {
                         c.consume()
                         val raw = start - dx / galleryPitch
@@ -785,6 +812,7 @@ fun NotificationCenter(
                     if (!c.pressed) break
                 }
                 if (dragging) model.galleryRelease(-tracker.calculateVelocity().x / galleryPitch, context, start)
+                else if (model.deleteStep > 0) model.deleteStep = 0
                 else if (model.gallery.targetValue > 0f) { if (model.onAddNewCard) model.openAddNew() else model.exitGallery() }
             }
         })

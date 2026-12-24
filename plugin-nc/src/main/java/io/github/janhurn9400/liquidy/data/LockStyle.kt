@@ -140,6 +140,18 @@ object LockStyle {
         if (now != null) Focuses.on(c, now) else if (Focuses.current(c) == left) Focuses.off(c)
     }
 
+    /** Delete the Lock Screen shown in the gallery ("Delete This Wallpaper"); the last one stays. */
+    fun deleteCurrent(c: Context) {
+        commitCurrent()
+        if (faces.size < 2) return
+        faces = faces.filterIndexed { i, _ -> i != current }
+        current = current.coerceAtMost(faces.lastIndex)
+        restore(faces[current])
+        // the face to go back to after a Focus was remembered by position
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("beforeFocus").apply()
+        save(c)
+    }
+
     private fun Snapshot.with(focus: String) = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper,
         variant, height, widgetsLow, compact, focus, depth, numerals, extend)
 

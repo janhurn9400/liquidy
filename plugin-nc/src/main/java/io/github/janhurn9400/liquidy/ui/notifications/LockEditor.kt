@@ -140,13 +140,32 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
         val title = LockStyle.faces.getOrNull(idx)?.let { LockWallpapers.title(it.wallpaper) } ?: "ADD NEW"
         BasicText(title, Modifier.fillMaxWidth().offset(y = (titleY - 9f).dp),
             style = text(13f, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f)))
+        val context = LocalContext.current
         val bottom = (NcLayout.customiseY.value - NcLayout.customiseH.value / 2).dp
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom)
-            .size(NcLayout.customiseW.value.dp, NcLayout.customiseH.value.dp)
+            .size(NcLayout.customiseW.value.dp * (if (model.deleteStep == 2) 1.7f else 1f), NcLayout.customiseH.value.dp)
             // fades with the swipe towards the ADD NEW card (it popped off halfway through the swipe)
             .graphicsLayer { alpha = (LockStyle.faces.size - (LockStyle.current + model.galleryPage.value)).coerceIn(0f, 1f) }
-            .pullTap(CircleShape) { if (model.gallery.value > 0.5f && !model.onAddNewCard) model.customise() }.glassChip(CircleShape, rimTint),
-            contentAlignment = Alignment.Center) { BasicText("Customise", style = text(17f)) }
+            .pullTap(CircleShape) {
+                if (model.gallery.value <= 0.5f) return@pullTap
+                when (model.deleteStep) {
+                    0 -> if (!model.onAddNewCard) model.customise()
+                    1 -> model.deleteStep = 2
+                    else -> { model.deleteStep = 0; LockStyle.deleteCurrent(context) }
+                }
+            }.glassChip(CircleShape, rimTint),
+            contentAlignment = Alignment.Center) {
+            when (model.deleteStep) {
+                0 -> BasicText("Customise", style = text(17f))
+                1 -> Canvas(Modifier.size(20.dp).semantics { contentDescription = "Delete" }) { // trash can
+                    val w = size.width; val sw = w * 0.09f; val red = Color(0xFFFF453A)
+                    drawLine(red, Offset(w * 0.12f, w * 0.22f), Offset(w * 0.88f, w * 0.22f), sw, StrokeCap.Round)
+                    drawLine(red, Offset(w * 0.38f, w * 0.1f), Offset(w * 0.62f, w * 0.1f), sw, StrokeCap.Round)
+                    drawRoundRect(red, Offset(w * 0.22f, w * 0.22f), Size(w * 0.56f, w * 0.7f), CornerRadius(w * 0.1f), style = Stroke(sw))
+                }
+                else -> BasicText("Delete This Wallpaper", style = text(15f, c = Color(0xFFFF453A)), maxLines = 1, softWrap = false)
+            }
+        }
         // page dots: one per face + the ADD NEW card, the current one white (28.6 s)
         val count = LockStyle.faces.size + 1
         val cur = idx.coerceIn(0, count - 1)
@@ -163,7 +182,6 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
                 d / 2, Offset(x0 + i * pitch, size.height / 2))
         }
         // "Focus" capsule on the card: shows the Focuses, one of which this Lock Screen can be linked to [iPhone User Guide]
-        val context = LocalContext.current
         var choosing by androidx.compose.runtime.remember(LockStyle.current) { androidx.compose.runtime.mutableStateOf(false) }
         val cardBottom = maxHeightPt - cardTop
         if (!model.onAddNewCard) {

@@ -560,7 +560,7 @@ fun HomeScreen(
                 if (model.editing && geo.editButtonRect(left = true).inflate(6f * density).contains(p)) return Hit.EditCustomize
                 // Editing: dots sit in a glass capsule → page overview (magnifier is gone then) [Duo, video 6, 11 s]
                 if (model.editing && duoDotsCapsule(geo, pager.pos, density).inflate(6f * density).contains(p)) return Hit.PageDots
-                if (duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
+                if (duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && searchButtonShown()) return Hit.Pill
             }
             // Edit / Done are drawn above everything, so they are asked before the Today view and the App Library: a tap
             // on them there counted as "empty spot" and ended edit mode
@@ -583,7 +583,7 @@ fun HomeScreen(
                 }
                 return Hit.Today
             }
-            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
+            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && searchButtonShown()) return Hit.Pill
             if (libEnabledNow()) {
                 val libOffset = geo.libraryOffset(pager.delta(libIndexNow()))
                 // only if the App Library is really in view — Duo unfolded it otherwise starts at 2 × 448 pt, i.e.
@@ -595,7 +595,7 @@ fun HomeScreen(
                 if (geo.duo && libraryOnScreen && duoLibAmount() > LIB_COVERS_AT && p.x < libOffset) return Hit.Covered
             }
             // Duo: magnifier is in the right column → check before icons/App Library (otherwise a cell covers it)
-            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
+            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && searchButtonShown()) return Hit.Pill
             val icons = buildList {
                 val pos = pager.pos
                 for (page in floor(pos).toInt()..(ceil(pos).toInt() + geo.pagesVisible - 1)) {
@@ -624,7 +624,7 @@ fun HomeScreen(
                 val w = model.widgets[id]
                 if (w != null) geo.widgetRect(tl, w.cols, w.rows).contains(p) else geo.cellHitRect(tl).contains(p)
             }?.let { return Hit.Icon(it.first, it.second) }
-            if (!model.editing && !Tweaks.hideSearchPill && geo.pillRect.contains(p)) return Hit.Pill
+            if (!model.editing && searchButtonShown() && geo.pillRect.contains(p)) return Hit.Pill
             if (model.editing && geo.pillRect.contains(p)) return Hit.PageDots // iOS: dots in edit mode → page overview
             return Hit.Empty
         }
@@ -1064,7 +1064,7 @@ fun HomeScreen(
                     translationY = model.searchProgress.value * density
                     val sc = model.searchContentScale(); scaleX = sc; scaleY = sc
                 }) { DuoDots(geo, pager, density, dotCount = display.pages.size.coerceAtLeast(1)) { model.badgeScale.value } }
-                DuoSearchButton(model, geo, density)
+                if (io.github.janhurn9400.liquidy.data.HomeOptions.searchOnHome) DuoSearchButton(model, geo, density)
             }
             // Unlock (M-UNLOCK): pill/dots fly in like the items, around their own centre
             Box(Modifier.fillMaxSize().graphicsLayer {
@@ -2540,3 +2540,6 @@ private fun Modifier.controlCenterPull(model: HomeModel, geo: HomeGeometry, w: F
 
 /** Folder: after the context menu opened, the finger must move this many touch slops before it becomes a drag. */
 private const val FOLDER_MENU_DRAG_SLOP = 3f
+
+/** Is there a Search button on the Home Screen to tap? */
+private fun searchButtonShown() = !Tweaks.hideSearchPill && io.github.janhurn9400.liquidy.data.HomeOptions.searchOnHome

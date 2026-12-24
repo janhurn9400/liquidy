@@ -680,7 +680,6 @@
     <string name="settings_search_recent">Show Recent Searches</string>
     <string name="settings_sec_lock">Lock Screen</string>
     <string name="settings_lock_wake">Show on Wake</string>
-    <string name="settings_lock_previews">Show Previews While Locked</string>
     <string name="settings_lock_footer">When the screen wakes, Liquidy\'s Lock Screen stands in front of Android\'s. Swipe up to unlock with your PIN or fingerprint as usual. Without previews, notifications only show their app.</string>
     <string name="settings_search_engine">Search Engine</string>
     <string name="widget_month">Month</string>
@@ -778,4 +777,8 @@
     <string name="reset_home_confirm">Reset Home Screen</string>
     <string name="settings_sec_badges">Notification Badges</string>
     <string name="settings_badges_library">Show in App Library</string>
+    <string name="settings_previews_always">Show Previews: Always</string>
+    <string name="settings_previews_unlocked">Show Previews: When Unlocked</string>
+    <string name="settings_previews_never">Show Previews: Never</string>
+    <string name="settings_search_on_home">Show Search on Home Screen</string>
 </resources>

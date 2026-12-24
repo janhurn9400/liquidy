@@ -431,7 +431,14 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                             open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         } else {
                             ToggleRow(stringResource(R.string.settings_lock_wake), lock.enabled) { lock.set(context, it) }
-                            if (lock.enabled) { Divider(); ToggleRow(stringResource(R.string.settings_lock_previews), lock.previews) { lock.setPreviews(context, it) } }
+                            if (lock.enabled) listOf(
+                                io.github.janhurn9400.liquidy.data.LockScreen.Previews.Always to R.string.settings_previews_always,
+                                io.github.janhurn9400.liquidy.data.LockScreen.Previews.WhenUnlocked to R.string.settings_previews_unlocked,
+                                io.github.janhurn9400.liquidy.data.LockScreen.Previews.Never to R.string.settings_previews_never,
+                            ).forEach { (choice, label) ->
+                                Divider()
+                                CheckRow(stringResource(label), lock.previews == choice) { lock.setPreviews(context, choice) }
+                            }
                         }
                     }
             }
@@ -464,6 +471,10 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     LinkRow(stringResource(R.string.reset_home_row)) { model.resetAsk = true }
                 }
                 Section(stringResource(R.string.settings_sec_search), footer = stringResource(R.string.settings_web_suggest_footer)) {
+                    ToggleRow(stringResource(R.string.settings_search_on_home), io.github.janhurn9400.liquidy.data.HomeOptions.searchOnHome) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setSearchOnHome(context, it)
+                    }
+                    Divider()
                     ToggleRow(stringResource(R.string.settings_web_suggest), io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.enabled) {
                         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.set(context, it)
                     }

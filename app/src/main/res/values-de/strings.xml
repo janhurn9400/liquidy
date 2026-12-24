@@ -680,7 +680,6 @@
     <string name="settings_search_recent">Letzte Suchen anzeigen</string>
     <string name="settings_sec_lock">Sperrbildschirm</string>
     <string name="settings_lock_wake">Beim Aktivieren anzeigen</string>
-    <string name="settings_lock_previews">Vorschauen im Sperrzustand</string>
     <string name="settings_lock_footer">Wenn der Bildschirm aufleuchtet, steht der Sperrbildschirm von Liquidy vor dem von Android. Nach oben streichen entsperrt wie gewohnt mit PIN oder Fingerabdruck. Ohne Vorschauen zeigen Mitteilungen nur ihre App.</string>
     <string name="settings_search_engine">Suchmaschine</string>
     <string name="widget_month">Monat</string>
@@ -778,4 +777,8 @@
     <string name="reset_home_confirm">Zurücksetzen</string>
     <string name="settings_sec_badges">Mitteilungskennzeichen</string>
     <string name="settings_badges_library">In App-Mediathek zeigen</string>
+    <string name="settings_previews_always">Vorschauen: Immer</string>
+    <string name="settings_previews_unlocked">Vorschauen: Wenn entsperrt</string>
+    <string name="settings_previews_never">Vorschauen: Nie</string>
+    <string name="settings_search_on_home">Suche auf dem Homescreen zeigen</string>
 </resources>

@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -103,7 +107,8 @@ fun SearchPill(
         }
     }
     val dotsAlpha by animateFloatAsState(
-        targetValue = if (showDots) 1f else 0f,
+        // Search not shown on the Home Screen: the dots stay
+        targetValue = if (showDots || !io.github.janhurn9400.liquidy.data.HomeOptions.searchOnHome) 1f else 0f,
         animationSpec = tween(Motion.pillCrossfade.value.roundToInt()),
         label = "pillDots",
     )
@@ -292,7 +297,17 @@ fun SearchPill(
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
                 }
-                MicGlyph(DesignTokens.searchMicSize.dp, glyph)
+                // typed something: the microphone makes way for the clear button [iPhone User Guide, "Start a new search"]
+                if (model.query.isEmpty()) MicGlyph(DesignTokens.searchMicSize.dp, glyph)
+                else Canvas(Modifier.size(DesignTokens.searchMicSize.dp)
+                    .semantics { contentDescription = "Clear text" }
+                    .pointerInput(Unit) { detectTapGestures { model.query = "" } }) {
+                    val r = size.minDimension / 2
+                    drawCircle(glyph, r)
+                    val a = r * 0.36f; val sw = r * 0.18f
+                    drawLine(Color.Black.copy(alpha = 0.6f), center + Offset(-a, -a), center + Offset(a, a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(Color.Black.copy(alpha = 0.6f), center + Offset(a, -a), center + Offset(-a, a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                }
             }
         }
     }

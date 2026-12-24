@@ -935,3 +935,16 @@ activities (User Guide, "Dynamic Island"). A third island bubble is not drawn: n
 - [SOURCED] The Lock Screen's Focus button offers Do Not Disturb, Personal, Sleep and Work. A linked Lock Screen appears when its Focus is on, and choosing that Lock Screen turns the Focus on (iPhone User Guide, "Link a Focus to your Lock Screen").
 - Android: Do Not Disturb is Android's own. Personal, Sleep and Work are modes Liquidy adds (AutomaticZenRule); they need "Do Not Disturb" access. An app can switch only the modes it added, so Android's Bedtime or Driving mode cannot be chosen and shows as Do Not Disturb. Each mode's people and apps are set in Android's mode settings.
 - Not built: custom Focuses, "Until I leave this location", schedules, a Home Screen page set per Focus. "Until this evening" (19:00) and the look of the lists are [ESTIMATED]; the glyphs are Material icons.
+
+## Lock Screen and Search checked against the iPhone User Guide (iOS 27), 2026-12-24
+Pages under support.apple.com/guide/iphone/ [SOURCED: behaviour only, looks and distances are ours]:
+- `access-features-from-the-lock-screen-iphcd5c65ccf`: swipe left on the Lock Screen opens the camera; swipe up from the
+  middle shows earlier notifications (so it no longer unlocks); Show Previews is Always / When Unlocked / Never.
+- `wake-unlock-and-lock-iph5a0b5b9c5`: swipe up from the bottom unlocks.
+- `create-a-custom-lock-screen-iph4d0e6c351`: swipe up on a Lock Screen in the gallery, trash, Delete This Wallpaper.
+- `search-on-iphone-iph3c511548`: × in the search field starts a new search; Search can be taken off the Home Screen.
+Camera swipe distance (T-NC.cameraSwipe) and the delete button's look are [ESTIMATED].
+
+Documented but not built: swipe right for widgets, Control Center and swipe-down Search on the Lock Screen, the Allow
+Access When Locked switches, pinching notifications to change the layout (the guide gives no direction), quick actions
+(timer, Focus) in Search.

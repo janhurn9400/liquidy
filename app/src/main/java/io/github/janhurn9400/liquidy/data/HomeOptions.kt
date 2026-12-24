@@ -21,10 +21,20 @@ object HomeOptions {
     var badgesInLibrary by mutableStateOf(false)
         private set
 
+    /** The Search button on the Home Screen (the original's "Show on Home Screen", on by default). */
+    var searchOnHome by mutableStateOf(true)
+        private set
+
+    fun setSearchOnHome(c: Context, on: Boolean) {
+        searchOnHome = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("searchOnHome", on).apply()
+    }
+
     fun load(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         newAppsInLibraryOnly = p.getBoolean("newAppsLibrary", false)
         badgesInLibrary = p.getBoolean("badgesLibrary", false)
+        searchOnHome = p.getBoolean("searchOnHome", true)
     }
 
     fun setBadgesInLibrary(c: Context, on: Boolean) {

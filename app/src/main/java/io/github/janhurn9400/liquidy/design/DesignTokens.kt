@@ -679,6 +679,7 @@ object StatusOverlayLayout {
  * notifications → [ESTIMATED] from the original's look.
  */
 object NcLayout {
+    val cameraSwipe = tunable("T-NC.cameraSwipe", "Swipe left for the camera", "Notification Center", 80f, 40f, 200f, "pt") // [ESTIMATED]
     val dateTop = tunable("T-NC.dateTop", "Date: cap top", "Notification Center", 87f, 40f, 200f, "pt")          // [MEASURED] 87–103
     val dateSize = tunable("T-NC.dateSize", "Date: font size", "Notification Center", 21f, 12f, 32f, "sp")       // [MEASURED] cap 16 pt
     val clockTop = tunable("T-NC.clockTop", "Clock: digit top", "Notification Center", 117f, 60f, 260f, "pt")    // [MEASURED]
