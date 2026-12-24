@@ -83,13 +83,16 @@ internal fun widgetContentEffect(look: WidgetLook): androidx.compose.ui.graphics
  * plate colour is read just inside [area] (left, top, right, bottom in the layer's pixels):
  *  - Default / Dark: what stands out from the plate keeps its colours; grey writing from a light plate turns light.
  *  - Clear / Tinted: what stands out is drawn in [ink].
+ *  A dark symbol on a filled button stays dark in Clear / Tinted: cut out to the glass it would all but vanish over a
+ *  bright wallpaper. [reach] (px) is how far to look around a pixel for the fill it sits in.
  * A widget whose edges don't agree on one colour is a picture and is left as it is; so is anything with fine detail,
  * even where its colour is close to the plate's: a wrong guess must not leave an empty box.
  */
-internal fun widgetStyleEffect(look: WidgetLook, area: FloatArray, ink: Color): androidx.compose.ui.graphics.RenderEffect {
+internal fun widgetStyleEffect(look: WidgetLook, area: FloatArray, ink: Color, reach: Float): androidx.compose.ui.graphics.RenderEffect {
     val sh = android.graphics.RuntimeShader(WIDGET_STYLE_AGSL)
     sh.setFloatUniform("area", area[0], area[1], area[2], area[3])
     sh.setFloatUniform("ink", ink.red, ink.green, ink.blue)
+    sh.setFloatUniform("reach", reach)
     sh.setFloatUniform("mode", if (look == WidgetLook.Original || look == WidgetLook.Dark) 0f else 1f)
     return android.graphics.RenderEffect.createRuntimeShaderEffect(sh, "content").asComposeRenderEffect()
 }
@@ -99,6 +102,7 @@ uniform shader content;
 uniform float4 area;
 uniform float3 ink;
 uniform float mode;
+uniform float reach;
 float lum(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }
 half4 main(float2 p) {
     half4 c = content.eval(p);
@@ -139,8 +143,20 @@ half4 main(float2 p) {
         // one ink, so shades carry the picture: the further in brightness from the plate, the stronger. A filled button
         // and the symbol on it then differ, instead of both turning into one white disc.
         float shade = max(abs(lum(col) - plateL) * 1.2, 0.35 * min(away / 0.35, 1.0));
-        k = clamp(max(shade, faint), 0.0, 1.0) * float(c.a);
-        return half4(half3(ink) * k, k);
+        // a pixel with a fill on most sides is a symbol (or its button): there the shades alone count (no faint
+        // edges), and what isn't ink is dark, not glass
+        float inside = 0.0;
+        if (shade < 0.9) {
+            for (int i = 0; i < 8; i++) {
+                float t = float(i) * 0.785398;
+                half4 n = content.eval(p + reach * float2(cos(t), sin(t)));
+                if (n.a > 0.5) inside += step(0.3, abs(lum(float3(n.rgb) / float(n.a)) - plateL) * 1.2);
+            }
+        }
+        bool filled = inside > 5.5;
+        k = clamp(filled ? shade : max(shade, faint), 0.0, 1.0) * float(c.a);
+        float alpha_ = filled ? k + (1.0 - k) * 0.8 * float(c.a) : k;
+        return half4(half3(ink) * k, alpha_);
     }
     k = clamp(max(away / 0.35, faint), 0.0, 1.0) * float(c.a);
     float3 rgb = col;
