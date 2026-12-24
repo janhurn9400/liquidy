@@ -133,7 +133,7 @@
     <string name="settings_status_over_apps_service">Turn On Service</string>
     <string name="settings_status_over_apps_footer">The status symbols float over other apps at the top right, like on the home screen; pull them down to open the Control Center there too. Recommended with root (Magisk): only then do its switches turn things on and off directly — without it most of them open Android\'s settings. Hiding Android\'s own status icons needs root or Shizuku.</string>
     <string name="settings_panels_over_apps">Control Center over Apps</string>
-    <string name="settings_panels_over_apps_footer">In any app, pull down from the top right to open the Control Center and from the top left to open the Notification Center. Recommended with root (Magisk) or Shizuku: without either, most switches open Android\'s settings and Android\'s own panel may show briefly behind ours. In landscape Android\'s panels open.</string>
+    <string name="settings_panels_over_apps_footer">On the home screen and in any app, pull down from the top right to open the Control Center and from the top left to open the Notification Center. Recommended with root (Magisk) or Shizuku: without either, most switches open Android\'s settings and Android\'s own panel may show briefly behind ours. In landscape Android\'s panels open.</string>
     <string name="settings_panels_open_in">Open in Apps</string>
     <string name="settings_panels_open_in_footer">Turn an app off to get Android\'s own panels there.</string>
     <string name="settings_muted">Muted Notifications</string>

@@ -48,6 +48,8 @@ import kotlinx.coroutines.launch
  *
  * Normal phone style ([phone]): Android's status bar stays as it is and nothing floats. Two invisible zones exactly as
  * tall as the status bar take the pulls of the original: right half → Control Center, left half → Notification Center.
+ * They are there on the home screen too: a pull from the very top never reaches the launcher's own window, without
+ * them Android's shade takes it.
  */
 object StatusOverlay {
     private const val TOUCHES = 24
@@ -313,7 +315,8 @@ object StatusOverlay {
         val preview = previewing && home && !phone
         androidIcons(active() && !phone && (home || shownHere))
         val usable = !phone || (!locked && roomy(s))
-        val show = active() && usable && !shadeOpen && (preview || (!home && pkg != null && pkg != "android" && shownHere))
+        val inApp = !home && pkg != null && pkg != "android" && shownHere
+        val show = active() && usable && !shadeOpen && (preview || inApp || (phone && home))
         if (show) { show(s); main.removeCallbacks(sampler); if (!phone) main.postDelayed(sampler, L.SAMPLE_DELAY_MS) } else hide()
     }
 
@@ -557,7 +560,11 @@ object StatusOverlay {
         if (!phone || Privileged.via != Privileged.Via.None) return
         SHADE_DROP_MS.forEach { ms ->
             main.postDelayed({
-                if (force || ccView != null || ncView != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                if (force || ccView != null || ncView != null) {
+                    s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                    // System UI's "pane gone" event can be missed: the zones must not stay away, or the next pull is Android's
+                    if (ms == SHADE_DROP_MS.last() && shadeOpen) { shadeOpen = false; update(s) }
+                }
             }, ms)
         }
     }
