@@ -533,6 +533,9 @@ fun HomeScreen(
             }
             if (pager.position.value < 0f && p.x < -pager.position.value * geo.sideStride) {
                 if (model.editing) {
+                    // Edit / Done lie above the Today view too — else a tap on them counted as "empty spot" and ended edit mode
+                    if (!geo.duo && geo.editButtonHitRect(left = false).contains(p)) return Hit.EditDone
+                    if (!geo.duo && geo.editButtonHitRect(left = true).contains(p)) return Hit.EditCustomize
                     val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
                     // Resize handle bottom right (before the badge), like on the home screen
                     TodayLayout.place(model.today, model::sizeOf, geo, density).firstOrNull { (_, r) ->
@@ -1711,11 +1714,14 @@ fun HomeScreen(
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.CALENDAR) calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.WEATHER) calendarPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.PHOTOS) calendarPermission.launch(android.Manifest.permission.READ_MEDIA_IMAGES)
-                    if (model.addingToStack) { model.addingToStack = false; model.addToStack(spec) } else {
-                    // Picker → always home screen (Today page has its own path). Open on Today → page to page 1 first
-                    val onToday = pager.position.value < -0.5f
-                    val page = if (onToday) 0 else pager.currentPage.coerceAtMost(model.display.pages.lastIndex)
-                    if (onToday) scope.launch { pager.animateTo(0) }
+                    if (model.addingToStack) { model.addingToStack = false; model.addToStack(spec) }
+                    // opened on the Today view → the widget goes there, at the top
+                    else if (pager.position.value < -0.5f) {
+                        model.addTodayWidget(spec)
+                        scope.launch { model.todayScroll.animateTo(0f) }
+                        model.enterEdit()
+                    } else {
+                    val page = pager.currentPage.coerceAtMost(model.display.pages.lastIndex)
                     val id = model.addWidget(spec, page)
                     // flies from the preview of the detail sheet (screen centre, ≈ 55 % height) to its slot
                     model.startWidgetLanding(id, io.github.janhurn9400.liquidy.ui.widgets.PickerLaunch.previewCenter ?: Offset(w / 2, h * LAND_FROM_Y)) { screenRectOf(id)?.center }

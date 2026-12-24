@@ -249,17 +249,22 @@ object WallpaperRenderer {
     }
 
     private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
+        // averaged premultiplied and with alpha: the folder blurs a picture of the icons alone (Android blurs its own
+        // wallpaper behind it), and forcing that opaque turned everything around the icons black
+        val seeThrough = px.any { it ushr 24 != 0xFF }
+        if (seeThrough) for (i in px.indices) px[i] = scaleRgb(px[i]) { c, al -> c * al / 255 }
         val tmp = IntArray(px.size)
         fun pass(src: IntArray, dst: IntArray, len: Int, lines: Int, step: Int, lineStep: Int) {
             for (l in 0 until lines) {
-                var ra = 0; var ga = 0; var ba = 0
+                var aa = 0; var ra = 0; var ga = 0; var ba = 0
                 val base = l * lineStep
                 fun at(i: Int) = src[base + i.coerceIn(0, len - 1) * step]
-                for (i in -r..r) { val c = at(i); ra += (c shr 16) and 0xFF; ga += (c shr 8) and 0xFF; ba += c and 0xFF }
+                for (i in -r..r) { val c = at(i); aa += c ushr 24; ra += (c shr 16) and 0xFF; ga += (c shr 8) and 0xFF; ba += c and 0xFF }
                 val n = 2 * r + 1
                 for (i in 0 until len) {
-                    dst[base + i * step] = (0xFF shl 24) or ((ra / n) shl 16) or ((ga / n) shl 8) or (ba / n)
+                    dst[base + i * step] = ((aa / n) shl 24) or ((ra / n) shl 16) or ((ga / n) shl 8) or (ba / n)
                     val add = at(i + r + 1); val sub = at(i - r)
+                    aa += (add ushr 24) - (sub ushr 24)
                     ra += ((add shr 16) and 0xFF) - ((sub shr 16) and 0xFF)
                     ga += ((add shr 8) and 0xFF) - ((sub shr 8) and 0xFF)
                     ba += (add and 0xFF) - (sub and 0xFF)
@@ -268,6 +273,12 @@ object WallpaperRenderer {
         }
         pass(px, tmp, w, h, 1, w)   // horizontal
         pass(tmp, px, h, w, w, 1)   // vertical
+        if (seeThrough) for (i in px.indices) px[i] = scaleRgb(px[i]) { c, al -> if (al == 0) 0 else minOf(255, c * 255 / al) }
+    }
+
+    private inline fun scaleRgb(c: Int, f: (Int, Int) -> Int): Int {
+        val al = c ushr 24
+        return (al shl 24) or (f((c shr 16) and 0xFF, al) shl 16) or (f((c shr 8) and 0xFF, al) shl 8) or f(c and 0xFF, al)
     }
 
     /**
