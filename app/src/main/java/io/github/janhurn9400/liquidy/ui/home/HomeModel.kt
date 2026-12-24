@@ -2130,7 +2130,28 @@ class HomeModel(
         scope.launch { searchBlockOffset.animateTo(0f, Motion.search.spec()) }
     }
 
+    /** "Search or Ask", pulled down from the top middle; shares [query] with search. */
+    var askOpen by mutableStateOf(false)
+        private set
+    val askAmount = Animatable(0f)
+    val askVisible by derivedStateOf { askOpen || askAmount.value > 0.001f }
+
+    fun openAsk() {
+        if (searchOpen || askOpen) return
+        io.github.janhurn9400.liquidy.data.PerfBoost.kick()
+        query = ""
+        askOpen = true
+        scope.launch { askAmount.animateTo(1f, Motion.askOpen.spec()) }
+    }
+
+    private fun closeAsk(animated: Boolean) {
+        askOpen = false
+        query = ""
+        scope.launch { if (animated) askAmount.animateTo(0f, Motion.askOpen.spec()) else askAmount.snapTo(0f) }
+    }
+
     override fun closeSearch(animated: Boolean) {
+        if (askOpen) { closeAsk(animated); return }
         morphTarget = -1f
         morphTo(0f, Motion.searchClose)
         if (!animated) scope.launch { searchMorph.snapTo(0f) }

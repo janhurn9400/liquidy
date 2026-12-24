@@ -172,7 +172,9 @@ private const val COLUMNS = 4 // IMG_3131: 4 suggestions per row
 
 /** Results view while typing [iPhone 10-11 17:10]: apps, calculator, contacts, settings, photos, files, suggestions (web). */
 @Composable
-private fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Boolean, launch: (AppEntry, Rect) -> Unit) {
+internal fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Boolean, launch: (AppEntry, Rect) -> Unit,
+    /** dp above the first section; "Search or Ask" has its field up there. */
+    top: Float = RESULTS_TOP) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val q = model.query
     val apps = model.searchResults(COLUMNS)
@@ -236,7 +238,7 @@ private fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Boo
     Column(
         colMod.then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .fillMaxSize()
-            .padding(top = RESULTS_TOP.dp, bottom = bottom)
+            .padding(top = top.dp, bottom = bottom)
             .nestedScroll(closeConn)
             .androidx_verticalScroll()
             .clickable(interactionSource = noRipple, indication = null) { },
@@ -331,7 +333,7 @@ private fun headerStyle() = TextStyle(
 private fun fieldStyle() = TextStyle(fontFamily = Inter, fontSize = DesignTokens.searchFieldFontSize.value.sp, color = DesignTokens.searchTextColor)
 
 @Composable
-private fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
+internal fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
     val bounds = remember { arrayOf(Rect.Zero) }
     Column(
         Modifier
