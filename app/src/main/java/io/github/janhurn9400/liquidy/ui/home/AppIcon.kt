@@ -151,11 +151,8 @@ fun StyledIcon(
         when (style) {
             io.github.janhurn9400.liquidy.design.IconStyle.Default -> { black = tokens.glassTint.value; white = tokens.glassWhiteTint.value; wash = null }
             io.github.janhurn9400.liquidy.design.IconStyle.Dark -> { black = tokens.GLASS_ICON_DARK; white = 0f; wash = null }
-            io.github.janhurn9400.liquidy.design.IconStyle.Clear -> {
-                black = if (dark) tokens.ICON_CLEAR_DARK_TINT else tokens.glassTint.value
-                white = if (dark) tokens.glassWhiteTint.value else tokens.CLEAR_LIGHT_TINT
-                wash = null
-            }
+            // Clear is exactly the folder's glass: no extra tint
+            io.github.janhurn9400.liquidy.design.IconStyle.Clear -> { black = tokens.glassTint.value; white = tokens.glassWhiteTint.value; wash = null }
             else -> {
                 black = tokens.glassTint.value; white = 0f
                 wash = androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -297,21 +294,23 @@ fun IconCell(
                     }
             ) { iconContent() }
             if (label != null) {
-                BasicText(
-                    modifier = Modifier.graphicsLayer { alpha = labelAlpha() },
-                    text = label,
-                    style = TextStyle(
-                        fontFamily = Inter,
-                        fontSize = DesignTokens.labelFontSize.value.sp,
-                        letterSpacing = DesignTokens.labelLetterSpacing.value.sp,
-                        color = DesignTokens.labelColor,
-                        shadow = DesignTokens.labelShadow,
-                        textAlign = TextAlign.Center,
-                    ),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                    BasicText(
+                        modifier = Modifier.graphicsLayer { alpha = labelAlpha() },
+                        text = label,
+                        style = TextStyle(
+                            fontFamily = Inter,
+                            fontSize = DesignTokens.labelFontSize.value.sp,
+                            letterSpacing = DesignTokens.labelLetterSpacing.value.sp,
+                            color = DesignTokens.labelColor,
+                            shadow = DesignTokens.labelShadow,
+                            textAlign = TextAlign.Center,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             if (showBadge) MinusBadge(wallpaper, Modifier.graphicsLayer {
                 val s = badgeScale()
@@ -364,8 +363,10 @@ internal fun NotificationBadge(count: Int, modifier: Modifier = Modifier) {
             .background(NOTIF_RED).padding(horizontal = NOTIF_PAD.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text, style = TextStyle(fontFamily = Inter, fontSize = NOTIF_FONT.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
-            letterSpacing = (-0.2).sp, color = Color.White))
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            BasicText(text, style = TextStyle(fontFamily = Inter, fontSize = NOTIF_FONT.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
+                letterSpacing = (-0.2).sp, color = Color.White))
+        }
     }
 }
 
