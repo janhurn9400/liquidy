@@ -297,7 +297,7 @@ private fun AddWidgetSheet(e: PickerEntry, out: Boolean = false, onClose: () -> 
             }
             Box(
                 Modifier.align(Alignment.TopCenter).offset(y = buttonY.dp).padding(horizontal = SIDE.dp)
-                    .fillMaxWidth().height(48.dp).clip(CircleShape).background(BLUE)
+                    .fillMaxWidth().height(48.dp).clip(CircleShape).background(addColour(e.iosType))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { PickerLaunch.added = true; onAdd() },
                 contentAlignment = Alignment.Center,
             ) {
@@ -328,6 +328,13 @@ private const val CAPTION_GAP = 10f
 private const val ADD_TOP = 134f
 private const val ADD_BUTTON_Y = 767f
 private val BLUE = Color(0xFF0A84FF)
+
+/** The button takes the app's own colour where the original's is known (review video 3:30: calendar and music are red). */
+private fun addColour(type: String?) = when (type) {
+    IosWidgetTypes.CALENDAR -> Color(0xFFFF3B30)
+    IosWidgetTypes.MUSIC -> Color(0xFFFA2D48)
+    else -> BLUE
+}
 
 private const val WIDE_SHEET_W = 470f // pt, ≈ iPhone width + margin
 private const val ADD_BOTTOM_ROOM = 34f
