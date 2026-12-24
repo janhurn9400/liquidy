@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.glass.iconGlass
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -276,7 +277,7 @@ private fun PageThumbnail(model: HomeModel, geo: HomeGeometry, items: List<Strin
                         folder != null -> FolderIconView(key, folder, model.apps, showLabel = false, wallpaper = wallpaper,
                             pressAlpha = { 0f }, jiggle = { 0f }, clockSeconds = { 0f }, mergeHint = false)
                         model.apps[key] != null -> Box(Modifier.fillMaxSize().clip(io.github.janhurn9400.liquidy.design.ContinuousRoundedShape(DesignTokens.iconCorner.dp))) {
-                            StyledIcon(model.apps.getValue(key), wallpaper, Modifier.fillMaxSize())
+                            StyledIcon(model.apps.getValue(key), wallpaper, Modifier.fillMaxSize().iconGlass())
                         }
                     }
                 }

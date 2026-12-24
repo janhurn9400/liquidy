@@ -103,9 +103,9 @@ fun FolderIconView(
                 // Read the jiggle → glass redraws every frame (background stays still)
                 jiggleValues(jiggle(), clockSeconds(), phases, density)
             }.drawWithContent {
-                // Light rim top/bottom like every app icon (T-OBJ-RIM) — the folder is an icon too
+                // Glass edge like every app icon (T-ICON-GLASS) — the folder is an icon too
                 drawContent()
-                io.github.janhurn9400.liquidy.glass.drawObjectRim(this, io.github.janhurn9400.liquidy.design.ContinuousRoundedShape(DesignTokens.iconCorner.dp))
+                with(io.github.janhurn9400.liquidy.glass.IconGlass) { drawSheen() }
             }) {
                 io.github.janhurn9400.liquidy.glass.LiquidGlass(
                     shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.iconCorner.dp),

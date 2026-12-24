@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import io.github.janhurn9400.liquidy.glass.widgetGlass
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -135,6 +136,12 @@ internal fun widgetBackground(normal: Color): Color = if (LocalWidgetTinted.curr
 
 @Composable
 fun IosWidget(type: String, cols: Int, rows: Int = 2, modifier: Modifier = Modifier, config: String? = null) {
+    // the glass edge lies over every look; the caller clips to the widget's shape
+    Box(modifier.widgetGlass()) { StyledIosWidget(type, cols, rows, Modifier.fillMaxSize(), config) }
+}
+
+@Composable
+private fun StyledIosWidget(type: String, cols: Int, rows: Int, modifier: Modifier, config: String?) {
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
     // photos keep their real colours (a tint would falsify them); everything else gets the plate like the icons
     val look = if (type == IosWidgetTypes.PHOTOS) WidgetLook.Original else WidgetLook.current()

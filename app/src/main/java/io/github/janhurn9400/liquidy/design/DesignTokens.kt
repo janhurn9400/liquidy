@@ -400,6 +400,28 @@ object DesignTokens {
     const val TINT_ICON_GAIN = 1.3f
     const val TINT_ICON_FLOOR = 0.35f
 
+    // ── Liquid Glass on app icons (T-ICON-GLASS) [ESTIMATED] after published descriptions of iOS 27 (sharper layers,
+    // highlights along the top and bottom edges; edge ≈ 1–1.5 pt and near-black Dark plates from a filmed phone, youtu.be/GngAGGNcT7U); widths and offsets are shares of the icon's edge
+    const val ICON_GLASS_PX = 256          // the overlay is drawn once at this size
+    const val ICON_GLASS_EDGE_W = 0.018f
+    const val ICON_GLASS_EDGE_TOP = 0.85f
+    const val ICON_GLASS_EDGE_SIDE = 0.16f
+    const val ICON_GLASS_EDGE_BOTTOM = 0.55f
+    const val ICON_GLASS_LEAN = 0.35f      // the light comes a little from the left
+    const val ICON_GLASS_GLOW = 0.3f
+    const val ICON_GLASS_GLOW_W = 0.05f
+    const val ICON_GLASS_DOME = 0.1f
+    const val WIDGET_GLASS_PIECE = 1.7f    // corner piece of the widget edge, × corner radius (the curve ends inside it)
+    const val WIDGET_GLASS_DOME = 0.06f
+    const val ICON_DEPTH_SHADOW = 0.3f     // motif above its plate: shadow strength, softness, drop
+    const val ICON_DEPTH_BLUR = 0.03f
+    const val ICON_DEPTH_DROP = 0.022f
+    const val ICON_DEPTH_EDGE = 0.55f      // light along the motif's upper edges
+    const val ICON_DEPTH_EDGE_W = 0.012f
+    const val ICON_GLYPH_BOTTOM = 0.82f    // opacity of a one-colour motif at its lower end
+    const val ICON_CLEAR_DARK_TINT = 0.22f // Clear icons: less black than the widgets' glass, with a little milk
+    const val ICON_CLEAR_DARK_MILK = 0.07f
+
     // ── Object rim (T-OBJ-RIM): light edge of icons and widgets [MEASURED] user iPhone 10-18 (2.29 px/pt): plate 43 → edge
     // 102 (white α ≈ 0.28) on the top/bottom hairline, then +14/+9/+5 inwards (glow α ≈ 0.07); sides almost none
     val objectRimLine = tunable("T-OBJ-RIM.line", "Icon/widget rim: light line", "Icon", 0.3f, 0f, 1f)
