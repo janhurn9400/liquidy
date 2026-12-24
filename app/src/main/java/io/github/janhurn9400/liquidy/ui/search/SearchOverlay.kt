@@ -364,11 +364,13 @@ internal fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
             shape = ContinuousRoundedShape(DesignTokens.iconCorner.dp),
         )
         Spacer(Modifier.height(DesignTokens.searchLabelGap.dp))
-        BasicText(
-            app.label,
-            style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = Color.White, textAlign = TextAlign.Center),
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            BasicText(
+                app.label,
+                style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = Color.White, textAlign = TextAlign.Center),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

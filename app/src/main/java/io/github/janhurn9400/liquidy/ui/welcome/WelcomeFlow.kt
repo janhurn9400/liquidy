@@ -852,7 +852,7 @@ internal fun RootSteps(active: Boolean, cardColor: Color = CELL, cardCorner: Flo
             if (i > 0) Box(Modifier.padding(start = 56.dp).fillMaxWidth().height(0.5.dp).background(Color(0x1F000000)))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(ACCENT), contentAlignment = Alignment.Center) {
-                    BasicText("${i + 1}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White))
+                    io.github.janhurn9400.liquidy.ui.common.FixedTextSize { BasicText("${i + 1}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White)) }
                 }
                 Spacer(Modifier.width(14.dp))
                 val style = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 21.sp, letterSpacing = (-0.3).sp, color = LABEL)

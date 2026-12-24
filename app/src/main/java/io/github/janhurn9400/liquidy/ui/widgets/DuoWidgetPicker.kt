@@ -358,12 +358,15 @@ private fun DetailSheet(
             drawLine(Color.Black, Offset(a, a), Offset(size.width - a, size.height - a), sw, StrokeCap.Round)
             drawLine(Color.Black, Offset(size.width - a, a), Offset(a, size.height - a), sw, StrokeCap.Round)
         }
-        Column(Modifier.fillMaxWidth().padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(e.subtitle, maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black, textAlign = TextAlign.Center))
-            Spacer(Modifier.height(6.dp))
-            // Android widgets have one text only: not the same line twice
-            val description = widgetDescription(e)
-            if (description != e.subtitle) BasicText(description, maxLines = 2, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = GREY_TEXT, textAlign = TextAlign.Center))
+        // the preview below sits at a measured height: the headline keeps the drawn size
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            Column(Modifier.fillMaxWidth().padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BasicText(e.subtitle, maxLines = 2, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black, textAlign = TextAlign.Center))
+                Spacer(Modifier.height(6.dp))
+                // Android widgets have one text only: not the same line twice
+                val description = widgetDescription(e)
+                if (description != e.subtitle) BasicText(description, maxLines = 2, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = GREY_TEXT, textAlign = TextAlign.Center))
+            }
         }
         // Size carousel: current size centred, neighbours peek in at the edge
         val small = DesignTokens.widgetSmall.value

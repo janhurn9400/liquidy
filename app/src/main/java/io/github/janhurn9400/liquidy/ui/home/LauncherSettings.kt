@@ -239,7 +239,7 @@ private fun CategoryList(tick: Int, largeTitle: Boolean, onSelect: (Category) ->
         Group {
             cats.forEachIndexed { i, c ->
                 Row(
-                    Modifier.fillMaxWidth().height(ROW_H.dp)
+                    Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(c) }
                         .padding(start = 16.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -323,7 +323,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                 BasicText(stringResource(R.string.settings_general_desc), style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = GREY))
             }
             Spacer(Modifier.height(SECTION_GAP.dp))
-        } else if (inlineTitle && c != Category.About) BasicText(categoryTitle(c), Modifier.padding(start = 0.dp, bottom = 18.dp),
+        } else if (inlineTitle && c != Category.About) BasicText(categoryTitle(c), Modifier.padding(end = 44.dp, bottom = 18.dp), // clear of the close button
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.Black))
         when (c) {
             Category.General -> {
@@ -736,7 +736,9 @@ private fun AboutDetail(tick: Int) {
     val A = io.github.janhurn9400.liquidy.design.AboutLayout
 
     // Banner: the current wallpaper, "Liquidy", a large glass "27", version; the active style as a glass capsule
-    AboutBanner(version, build, stringResource(if (duo) R.string.about_style_duo else R.string.about_style_phone), duo)
+    io.github.janhurn9400.liquidy.ui.common.FixedTextSize { // artwork: its texts keep their places
+        AboutBanner(version, build, stringResource(if (duo) R.string.about_style_duo else R.string.about_style_phone), duo)
+    }
     Spacer(Modifier.height(SECTION_GAP.dp))
 
     // Software Update
@@ -956,7 +958,7 @@ private fun plainNotes(md: String): String = md.lines().joinToString("\n") { lin
 
 @Composable
 private fun ActionRow(label: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = 20.dp),
+    Box(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = 20.dp),
         contentAlignment = Alignment.CenterStart) {
         BasicText(label, style = LABEL.copy(color = io.github.janhurn9400.liquidy.design.AboutLayout.ACCENT))
     }
@@ -964,7 +966,7 @@ private fun ActionRow(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun SpinnerRow(label: String) {
-    Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         Spinner(io.github.janhurn9400.liquidy.design.AboutLayout.SPINNER)
         Spacer(Modifier.width(12.dp))
         BasicText(label, style = LABEL.copy(color = GREY))
@@ -1043,7 +1045,7 @@ internal fun Divider(start: Float = 20f) = Box(Modifier.padding(start = start.dp
 
 @Composable
 internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 20.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 20.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.weight(1f), style = LABEL)
         GlassToggle(checked, onChange)
     }
@@ -1051,7 +1053,7 @@ internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> U
 
 @Composable
 internal fun ValueRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.weight(1f), style = LABEL)
         BasicText(value, style = LABEL.copy(color = GREY))
     }
@@ -1085,7 +1087,7 @@ private fun PluginsDetail(model: HomeModel) {
         Section(stringResource(repo.nameRes(id))) {
             ValueRow(stringResource(R.string.plugins_version), if (info.revision > 0) "${info.version} (${info.revision})" else info.version)
             Divider()
-            Row(Modifier.fillMaxWidth().height(ROW_H.dp)
+            Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { repo.remove(context, id) }
                 .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(stringResource(R.string.plugins_remove), style = LABEL.copy(color = Color(0xFFFF3B30)))
@@ -1217,7 +1219,7 @@ private fun FontPage(backLabel: String, model: HomeModel, onBack: () -> Unit) {
         // added font files first (what the user picked on purpose), then the fonts on the device
         Section(stringResource(R.string.settings_font_own), footer = stringResource(R.string.settings_font_footer)) {
             own.forEach { o -> FontRow(o, noRipple, last = false) { version++ } }
-            Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { picker.launch(FONT_MIME) }.padding(horizontal = 20.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { picker.launch(FONT_MIME) }.padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 BasicText(stringResource(R.string.settings_font_add), style = LABEL.copy(color = Color(0xFF007AFF)))
             }
@@ -1235,7 +1237,7 @@ private fun FontRow(o: io.github.janhurn9400.liquidy.data.FontChoice.Option, noR
     val fc = io.github.janhurn9400.liquidy.data.FontChoice
     val row = @Composable {
         // no own background: SwipeToDelete paints it (white at rest, highlighted card while swiped)
-        Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { fc.select(context, o) }
+        Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { fc.select(context, o) }
             .padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(o.name, Modifier.weight(1f), maxLines = 1, style = TextStyle(fontFamily = o.family, fontSize = 17.sp, color = Color.Black))
             if (fc.key == o.key) Canvas(Modifier.size(15.dp, 13.dp)) {
@@ -1327,7 +1329,7 @@ private fun UnitSections() {
 /** One choice of several, with a checkmark on the chosen one. */
 @Composable
 private fun CheckRow(label: String, checked: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(ROW_H.dp)
+    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
         .semantics { selected = checked }.padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.weight(1f), style = LABEL)
@@ -1361,7 +1363,7 @@ private fun VideoWallpaperRow(tick: Int) {
 @Composable
 internal fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(ROW_H.dp)
+        Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(start = 20.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1505,7 +1507,7 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
             Section(stringResource(R.string.settings_search_engine)) {
                 io.github.janhurn9400.liquidy.data.AppSearch.Engine.entries.forEachIndexed { i, e ->
                     if (i > 0) Divider()
-                    Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { search.setEngine(context, e) }.padding(start = 20.dp, end = 16.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setEngine(context, e) }.padding(start = 20.dp, end = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         BasicText(e.label, Modifier.weight(1f), style = LABEL)
                         if (search.engine == e) Canvas(Modifier.size(15.dp)) {
@@ -1521,7 +1523,7 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
                     if (i > 0) Divider()
                     // a chosen assistant that was uninstalled counts as none
                     val chosen = if (a == null) assistants.none { it.pkg == search.assistant } else search.assistant == a.pkg
-                    Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { search.setAssistant(context, a?.pkg) }.padding(start = 20.dp, end = 16.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setAssistant(context, a?.pkg) }.padding(start = 20.dp, end = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         BasicText(a?.label ?: stringResource(R.string.settings_search_ask_off), Modifier.weight(1f), style = LABEL)
                         if (chosen) Canvas(Modifier.size(15.dp)) {
@@ -1536,7 +1538,7 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
             Section(stringResource(R.string.settings_search_before)) {
                 listOf(1 to R.string.settings_search_four, 2 to R.string.settings_search_eight, 0 to R.string.settings_search_none).forEachIndexed { i, (rows, label) ->
                     if (i > 0) Divider()
-                    Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { search.setSuggestionRows(context, rows) }.padding(start = 20.dp, end = 16.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setSuggestionRows(context, rows) }.padding(start = 20.dp, end = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         BasicText(stringResource(label), Modifier.weight(1f), style = LABEL)
                         if (search.suggestionRows == rows) Canvas(Modifier.size(15.dp)) {
@@ -1558,10 +1560,10 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
             val a = apps[i]
             val top = if (i == 0) GROUP_CORNER.dp else 0.dp; val end = if (i == apps.lastIndex) GROUP_CORNER.dp else 0.dp
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, end, end)).background(Color.White)) {
-                Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.Image(a.icon, null, Modifier.size(APP_ROW_ICON.dp).clip(RoundedCornerShape((APP_ROW_ICON * 0.24f).dp)))
                     Spacer(Modifier.width(12.dp))
-                    BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 1)
+                    BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 2)
                     GlassToggle(a.key !in search.excluded, { search.setShown(context, a.key, it) })
                 }
                 if (i != apps.lastIndex) Divider(start = 16f + APP_ROW_ICON + 12f)
@@ -1619,7 +1621,7 @@ private fun NotificationsPage(backLabel: String, model: HomeModel, onBack: () ->
                 Section(stringResource(R.string.settings_summary_times)) {
                     options.times.forEachIndexed { i, t ->
                         if (i > 0) Divider()
-                        Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             BasicText(timeText(t), Modifier.weight(1f).clickable(noRipple, null) {
                                 pickTime(t) { new -> options.setTimes(context, options.times - t + new) }
                             }, style = LABEL)
@@ -1640,10 +1642,10 @@ private fun NotificationsPage(backLabel: String, model: HomeModel, onBack: () ->
             val key = io.github.janhurn9400.liquidy.data.NotificationBadges.key(a.component.packageName, a.user)
             val top = if (i == 0) GROUP_CORNER.dp else 0.dp; val end = if (i == apps.lastIndex) GROUP_CORNER.dp else 0.dp
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, end, end)).background(Color.White)) {
-                Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.Image(a.icon, null, Modifier.size(APP_ROW_ICON.dp).clip(RoundedCornerShape((APP_ROW_ICON * 0.24f).dp)))
                     Spacer(Modifier.width(12.dp))
-                    BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 1)
+                    BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 2)
                     GlassToggle(key in options.apps, { options.setApp(context, key, it) })
                 }
                 if (i != apps.lastIndex) Divider(start = 16f + APP_ROW_ICON + 12f)
@@ -1691,7 +1693,7 @@ private fun StatusOverAppsPage(backLabel: String, model: HomeModel, onBack: () -
             }
             if (duo) Section(stringResource(R.string.settings_status_position), footer = stringResource(R.string.settings_status_position_footer)) {
                 @Composable fun SliderRow(label: String, value: Float, min: Float, max: Float, set: (Float) -> Unit) {
-                    Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         BasicText(label, Modifier.width(SLIDER_LABEL_W.dp), style = LABEL)
                         io.github.janhurn9400.liquidy.ui.welcome.GlassSlider((value - min) / (max - min), { set(min + it * (max - min)) },
                             Modifier.weight(1f))
@@ -1720,10 +1722,10 @@ private fun StatusOverAppsPage(backLabel: String, model: HomeModel, onBack: () -
                 else -> RoundedCornerShape(0.dp)
             }
             Column(Modifier.fillMaxWidth().clip(shape).background(Color.White)) {
-                Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.Image(a.icon, null, Modifier.size(APP_ROW_ICON.dp))
                     Spacer(Modifier.width(12.dp))
-                    BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 1)
+                    BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 2)
                     GlassToggle(a.component.packageName !in so.excluded, { so.setShownIn(context, a.component.packageName, it) })
                 }
                 if (i != apps.lastIndex) Divider(start = 16f + APP_ROW_ICON + 12f)
@@ -1761,7 +1763,7 @@ private fun GlassPage(backLabel: String, onBack: () -> Unit) {
         GlassPreviewCard(Modifier.widthIn(max = PREVIEW_MAX_W.dp).fillMaxWidth().align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
         Group {
-            Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassStyleGlyph(filled = false)
                 io.github.janhurn9400.liquidy.ui.welcome.GlassSlider(
                     io.github.janhurn9400.liquidy.glass.GlassClarity.amount,
@@ -1865,7 +1867,7 @@ private fun ModulePage(backLabel: String, tick: Int, onBack: () -> Unit) {
                 }, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, lineHeight = 21.sp, color = GREY))
             }
             Divider()
-            Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(stringResource(R.string.settings_module), Modifier.weight(1f), style = LABEL)
                 BasicText(stringResource(if (active) R.string.settings_active else R.string.settings_module_missing),
                     style = LABEL.copy(color = if (active) Color(0xFF34C759) else GREY, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal))
