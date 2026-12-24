@@ -1746,8 +1746,10 @@ fun HomeScreen(
 
         // ── Customise sheet (icon style) ─────────────────────────────────────────────────
         if (model.customiseOpen) {
-            CustomiseSheet(model, sample = display.dock.firstOrNull()?.let { model.apps[it] } ?: model.apps.values.firstOrNull(),
-                wallpaper = wallpaper, onClose = { model.customiseClosed() })
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                CustomiseSheet(model, sample = display.dock.firstOrNull()?.let { model.apps[it] } ?: model.apps.values.firstOrNull(),
+                    wallpaper = wallpaper, onClose = { model.customiseClosed() })
+            }
         }
 
         // Duo: brush button lights up before the menu flows out

@@ -277,12 +277,14 @@ private fun IndexBar(state: LazyListState, entries: List<Entry>, enabled: Boolea
             )
     ) {
         INDEX.forEachIndexed { i, ch ->
-            BasicText(
-                ch.toString(),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.libIndexFont.value.sp,
-                    color = DesignTokens.libIndexColor, textAlign = TextAlign.Center),
-                modifier = Modifier.width(widthDp).offset(y = pitchDp * i),
-            )
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                BasicText(
+                    ch.toString(),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.libIndexFont.value.sp,
+                        color = DesignTokens.libIndexColor, textAlign = TextAlign.Center),
+                    modifier = Modifier.width(widthDp).offset(y = pitchDp * i),
+                )
+            }
         }
     }
 }
