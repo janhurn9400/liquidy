@@ -1,6 +1,16 @@
 package io.github.janhurn9400.liquidy.ui.island
 
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import io.github.janhurn9400.liquidy.motion.Motion
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -92,6 +102,19 @@ internal fun CompactTrailing(a: LiveActivities.Activity) {
     }
 }
 
+/**
+ * Text that changes while it is on screen blurs over into the new one, the default for Live Activities
+ * (Apple, "Animating data updates in widgets and Live Activities"). Running clocks don't use it.
+ */
+@Composable
+private fun Changing(value: String, content: @Composable (String) -> Unit) {
+    val ms = Motion.islandText.value.toInt()
+    AnimatedContent(value, transitionSpec = { fadeIn(tween(ms)) togetherWith fadeOut(tween(ms)) }, label = "island text") { shown ->
+        val blur by transition.animateDp({ tween(ms) }, label = "island blur") { if (it == EnterExitState.Visible) 0.dp else L.CHANGE_BLUR.dp }
+        Box(if (blur > 0.dp) Modifier.blur(blur, BlurredEdgeTreatment.Unbounded) else Modifier) { content(shown) }
+    }
+}
+
 /** The detached circle of a second activity: its time if it has one, else its picture. */
 @Composable
 internal fun Minimal(a: LiveActivities.Activity) {
@@ -99,9 +122,9 @@ internal fun Minimal(a: LiveActivities.Activity) {
 }
 
 @Composable
-private fun Small(t: String, c: Color, size: Float = 13f) = BasicText(t, style = text(size, FontWeight.SemiBold, c), maxLines = 1, softWrap = false,
+private fun Small(t: String, c: Color, size: Float = 13f) = Changing(t) { BasicText(it, style = text(size, FontWeight.SemiBold, c), maxLines = 1, softWrap = false,
     // an app's status can be longer than the space beside the camera: smaller rather than cut off
-    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size.sp))
+    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size.sp)) }
 
 /**
  * The expanded presentation: picture left, title + text, the clock or waveform right, below it progress and buttons.
@@ -128,8 +151,8 @@ fun ActivityCard(a: LiveActivities.Activity, modifier: Modifier = Modifier, isla
             Column(Modifier.weight(1f)) {
                 // the camera sits at the top middle: the text starts below it
                 if (island) Spacer(Modifier.height(16.dp))
-                BasicText(a.title, style = text(16f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (a.text.isNotBlank()) BasicText(a.text, style = text(15f, FontWeight.Normal, FAINT), maxLines = if (media != null) 1 else 2, overflow = TextOverflow.Ellipsis)
+                Changing(a.title) { BasicText(it, style = text(16f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (a.text.isNotBlank()) Changing(a.text) { BasicText(it, style = text(15f, FontWeight.Normal, FAINT), maxLines = if (media != null) 1 else 2, overflow = TextOverflow.Ellipsis) }
             }
             Spacer(Modifier.width(12.dp))
             when {
@@ -183,8 +206,8 @@ private fun CallRow(a: LiveActivities.Activity, modifier: Modifier) {
         }
         Column(Modifier.weight(1f)) {
             if (a.clock != null) ClockText(a, 14f)
-            else if (a.text.isNotBlank()) BasicText(a.text, style = text(14f, FontWeight.Normal, FAINT), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(a.title, style = text(18f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else if (a.text.isNotBlank()) Changing(a.text) { BasicText(it, style = text(14f, FontWeight.Normal, FAINT), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Changing(a.title) { BasicText(it, style = text(18f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         // hang up always first (left), answer at the outer edge; other actions (speaker …) keep their words in the app
         a.actions.filter { it.ends }.take(1).plus(a.actions.filter { it.answers }.take(1)).forEach { act ->

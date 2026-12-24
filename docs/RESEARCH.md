@@ -912,3 +912,9 @@ source; white text is now hard to read over white, to be captured). Added: the l
 editing starts a new group (iPhone User Guide, "Use and customize Control Center"); a touched tile's glow reaches its
 neighbours (WWDC25 session 219; reach and strength [ESTIMATED]); swiping across the Dynamic Island moves between
 activities (User Guide, "Dynamic Island"). A third island bubble is not drawn: no source shows its place.
+
+## Island: what Apple documents (2026-12-24)
+- [SOURCED] Swiping up on an incoming call's banner declines it (iPhone User Guide, "Answer or decline incoming calls"). Done for the expanded call while it rings; threshold M-ISLAND.decline is [ESTIMATED].
+- [DERIVED] The call banner no longer closes by itself after M-ISLAND.alert while the call rings (the guide has you answer or tap from that banner; it names no timeout).
+- [SOURCED] Changed text in a Live Activity blurs over into the new text (Apple, "Animating data updates in widgets and Live Activities"). Duration M-ISLAND.text and the blur radius are [ESTIMATED].
+- Searched and not found (still guesses): island spring values, how long an alert or a banner stays, the call card's layout, swiping an activity away, and how Control Center stays readable over a white app.

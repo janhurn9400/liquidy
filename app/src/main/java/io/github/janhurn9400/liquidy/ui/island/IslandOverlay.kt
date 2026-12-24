@@ -128,8 +128,10 @@ object IslandOverlay {
         // an incoming call opens on its own
         sc.launch {
             snapshotFlow { LiveActivities.all.filter { it.ringing }.map { it.key } }.collect { keys ->
+                if (expandedKey in rang && expandedKey !in keys) expandedKey = null // answered or over
                 rang.retainAll(keys.toSet())
-                keys.firstOrNull { rang.add(it) }?.let { alert(it) }
+                // the call banner stays for as long as it rings
+                keys.firstOrNull { rang.add(it) }?.let { alert(it, Float.POSITIVE_INFINITY) }
             }
         }
         // and so does a countdown that has just been started, for a moment (the original's "Start Timer")
@@ -170,7 +172,7 @@ object IslandOverlay {
     private fun alert(key: String, stays: Float = Motion.islandAlert.value) {
         away = away - key; expandedKey = key
         alertJob?.cancel()
-        alertJob = scope?.launch { delay(stays.toLong()); if (expandedKey == key) expandedKey = null }
+        alertJob = if (stays.isInfinite()) null else scope?.launch { delay(stays.toLong()); if (expandedKey == key) expandedKey = null }
     }
 
     // ── window ───────────────────────────────────────────────────────────────
@@ -395,7 +397,15 @@ object IslandOverlay {
                             expandedKey = null
                             LiveActivities.open(this@IslandOverlay.host ?: return@awaitEachGesture, target)
                         }
-                        isOpen -> if (moved.y < -slop || inwards > 0f) expandedKey = null
+                        isOpen -> {
+                            val ringing = LiveActivities.all.firstOrNull { it.key == expandedKey && it.ringing }
+                            if (ringing == null) { if (moved.y < -slop || inwards > 0f) expandedKey = null }
+                            // swiping up on the call banner declines (iPhone User Guide, "Answer or decline incoming calls")
+                            else if (up && -moved.y > Motion.islandDecline.value * d && -moved.y > abs(moved.x)) {
+                                ringing.actions.firstOrNull { it.ends }?.let { a -> this@IslandOverlay.host?.let { LiveActivities.perform(it, a) } }
+                                expandedKey = null
+                            }
+                        }
                         abs(moved.x) > abs(moved.y) -> when {
                             away.isNotEmpty() && inwards <= 0f -> away = emptySet()
                             list().size > 1 -> turn += if (moved.x < 0f) 1 else -1
