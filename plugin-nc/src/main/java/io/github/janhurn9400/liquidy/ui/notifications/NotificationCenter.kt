@@ -603,12 +603,16 @@ fun NotificationCenter(
                     val tracker = VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
                     var taking = false
+                    var endDy = 0f
+                    var endMs = 0L
                     val slop = viewConfiguration.touchSlop
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        c.historical.forEach { tracker.addPosition(it.uptimeMillis, it.position) }
                         tracker.addPosition(c.uptimeMillis, c.position)
                         val d = c.position - down.position
+                        endDy = d.y / density; endMs = c.uptimeMillis - down.uptimeMillis
                         if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                             val fromBottom = down.position.y > size.height - NcLayout.edgeZone.value * density
                             if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!model.listHidden && !listState.canScrollForward))) {
@@ -622,7 +626,7 @@ fun NotificationCenter(
                         }
                         if (!c.pressed) break
                     }
-                    if (taking) model.endClose(tracker.calculateVelocity().y / density, screenPt)
+                    if (taking) model.endClose(Motion.releaseVelocity(tracker.calculateVelocity().y / density, endDy, endMs), screenPt)
                 }
             }
     ) {

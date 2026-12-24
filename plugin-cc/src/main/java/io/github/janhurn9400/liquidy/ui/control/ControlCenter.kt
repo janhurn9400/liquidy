@@ -503,6 +503,8 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     var moved = false
+                    var endDy = 0f
+                    var endMs = 0L
                     val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
                     // more than one page: a vertical swipe inside the grid turns pages (rubber band at the ends)
@@ -548,8 +550,10 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                     while (true) {
                         val ev = awaitPointerEvent()
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        c.historical.forEach { tracker.addPosition(it.uptimeMillis, it.position) }
                         tracker.addPosition(c.uptimeMillis, c.position)
                         val dy = c.position.y - down.position.y
+                        endDy = dy / density; endMs = c.uptimeMillis - down.uptimeMillis
                         if (!moved && model.expanded == null && !model.editing && abs(dy) > viewConfiguration.touchSlop) moved = true
                         if (moved) { model.dragOpen(dy / density, screenPt); c.consume() }
                         if (!c.pressed) break
@@ -557,7 +561,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                     // edit mode: tapping an empty spot ends it (like the original)
                     if (!moved) { when { model.editing -> model.exitEdit(); model.expanded != null -> model.collapse(); else -> model.hide() } }
                     else {
-                        val v = tracker.calculateVelocity().y / density
+                        val v = Motion.releaseVelocity(tracker.calculateVelocity().y / density, endDy, endMs)
                         if (v < -Motion.ccFlick.value || model.progress.value < 1f - Motion.ccCommit.value) model.hide(v) else model.show(v)
                     }
                 }
