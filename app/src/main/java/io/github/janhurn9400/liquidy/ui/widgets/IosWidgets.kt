@@ -145,10 +145,19 @@ fun IosWidget(type: String, cols: Int, rows: Int = 2, modifier: Modifier = Modif
 private fun StyledIosWidget(type: String, cols: Int, rows: Int, modifier: Modifier, config: String?) {
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
     // photos are the widget: nothing behind them, and a tint would falsify them
-    if (type == IosWidgetTypes.PHOTOS) { IosWidgetContent(type, cols, rows, modifier, config); return }
-    val look = WidgetLook.current()
+    val look = if (type == IosWidgetTypes.PHOTOS) WidgetLook.Original else WidgetLook.current()
+    // Default: full colour on the widget's own solid background
+    if (look == WidgetLook.Original || (look == WidgetLook.Dark && type == IosWidgetTypes.WEATHER)) {
+        IosWidgetContent(type, cols, rows, modifier, config); return
+    }
+    if (look == WidgetLook.Dark) { // full colour on a solid dark card
+        androidx.compose.runtime.CompositionLocalProvider(LocalWidgetTinted provides true) {
+            IosWidgetContent(type, cols, rows, modifier.background(DARK_CARD), config)
+        }
+        return
+    }
     val content = androidx.compose.runtime.remember(look, ia.hue, ia.saturation) { widgetContentEffect(look) }
-    // the folder's glass as the background; the widget drops its own and draws light on top
+    // Clear and Tinted: the folder's glass as the background; the widget drops its own and draws light on top
     androidx.compose.runtime.CompositionLocalProvider(LocalWidgetTinted provides true) {
         Box(modifier) {
             WidgetGlassPlate(look, Modifier.fillMaxSize())
@@ -401,7 +410,7 @@ private fun BatteryWidget(modifier: Modifier) {
     val context = LocalContext.current
     var level by remember { mutableStateOf(batteryLevel(context)) }
     LaunchedWhileStarted { while (true) { level = batteryLevel(context); delay(60_000) } }
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Box(modifier.background(widgetBackground(DARK_CARD)), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(BATTERY_PAD.dp)) {
             val sw = size.minDimension * 0.09f
             val r = size.minDimension / 2 - sw / 2
@@ -472,4 +481,5 @@ private val CLOCK_DAY_LABEL = Color(0xFF8E8E93)
 private val CLOCK_SECOND = Color(0xFFFF9F0A)
 private const val CLOCK_DAY_FROM = 6     // iOS: light dial from 6 h …
 private const val CLOCK_NIGHT_FROM = 18  // … dark from 18 h (local time of the city) [ESTIMATED]
+private val DARK_CARD = Color(0xFF1C1C1E)
 private const val BATTERY_PAD = 30f

@@ -207,13 +207,14 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
     }
     if (covered) { LockedWidget(modifier); return }
     val density = LocalDensity.current.density
-    // the folder's glass behind the widget, its own plate taken out (widgetStyleEffect)
+    // Clear and Tinted: the folder's glass behind the widget, its own plate taken out (widgetStyleEffect)
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
     val look = WidgetLook.current()
     // the widget's own background inside its view (android:id/background), in view pixels — where the plate colour is read
     var plateArea by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var viewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val styleEffect = if (viewSize.width == 0) null else {
+    // Default keeps the widget exactly as its app draws it
+    val styleEffect = if (look == WidgetLook.Original || viewSize.width == 0) null else {
         val ink = widgetInk(look)
         remember(look, ink, plateArea, viewSize) {
             val a = plateArea?.takeIf { it.width() > 0 && it.height() > 0 } ?: android.graphics.Rect(0, 0, viewSize.width, viewSize.height)
@@ -236,8 +237,12 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         var fit by remember { mutableStateOf(Triple(1f, 0f, 0f)) }
         var view by remember { mutableStateOf<android.appwidget.AppWidgetHostView?>(null) }
         val wallpaper = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
-        if (wallpaper == null) WidgetGlassPlate(look, Modifier.matchParentSize())
-        else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, Modifier.matchParentSize()) }
+        when (look) {
+            WidgetLook.Original -> Unit
+            WidgetLook.Dark -> Box(Modifier.matchParentSize().background(Color(0xFF1C1C1E)))
+            else -> if (wallpaper == null) WidgetGlassPlate(look, Modifier.matchParentSize())
+                else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, Modifier.matchParentSize()) }
+        }
         AndroidView(
             factory = { ctx ->
                 host.host.createView(ctx, spec.appWidgetId, info).also { view = it }.apply {

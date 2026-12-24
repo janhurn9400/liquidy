@@ -40,14 +40,12 @@ internal fun widgetInk(look: WidgetLook): Color = when (look) {
 @Composable
 internal fun WidgetGlassPlate(look: WidgetLook, modifier: Modifier) {
     if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current == null) return
-    // the folder's glass (same blur and tint); only the Dark style is darker
-    val black = if (look == WidgetLook.Dark) DesignTokens.GLASS_ICON_DARK else DesignTokens.glassTint.value
+    // the folder's glass (same blur and tint). Default and Dark widgets are solid and have no plate
     val shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.widgetCorner.dp)
     Box(modifier) {
         io.github.janhurn9400.liquidy.glass.LiquidGlass(
             shape = shape, modifier = Modifier.fillMaxSize(), onWallpaper = true,
             rimAlpha = 0f, // the widget draws its own edge
-            blackTint = black,
         )
         val wash = when (look) {
             WidgetLook.TintedDark -> IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S).copy(alpha = DesignTokens.TINT_GLASS_BOTTOM)
