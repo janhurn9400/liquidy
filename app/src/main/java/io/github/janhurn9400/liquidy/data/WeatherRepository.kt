@@ -148,11 +148,14 @@ object WeatherRepository {
         if (result != null) _state.value = State.Ready(result)
     }
 
+    /** Two decimals (about 1 km): all a forecast needs, so no more than that is sent. */
+    private fun coarse(deg: Double) = Math.round(deg * 100) / 100.0
+
     private fun lastLocation(context: Context): Pair<Double, Double>? {
         if (!hasLocationPermission(context)) return null
         val lm = context.getSystemService(LocationManager::class.java) ?: return null
         return try {
-            lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.let { it.latitude to it.longitude }
+            lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.let { coarse(it.latitude) to coarse(it.longitude) }
         } catch (_: SecurityException) { null }
     }
 

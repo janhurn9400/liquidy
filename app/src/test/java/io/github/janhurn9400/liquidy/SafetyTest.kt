@@ -27,4 +27,12 @@ class SafetyTest {
         val day = ScreenTime.sum(listOf(Triple("a", 0L, true), Triple("b", 10L, true), Triple(ScreenTime.NOTHING, 30L, false)), 100L)
         assertEquals(mapOf("a" to 10L, "b" to 20L), day)
     }
+
+    @Test fun `the cloud backup names nothing private`() {
+        val rules = File("src/main/res/xml/data_extraction_rules.xml").readText()
+        val included = Regex("""path="([^"]+)\.xml"""").findAll(rules).map { it.groupValues[1] }.toSet()
+        assertTrue("layout" in included)
+        for (p in listOf("app_locks", "search", "suggestions", "recents", "muted_apps", "notification_options", "weather"))
+            assertTrue(p, p !in included)
+    }
 }

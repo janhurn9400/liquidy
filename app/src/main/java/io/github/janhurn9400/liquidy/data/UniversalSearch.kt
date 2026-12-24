@@ -22,17 +22,21 @@ import java.util.Locale
 object UniversalSearch {
     data class Contact(val id: Long, val lookup: String, val name: String, val number: String?, val photo: Uri?)
 
-    /** Setting "Web search suggestions" (default on; prefs "search"/"web"). */
+    /** Setting "Web search suggestions" (off until switched on: it sends the typed text to Google; prefs "search"/"web"). */
     object WebSuggestions {
-        var enabled by androidx.compose.runtime.mutableStateOf(true)
-        fun load(c: Context) { enabled = c.getSharedPreferences("search", Context.MODE_PRIVATE).getBoolean("web", true) }
+        var enabled by androidx.compose.runtime.mutableStateOf(false)
+        fun load(c: Context) { enabled = c.getSharedPreferences("search", Context.MODE_PRIVATE).getBoolean("web", false) }
         fun set(c: Context, on: Boolean) { enabled = on; c.getSharedPreferences("search", Context.MODE_PRIVATE).edit().putBoolean("web", on).apply() }
     }
 
-    /** Google search suggestions for the typed text (blocking, call on the IO thread). */
+    /**
+     * The typed text as a "search the web" row, followed by Google's suggestions when they are on (blocking, call on the
+     * IO thread).
+     */
     fun webSuggestions(query: String, max: Int = 4): List<String> {
         val q = query.trim()
-        if (q.isEmpty() || !WebSuggestions.enabled) return emptyList()
+        if (q.isEmpty()) return emptyList()
+        if (!WebSuggestions.enabled) return listOf(q) // nothing leaves the phone until the row is tapped
         return runCatching {
             val lang = Locale.getDefault().language
             val url = URL("https://suggestqueries.google.com/complete/search?client=firefox&hl=$lang&q=" + URLEncoder.encode(q, "UTF-8"))
