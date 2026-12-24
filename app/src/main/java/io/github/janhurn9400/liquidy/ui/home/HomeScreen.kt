@@ -1502,6 +1502,13 @@ fun HomeScreen(
                                                 releasePress(animated = true)
                                                 // App Library: scroll vertically; otherwise pull down → search
                                                 mode = when {
+                                                    // Pull down from the top middle → "Search or Ask" (iOS 27: out of the island)
+                                                    hit !is Hit.DuoStatus && !geo.duo && acc.y > 0 && !model.editing &&
+                                                        abs(down.position.x - w / 2) < w * io.github.janhurn9400.liquidy.design.AskLayout.ZONE_SHARE / 2 &&
+                                                        down.position.y < DesignTokens.ccEdgeZone.value * density +
+                                                            (if (io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled) 0f else statusBarPx.toFloat()) -> {
+                                                        model.openAsk(); Mode.Consumed
+                                                    }
                                                     // Pull down from the top right edge → Control Center (iOS: right of the island)
                                                     // (without the CC plugin: Android's quick settings)
                                                     hit is Hit.DuoStatus && acc.y > 0 ||
@@ -1805,6 +1812,8 @@ fun HomeScreen(
                     else -> null
                 }, columnStart = geo.duo && !geo.unfolded)
         }
+
+        if (model.askVisible) io.github.janhurn9400.liquidy.ui.search.AskPanel(model, onLaunch)
 
         // ── Flying widget: ONE arc above everything (recording 10:40, 47.56–48.20 s) ─────────────
         // Position follows progress, size 0.92 → ≈ 1.12 (just before landing) → 1.0, content blurred on the way.

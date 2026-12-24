@@ -774,3 +774,11 @@ From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 6:00 to 6:55; a f
   control still offers the presets. Springs, flick distance, the range up to 180 minutes: [ESTIMATED]. Code: `TimerPanel.kt`.
 - **Connectivity 4 × 4** [MEASURED]: in edit mode it resizes to two columns of four capsules inside the grid. Ours holds the
   same eight switches as the expanded panel. Code: `ConnectivityWide`.
+
+## Search or Ask (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 9:08 to 9:40; a filmed phone, so ±3 pt). Code: `ui/search/AskPanel.kt`.
+- Pulling down from the top **middle** no longer brings the Notification Center: a dark glass field grows out of the island,
+  the suggested apps sit in a card below it, the keyboard is up, and the home screen stays sharp behind. Top left still opens
+  the Notification Center and top right the Control Center. Phone style only. [MEASURED] sizes and timing.
+- The results while typing are the ones of search, on a dimmed background: the video does not show them. [ESTIMATED]
+- Swipe down lower on the home screen is still search.

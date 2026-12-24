@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                     m.customiseOpen -> m.closeCustomise()
                     m.settingsOpen -> m.closeSettings()
                     m.widgetPickerOpen -> { m.widgetPickerOpen = false; m.addingToStack = false }
-                    m.searchOpen -> m.closeSearch()
+                    m.searchOpen || m.askOpen -> m.closeSearch()
                     m.openCategory != null -> m.closeCategory()
                     m.libListActive -> m.closeLibList()
                     m.openFolder != null -> m.closeFolder()
@@ -129,7 +129,8 @@ class MainActivity : ComponentActivity() {
             val view = LocalView.current
             LaunchedEffect(apps) { apps?.let { homeModel.onAppsLoaded(it) } }
             LaunchedEffect(Unit) {
-                io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = { if (!homeModel.searchOpen) homeModel.openSearch() }
+                io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = { // a pull on the island while the home screen is up (phone style)
+                    if (!homeModel.searchOpen) homeModel.openAsk() }
                 homeModel.onAndroidWidgetRemoved = { widgetHost.delete(it) }
                 homeModel.androidWidgetOffersXl = { id -> widgetHost.info(id)?.let { io.github.janhurn9400.liquidy.ui.home.WIDGET_XL in widgetHost.iosSizes(it) } == true }
                 val appWidgets = io.github.janhurn9400.liquidy.ui.widgets.AppWidgets(this@MainActivity, widgetHost)
@@ -154,7 +155,7 @@ class MainActivity : ComponentActivity() {
                         homeModel.settingsOpen -> homeModel.closeSettings()
                         homeModel.control?.open == true -> homeModel.control?.hide()
                         homeModel.notifications?.open == true -> homeModel.notifications?.hide()
-                        homeModel.searchOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
+                        homeModel.searchOpen || homeModel.askOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
                         homeModel.openFolder != null -> homeModel.closeFolder()
                         homeModel.openCategory != null -> homeModel.closeCategory()
                         homeModel.libListActive -> homeModel.closeLibList()
