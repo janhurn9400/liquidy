@@ -1,6 +1,5 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
-import io.github.janhurn9400.liquidy.glass.drawGlassRim
 import androidx.compose.ui.graphics.drawOutline
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.runtime.collectAsState
@@ -1228,8 +1227,9 @@ internal val LocalCardsOverLive = androidx.compose.runtime.compositionLocalOf { 
  * wallpaper there showed its colours instead of the home / app behind (user 12-01).
  */
 @Composable
-internal fun CardGlass(modifier: Modifier, white: Float, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}) {
-    val shape = io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.cardCorner.value.dp)
+internal fun CardGlass(modifier: Modifier, white: Float,
+                       shape: com.kyant.shapes.RoundedRectangularShape = io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.cardCorner.value.dp),
+                       content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}) {
     if (LocalCardsOverLive.current) {
         androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop provides null,
             io.github.janhurn9400.liquidy.ui.home.LocalWallpaper provides null) {
@@ -1339,11 +1339,10 @@ private class BandShape(private val above: List<androidx.compose.ui.geometry.Rec
     }
 }
 
-/** The list headers' round buttons: a faint glass fill with the same edge as the rest of our glass. */
-private fun Modifier.glassChip(): Modifier = drawBehind {
-    drawOutline(CircleShape.createOutline(size, layoutDirection, this), Color.White.copy(alpha = HEADER_FILL))
-    drawGlassRim(CircleShape)
-}
+/** Behind the list headers' round buttons: the same glass as the cards. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ChipGlass() =
+    CardGlass(Modifier.matchParentSize(), HEADER_FILL, io.github.janhurn9400.liquidy.glass.glassCapsule())
 
 /** × that turns into a "Clear" capsule on the first tap and clears on the second (the original's list headers). */
 @Composable
@@ -1351,10 +1350,11 @@ private fun ClearButton(onClear: () -> Unit) {
     var armed by remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(CLEAR_ARM_MS); armed = false } }
     val h = NcLayout.headerButton.value.dp
-    Box(Modifier.height(h).widthIn(min = h).clip(CircleShape).glassChip()
+    Box(Modifier.height(h).widthIn(min = h).clip(CircleShape)
         .animateContentSize(Motion.ncStack.spec<androidx.compose.ui.unit.IntSize>())
         .pointerInput(Unit) { detectTapGestures { if (armed) { armed = false; onClear() } else armed = true } },
         contentAlignment = Alignment.Center) {
+        ChipGlass()
         if (armed) androidx.compose.foundation.text.BasicText("Clear", Modifier.padding(horizontal = 16.dp),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color.White))
         else Canvas(Modifier.size(h)) {
@@ -1388,9 +1388,9 @@ private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onC
         androidx.compose.foundation.text.BasicText(app, Modifier.weight(1f),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = NcLayout.header.value.sp, color = Color.White),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.height(h).clip(CircleShape).glassChip()
-            .pointerInput(Unit) { detectTapGestures { onLess() } }.padding(start = 12.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.height(h).clip(CircleShape).pointerInput(Unit) { detectTapGestures { onLess() } }) {
+        ChipGlass()
+        Row(Modifier.height(h).padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(14.dp, 9.dp)) {   // chevron down
                 val w = 2.2f * density
                 drawLine(Color.White, Offset(w, w), Offset(size.width / 2, size.height - w), w, StrokeCap.Round)
@@ -1399,6 +1399,7 @@ private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onC
             Spacer(Modifier.width(10.dp))
             androidx.compose.foundation.text.BasicText("Show less",   // [MEASURED] text 91 px wide at 3 px/pt
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = SHOW_LESS_SP.sp, color = Color.White))
+        }
         }
         Spacer(Modifier.width(9.dp))
         ClearButton(onClear)
@@ -1732,12 +1733,10 @@ private fun LockButton(modifier: Modifier, on: Boolean, editing: Boolean = false
                 scope.launch { press.animateTo(0f, Motion.ncButtonRelease.spec()) }
             }
         }
-        .drawBehind {
-            val r = size.minDimension / 2
-            // clear glass: faint fill and our glass edge, white when on
-            drawCircle(if (on) Color.White else Color.White.copy(alpha = BUTTON_FILL + BUTTON_PRESS_FILL * press.value), r)
-            if (!on) drawGlassRim(CircleShape)
-        }) {
+        .drawBehind { if (on) drawCircle(Color.White, size.minDimension / 2) }) {
+        // off: the same glass as the cards, brighter under the finger
+        if (!on) CardGlass(Modifier.matchParentSize(), BUTTON_FILL, io.github.janhurn9400.liquidy.glass.glassCapsule())
+        if (!on) Canvas(Modifier.matchParentSize()) { drawCircle(Color.White.copy(alpha = BUTTON_PRESS_FILL * press.value), size.minDimension / 2) }
         Canvas(Modifier.fillMaxSize().glassPullContent { pull }.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
             glyph(if (on) Color.Black else Color.White)
         }
