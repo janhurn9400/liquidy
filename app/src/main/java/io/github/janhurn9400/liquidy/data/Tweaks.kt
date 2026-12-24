@@ -40,6 +40,8 @@ object Tweaks {
 
     var pageEffect by mutableStateOf(PageEffect.None)
         private set
+    var endlessPages by mutableStateOf(false)
+        private set
     var scrollingDock by mutableStateOf(false)
         private set
     var clearDock by mutableStateOf(false)
@@ -64,6 +66,7 @@ object Tweaks {
     fun load(c: Context) {
         val p = prefs(c)
         pageEffect = PageEffect.entries.firstOrNull { it.name == p.getString("pageEffect", null) } ?: PageEffect.None
+        endlessPages = p.getBoolean("endlessPages", false)
         scrollingDock = p.getBoolean("scrollingDock", false)
         clearDock = p.getBoolean("clearDock", false)
         hideLabels = p.getBoolean("hideLabels", false)
@@ -76,6 +79,7 @@ object Tweaks {
     }
 
     fun setPageEffect(c: Context, e: PageEffect) { pageEffect = e; prefs(c).edit().putString("pageEffect", e.name).apply() }
+    fun setEndlessPages(c: Context, on: Boolean) { endlessPages = on; put(c, "endlessPages", on) }
     fun setScrollingDock(c: Context, on: Boolean) { scrollingDock = on; put(c, "scrollingDock", on) }
     fun setClearDock(c: Context, on: Boolean) { clearDock = on; put(c, "clearDock", on) }
     fun setHideLabels(c: Context, on: Boolean) { hideLabels = on; put(c, "hideLabels", on) }

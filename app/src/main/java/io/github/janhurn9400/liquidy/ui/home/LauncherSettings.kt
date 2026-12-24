@@ -1364,6 +1364,10 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
             CheckRow(stringResource(effectName(effect)), Tweaks.pageEffect == effect) { Tweaks.setPageEffect(context, effect) }
         }
     }
+    // the Duo shows two pages side by side, where going round has no sense yet
+    if (!FoldableStyle.duoStyle) Section(null, footer = stringResource(R.string.tweaks_endless_footer)) {
+        ToggleRow(stringResource(R.string.tweaks_endless), Tweaks.endlessPages) { Tweaks.setEndlessPages(context, it) }
+    }
     Section(stringResource(R.string.tweaks_sec_gestures), footer = stringResource(R.string.tweaks_gestures_footer)) {
         LinkRow(stringResource(R.string.tweaks_double_tap), stringResource(actionName(Tweaks.action(TweakGesture.DoubleTap)))) { openSub(SubPage.DoubleTap) }
         Divider()

@@ -717,4 +717,6 @@
     <string name="tweaks_sec_carrier">Netzbetreibername</string>
     <string name="tweaks_carrier_hint">Name deines Netzes</string>
     <string name="tweaks_carrier_footer">Wird im Kontrollzentrum statt des Netznamens angezeigt. Leer lassen für den echten.</string>
+    <string name="tweaks_endless">Endlose Seiten</string>
+    <string name="tweaks_endless_footer">Nach der letzten Seite kommt wieder die erste.</string>
 </resources>

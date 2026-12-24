@@ -717,4 +717,6 @@
     <string name="tweaks_sec_carrier">Carrier Name</string>
     <string name="tweaks_carrier_hint">Your network’s name</string>
     <string name="tweaks_carrier_footer">Shown in the Control Center instead of your network’s name. Leave empty for the real one.</string>
+    <string name="tweaks_endless">Endless Pages</string>
+    <string name="tweaks_endless_footer">Swiping past the last page brings you round to the first.</string>
 </resources>

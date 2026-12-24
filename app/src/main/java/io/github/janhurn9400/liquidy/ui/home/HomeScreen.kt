@@ -134,6 +134,8 @@ fun HomeScreen(
     // Today view reachable in edit mode too — just not while dragging icons (page −1 is not a drop target)
     val screenIsWide = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     pager.firstPage = if (model.drag != null) 0 else -1
+    val endless = Tweaks.endlessPages && !io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle && !model.editing && model.drag == null
+    LaunchedEffect(endless) { pager.setLoop(endless) }
     pager.pageCount = display.pages.size +
         (if (dragging && display.pages.lastOrNull()?.isNotEmpty() == true) 1 else 0) +
         (if (libEnabledNow()) 1 else 0) -
@@ -150,7 +152,7 @@ fun HomeScreen(
     }
     LaunchedEffect(pager.pageCount) {
         val last = (pager.pageCount - 1).coerceAtLeast(0).toFloat()
-        if (!pager.isDragging && pager.position.value > last) pager.position.animateTo(last, androidx.compose.animation.core.spring(1f, 380f))
+        if (!pager.isDragging && pager.pos > last) pager.position.animateTo(last, androidx.compose.animation.core.spring(1f, 380f))
     }
 
     // Jiggle clock: runs only while jiggling; read only in graphicsLayer → no recomposition
@@ -167,7 +169,7 @@ fun HomeScreen(
     // Side blur: Today view (left) and App Library (right) blur the wallpaper equally
     /** App Library share of the side blur (0 on the home pages, 1 on the App Library). */
     fun libBlur(): Float {
-        val pos = pager.position.value
+        val pos = pager.pos
         // read fresh (not the values captured on first composition — the apps weren't loaded yet then)
         val libIndex = model.display.pages.size
         // Duo unfolded: the App Library comes into view one page earlier (two pages visible) — with only one
@@ -176,7 +178,7 @@ fun HomeScreen(
         return if (!model.editing || model.leavingLibrary) (pos - (libIndex - 1 - shift)).coerceIn(0f, 1f) else 0f
     }
     fun sideBlur(): Float {
-        val pos = pager.position.value
+        val pos = pager.pos
         // Duo: wallpaper next to the Today page stays sharp (recording 10-08 21:28, 31 s — sharp wallpaper edge)
         // Duo unfolded: Today blurs only its own page (TodayPage); folded screen-wide like iPhone
         val today = if (io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle && screenIsWide) 0f else (-pos).coerceIn(0f, 1f)
@@ -283,14 +285,19 @@ fun HomeScreen(
             else ((OVERVIEW_HOME_HIDDEN - model.pagesOverview.value) / (OVERVIEW_HOME_HIDDEN - OVERVIEW_HOME_FULL)).coerceIn(0f, 1f)
         /** iPhone layout: dock and page dots move with the pages towards Today (right) / App Library (left), px. */
         fun homeSlideX(): Float {
-            val pos = pager.position.value; val last = (libIndexNow() - 1).coerceAtLeast(0).toFloat()
+            val pos = pager.pos; val last = (libIndexNow() - 1).coerceAtLeast(0).toFloat()
+            // endless: away from the home pages the dock goes with whichever end of them is nearer
+            if (pager.loop && (pos < 0f || pos > last)) {
+                val first = pager.delta(0); val end = pager.delta(last.toInt())
+                return geo.pageShift(if (abs(first) < abs(end)) first else end)
+            }
             return when { pos < 0f -> geo.pageShift(-pos); libEnabledNow() && pos > last -> geo.pageShift(last - pos); else -> 0f }
         }
         fun homeChromeAlpha(): Float {
             // Duo: dock + magnifier sit in the right column and stay visible next to the App Library (recording 35.5 s)
-            val lib = if (!libEnabledNow() || geo.duo) 1f else (libIndexNow() - pager.position.value).coerceIn(0f, 1f)
+            val lib = if (!libEnabledNow() || geo.duo) 1f else (pager.delta(libIndexNow())).coerceIn(0f, 1f)
             // Today view: dock + pill fade out — not on Duo (right column stays, recording 31 s)
-            val today = if (geo.duo) 1f else (1f + pager.position.value).coerceIn(0f, 1f)
+            val today = if (geo.duo) 1f else (1f + pager.pos).coerceIn(0f, 1f)
             return minOf(lib, today)
         }
 
@@ -314,10 +321,10 @@ fun HomeScreen(
         }
         fun duoCatAmount(): Float = if (geo.duo) (model.openCategory?.progress?.value ?: 0f).coerceIn(0f, 1f) else 0f
 
-        fun pageOffsetPx(page: Int) = geo.pageShift(page - pager.position.value)
+        fun pageOffsetPx(page: Int) = geo.pageShift(pager.delta(page))
         /** Open the page overview; Duo unfolded with Today on the left: current page is on the right → card grows from the right half. */
         fun openOverview() {
-            model.overviewLeftPage = pager.position.value.roundToInt()
+            model.overviewLeftPage = pager.pos.roundToInt()
             model.overviewZoom.clear()
             model.openPagesOverview(pager.currentPage)
         }
@@ -340,8 +347,8 @@ fun HomeScreen(
         /** Finger moves while dragging: update target, at the edge page on after M-EDGE or create a new page. */
         fun iconDragMove(pos: Offset) {
             // unfolded (Duo): page under the finger — two pages are visible at once
-            val page = if (geo.unfolded) (pager.position.value.roundToInt() + if (pos.x > w / 2) 1 else 0).coerceAtLeast(0)
-                else pager.position.value.roundToInt().coerceAtLeast(0)
+            val page = if (geo.unfolded) (pager.pos.roundToInt() + if (pos.x > w / 2) 1 else 0).coerceAtLeast(0)
+                else pager.pos.roundToInt().coerceAtLeast(0)
             model.updateDrag(pos, geo, page, pageOffsetPx(page))
             // Page change at the edge (M-EDGE), not above the dock
             val x = pos.x
@@ -359,7 +366,7 @@ fun HomeScreen(
                 dragEdgeJob[0] = scope.launch {
                     while (isActive) {
                         // real position (can be −1: Today view left, page 0 right)
-                        val cur = pager.position.value.roundToInt()
+                        val cur = pager.pos.roundToInt()
                         // Peek (M-EDGE, measured): small jolt immediately, then steadily onwards until after the
                         // hold time haptics + page change come. Before the first page (new page in front) no peek.
                         val peeks = !(dir < 0 && cur <= 0) && (cur + dir) in 0 until pager.pageCount
@@ -394,7 +401,7 @@ fun HomeScreen(
             } else if (!atEdge && dragEdgeJob[0] != null) {
                 dragEdgeJob[0]?.cancel(); dragEdgeJob[0] = null
                 // Edge left before the change: page springs back from the peek
-                val p = pager.position.value
+                val p = pager.pos
                 if (p != p.roundToInt().toFloat()) scope.launch { pager.animateTo(p.roundToInt()) }
             }
         }
@@ -432,7 +439,7 @@ fun HomeScreen(
                     FolderFly(d.key, target, from, Rect(tl, Size(mini, mini)))
                 }
             } else null
-            model.drop(geo, pager.position.value)
+            model.drop(geo, pager.pos)
             // new folder from two apps: target is now the folder that appeared in place of the target app
             fly?.let { f -> model.flyIntoFolder(FolderFly(f.key, model.folderContaining(f.key) ?: f.folder, f.from, f.to)) }
         }
@@ -487,8 +494,8 @@ fun HomeScreen(
             d.dock.indexOfFirst(::holds).takeIf { it >= 0 && geo.dockVisibility(geo.dockPosition(it, d.dock.size).x) > 0.5f }?.let { return@locator dockRect(it) }
             val page = pager.currentPage
             // Opened from a Today widget and the Today view is open → window flies into this widget
-            io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetOrigins[cn.packageName]?.takeIf { it in model.today && pager.position.value < -0.5f }?.let { wk ->
-                val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+            io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetOrigins[cn.packageName]?.takeIf { it in model.today && pager.pos < -0.5f }?.let { wk ->
+                val off = Offset(pager.delta(-1) * geo.sideStride, -model.todayScroll.value)
                 TodayLayout.place(model.today, model::sizeOf, geo, density).firstOrNull { it.first == wk }?.let { return@locator it.second.translate(off) }
             }
             // Duo unfolded: two pages visible at once → search the right page too (otherwise the window flew
@@ -511,7 +518,7 @@ fun HomeScreen(
         }
         /** Today widget under [p] (screen) with screen rect, or null. */
         fun todayWidgetAt(p: Offset): Pair<String, Rect>? {
-            val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+            val off = Offset(pager.delta(-1) * geo.sideStride, -model.todayScroll.value)
             return TodayLayout.place(model.today, model::sizeOf, geo, density)
                 .firstOrNull { it.second.translate(off).contains(p) }?.let { it.first to it.second.translate(off) }
         }
@@ -521,9 +528,9 @@ fun HomeScreen(
         }
         // visible as soon as the App Library reaches into the screen (unfolded two pages are visible)
         // same state object across page count changes (no key on it) → up to date in the gesture arena too
-        val libraryOnScreen by remember(pager, geo) { derivedStateOf { pager.position.value > model.display.pages.size - geo.pagesVisible } }
+        val libraryOnScreen by remember(pager, geo) { derivedStateOf { abs(pager.delta(model.display.pages.size)) < geo.pagesVisible } }
         // Return to the App Library only when it is fully in view (not half swiped out)
-        model.libraryVisible = { libEnabledNow() && abs(pager.position.value - (model.display.pages.size - geo.pagesVisible + 1)) < 0.05f }
+        model.libraryVisible = { libEnabledNow() && abs(pager.pos - (model.display.pages.size - geo.pagesVisible + 1)) < 0.05f }
 
         // Reads model.display fresh (not the state captured when the pointerInput was created)
         /** Screen rect of a widget on a home page (for landing animation/shock wave). */
@@ -547,8 +554,8 @@ fun HomeScreen(
                 if (model.editing && geo.editButtonRect(left = false).inflate(6f * density).contains(p)) return Hit.EditDone
                 if (model.editing && geo.editButtonRect(left = true).inflate(6f * density).contains(p)) return Hit.EditCustomize
                 // Editing: dots sit in a glass capsule → page overview (magnifier is gone then) [Duo, video 6, 11 s]
-                if (model.editing && duoDotsCapsule(geo, pager.position.value, density).inflate(6f * density).contains(p)) return Hit.PageDots
-                if (duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
+                if (model.editing && duoDotsCapsule(geo, pager.pos, density).inflate(6f * density).contains(p)) return Hit.PageDots
+                if (duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
             }
             // Edit / Done are drawn above everything, so they are asked before the Today view and the App Library: a tap
             // on them there counted as "empty spot" and ended edit mode
@@ -557,9 +564,9 @@ fun HomeScreen(
                 if (geo.editButtonHitRect(left = false).contains(p)) return Hit.EditDone
                 if (geo.editButtonHitRect(left = true).contains(p)) return Hit.EditCustomize
             }
-            if (pager.position.value < 0f && p.x < -pager.position.value * geo.sideStride) {
+            if (pager.pos < 0f && p.x < -pager.pos * geo.sideStride) {
                 if (model.editing) {
-                    val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+                    val off = Offset(pager.delta(-1) * geo.sideStride, -model.todayScroll.value)
                     // Resize handle bottom right (before the badge), like on the home screen
                     TodayLayout.place(model.today, model::sizeOf, geo, density).firstOrNull { (_, r) ->
                         (r.bottomRight + off - p).getDistance() <= DesignTokens.widgetHandleHit.value * density
@@ -571,9 +578,9 @@ fun HomeScreen(
                 }
                 return Hit.Today
             }
-            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
+            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
             if (libEnabledNow()) {
-                val libOffset = geo.libraryOffset(libIndexNow() - pager.position.value)
+                val libOffset = geo.libraryOffset(pager.delta(libIndexNow()))
                 // only if the App Library is really in view — Duo unfolded it otherwise starts at 2 × 448 pt, i.e.
                 // exactly under the dock (taps on the dock landed in the invisible App Library)
                 if (libraryOnScreen && libOffset < w && p.x >= libOffset) {
@@ -583,9 +590,9 @@ fun HomeScreen(
                 if (geo.duo && libraryOnScreen && duoLibAmount() > LIB_COVERS_AT && p.x < libOffset) return Hit.Covered
             }
             // Duo: magnifier is in the right column → check before icons/App Library (otherwise a cell covers it)
-            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
+            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.pos > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
             val icons = buildList {
-                val pos = pager.position.value
+                val pos = pager.pos
                 for (page in floor(pos).toInt()..(ceil(pos).toInt() + geo.pagesVisible - 1)) {
                     val cells = model.displayCells.getOrNull(page)
                     display.pages.getOrNull(page)?.forEachIndexed { slot, key ->
@@ -841,7 +848,7 @@ fun HomeScreen(
         // ── Page icons (+ App Library): source of the glass ──────────────────────────
         Box(Modifier.fillMaxSize().layerBackdrop(glassBackdrop)) {
         val visiblePages by remember(pager, geo) {
-            derivedStateOf { floor(pager.position.value).toInt()..(ceil(pager.position.value).toInt() + geo.pagesVisible - 1) }
+            derivedStateOf { (0..libIndexNow()).filter { pager.delta(it) > -0.999f && pager.delta(it) < geo.pagesVisible - 0.001f }.toSet() }
         }
         // Page overview: hide icons already INSIDE the glass source — otherwise the glass cards refract the real page
         Box(Modifier.fillMaxSize().graphicsLayer {
@@ -867,7 +874,7 @@ fun HomeScreen(
                     scaleX = sc; scaleY = sc
                     translationX = card.left - full.left * sc; translationY = card.top - full.top * sc
                 } else if (Tweaks.pageEffect != PageEffect.None) {
-                    pageEffect(Tweaks.pageEffect, page - pager.position.value, geo)
+                    pageEffect(Tweaks.pageEffect, pager.delta(page), geo)
                 }
             }) {
                 val cells = model.displayCells.getOrNull(page)
@@ -891,13 +898,13 @@ fun HomeScreen(
         // Stays composed while off screen (only not drawn): composing ~10 tiles with ~70 icons on every swipe into the
         // App Library cost several janky frames each time (measured on a Snapdragon 780G, 10-18)
         if (libEnabledNow() && !geo.duo) Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (libIndexNow() in visiblePages) 1f else 0f }) {
-            io.github.janhurn9400.liquidy.ui.library.LibraryPage(model, libGeo, wallpaper, density) { geo.libraryOffset(libIndexNow() - pager.position.value) }
+            io.github.janhurn9400.liquidy.ui.library.LibraryPage(model, libGeo, wallpaper, density) { geo.libraryOffset(pager.delta(libIndexNow())) }
         }
         } // end glass source
 
         // ── App Library: scroll edge + glass search field (outside the source so it refracts the tiles) ──
         if (libEnabledNow() && libraryOnScreen && !geo.duo) {
-            io.github.janhurn9400.liquidy.ui.library.LibraryChrome(model, libGeo, density) { geo.libraryOffset(libIndexNow() - pager.position.value) }
+            io.github.janhurn9400.liquidy.ui.library.LibraryChrome(model, libGeo, density) { geo.libraryOffset(pager.delta(libIndexNow())) }
         }
 
         // Duo search [MEASURED video 5, 12.5 → 13.1 s]: background (also behind the dock) ≈ 40 % darker, dock icons
@@ -964,7 +971,7 @@ fun HomeScreen(
         // own glass source so the search field keeps refracting the tiles (it lies outside the main source)
         if (libEnabledNow() && geo.duo) {
             if (libraryOnScreen) Box(Modifier.fillMaxSize().then(if (libPageBackdrop != null) Modifier.layerBackdrop(libPageBackdrop) else Modifier)) {
-                io.github.janhurn9400.liquidy.ui.library.LibraryPage(model, libGeo, wallpaper, density) { geo.libraryOffset(libIndexNow() - pager.position.value) }
+                io.github.janhurn9400.liquidy.ui.library.LibraryPage(model, libGeo, wallpaper, density) { geo.libraryOffset(pager.delta(libIndexNow())) }
             }
         }
 
@@ -976,14 +983,14 @@ fun HomeScreen(
         }
         // ── Today view (left of page 0) — inside the home content: when pulling down for search it slides
         // down the same way, shrinks and blurs like the icons (recording8 5–7 s)
-        val todayVisible by remember(pager) { derivedStateOf { pager.position.value < -0.001f } }
+        val todayVisible by remember(pager) { derivedStateOf { pager.delta(-1) > -0.999f } }
         if (todayVisible) Box(Modifier.fillMaxSize().zIndex(-1f).graphicsLayer {
             if (geo.duo) {
                 val b = searchBlurPx(); renderEffect = if (b > 0.5f) BlurEffect(b, b, TileMode.Decal) else null
                 translationY = model.searchProgress.value * density
                 val sc = model.searchContentScale(); scaleX = sc; scaleY = sc
             }
-        }) { TodayPage(model, geo, density, wallpaper, clockSeconds = { clock.floatValue }) { (-1f - pager.position.value) * geo.sideStride } }
+        }) { TodayPage(model, geo, density, wallpaper, clockSeconds = { clock.floatValue }) { pager.delta(-1) * geo.sideStride } }
         } // end home content
 
         // Folder background blur [T-FOLDER-BG]: the home screen (incl. wallpaper) is snapshotted ONCE when the folder opens
@@ -1032,7 +1039,7 @@ fun HomeScreen(
             // Duo: in the App Library magnifier + dots disappear (recording 10:40, from 15.6 s – the App Library search field is at the top)
             // folded: on the Today page dots + magnifier are gone [MEASURED 19:07, 5 s]
             if (geo.duo) Box(Modifier.fillMaxSize().graphicsLayer {
-                val today = if (geo.unfolded) 0f else (-pager.position.value).coerceIn(0f, 1f)
+                val today = if (geo.unfolded) 0f else (-pager.pos).coerceIn(0f, 1f)
                 alpha = (1f - duoLibAmount()) * (1f - duoWpeHide) * (1f - today)
             }) {
                 // Dots belong to the home content: when pulling down to search they slide, shrink and blur with
@@ -1085,7 +1092,7 @@ fun HomeScreen(
             PageOverview(model, geo, density, wallpaper, w, h) { page ->
                 // Duo unfolded: if the page was visible on the right, it stays on the right (no jump to the left) — card zooms there
                 // (real position: −1 = Today left, page 0 right)
-                val right = geo.unfolded && page == pager.position.value.roundToInt() + 1
+                val right = geo.unfolded && page == pager.pos.roundToInt() + 1
                 model.overviewLeftPage = if (right) page - 1 else page
                 scope.launch { pager.position.snapTo((if (right) page - 1 else page).toFloat()) }
             }
@@ -1422,7 +1429,7 @@ fun HomeScreen(
                                             }
                                             hit is Hit.Today -> {
                                                 // Tap a widget in the Today view → open app
-                                                val local = down.position - Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+                                                val local = down.position - Offset(pager.delta(-1) * geo.sideStride, -model.todayScroll.value)
                                                 TodayLayout.place(model.today, model::sizeOf, geo, density).firstOrNull { it.second.contains(local) }
                                                     ?.let { (k, rr) -> model.widgets[k]?.let { spec ->
                                                         if (spec.type == "android") {
@@ -1433,7 +1440,7 @@ fun HomeScreen(
                                                             io.github.janhurn9400.liquidy.ui.widgets.ReminderTaps.tap(view.context, arenaToWindow(down.position))) return@let
                                                         // a button, tile or row inside one of our widgets
                                                         if (io.github.janhurn9400.liquidy.ui.widgets.WidgetTaps.tap(arenaToWindow(down.position))) return@let
-                                                        val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+                                                        val off = Offset(pager.delta(-1) * geo.sideStride, -model.todayScroll.value)
                                                         io.github.janhurn9400.liquidy.ui.widgets.openWidgetApp(view.context, spec.type,
                                                             android.graphics.RectF(rr.left + off.x, rr.top + off.y, rr.right + off.x, rr.bottom + off.y), k)
                                                     } }
@@ -1558,7 +1565,7 @@ fun HomeScreen(
                                                 mode = Mode.StackScroll
                                             } else if (abs(acc.x) > abs(acc.y) && geo.dockMaxScroll(model.display.dock.size) > 0f &&
                                                 Tweaks.scrollingDock && geo.dockRect.contains(down.position) &&
-                                                pager.position.value.let { it > -0.01f && it < libIndexNow() - geo.pagesVisible + 0.01f }) {
+                                                pager.pos.let { it > -0.01f && it < libIndexNow() - geo.pagesVisible + 0.01f }) {
                                                 releasePress(animated = true)
                                                 dockScrollStart = model.dockScroll.value
                                                 scope.launch { model.dockScroll.stop() }
@@ -1597,7 +1604,7 @@ fun HomeScreen(
                                                             ?: run { io.github.janhurn9400.liquidy.data.SystemControls.expandNotifications(view.context); Mode.Consumed }
                                                     }
                                                     // Pull down at the very top → A–Z list (recording2 10.1 s); otherwise scroll
-                                                    hit is Hit.Library && acc.y > 0 && model.libraryScroll.value <= LIB_PULL_TOP && pager.position.value.let { abs(it - (libIndexNow() - geo.pagesVisible + 1)) < 0.01f } -> {
+                                                    hit is Hit.Library && acc.y > 0 && model.libraryScroll.value <= LIB_PULL_TOP && pager.pos.let { abs(it - (libIndexNow() - geo.pagesVisible + 1)) < 0.01f } -> {
                                                         scope.launch { model.libraryScroll.animateTo(0f, Motion.scrollBounce.spec()) }
                                                         model.libListPullBegin(); Mode.LibPull
                                                     }
@@ -1641,7 +1648,7 @@ fun HomeScreen(
                                     Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
                                         model.stackDrag(hk.key, change.position.y - down.position.y, geo.widgetSize(sp.cols, sp.rows).height) } }
                                     Mode.TodayDrag -> model.todayDrag?.let { d ->
-                                        val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+                                        val off = Offset(pager.delta(-1) * geo.sideStride, -model.todayScroll.value)
                                         val from = TodayLayout.place(model.today, model::sizeOf, geo, density).first { it.first == d.key }.second
                                         val delta = change.position - down.position
                                         // Beyond the right edge of the Today page (unfolded: onto the home page next to it,
@@ -1683,7 +1690,7 @@ fun HomeScreen(
                             }
                         } finally {
                             scope.launch { // after the release's own page animation has started, which is then left alone
-                                val p = pager.position.value
+                                val p = pager.pos
                                 if (!pager.position.isRunning && (pager.isDragging || p != p.roundToInt().toFloat())) pager.settle()
                             }
                         }
@@ -1719,7 +1726,7 @@ fun HomeScreen(
         val libListBackdrop = if (geo.duo) com.kyant.backdrop.backdrops.rememberLayerBackdrop() else null
         if (model.libListOpen) {
             io.github.janhurn9400.liquidy.ui.library.LibraryList(model, libGeo, density,
-                offsetX = { if (geo.duo) geo.libraryOffset(libIndexNow() - pager.position.value) else 0f },
+                offsetX = { if (geo.duo) geo.libraryOffset(pager.delta(libIndexNow())) else 0f },
                 listBackdrop = libListBackdrop, onLaunch = onLaunch)
         }
         // Duo: search field ABOVE the list; its glass refracts background + rows (combined source) [video 2, 24.8 s]
@@ -1732,7 +1739,7 @@ fun HomeScreen(
                 else -> com.kyant.backdrop.backdrops.rememberCombinedBackdrop(base, libPageBackdrop)
             }
             androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop provides combined) {
-                io.github.janhurn9400.liquidy.ui.library.LibraryChrome(model, libGeo, density) { geo.libraryOffset(libIndexNow() - pager.position.value) }
+                io.github.janhurn9400.liquidy.ui.library.LibraryChrome(model, libGeo, density) { geo.libraryOffset(pager.delta(libIndexNow())) }
             }
         }
         if (geo.duo) StatusLayer()
@@ -1743,7 +1750,7 @@ fun HomeScreen(
                     model.libraryLaunch = app.key to rect
                     model.libraryLaunchSlot = CATEGORY_SLOT
                 },
-                originX = (geo.libraryOffset(libIndexNow() - pager.position.value)).coerceAtLeast(0f),
+                originX = (geo.libraryOffset(pager.delta(libIndexNow()))).coerceAtLeast(0f),
                 onLongPress = { app, tl ->
                     model.prefetchShortcuts(libraryMenuKey(app.key, CATEGORY_SLOT), density)
                     model.openContextMenu(libraryMenuKey(app.key, CATEGORY_SLOT), tl, density, fromLibrary = true)
@@ -1797,7 +1804,7 @@ fun HomeScreen(
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.PHOTOS) calendarPermission.launch(android.Manifest.permission.READ_MEDIA_IMAGES)
                     if (model.addingToStack) { model.addingToStack = false; model.addToStack(spec) }
                     // opened on the Today view → the widget goes there, at the top
-                    else if (pager.position.value < -0.5f) {
+                    else if (pager.pos < -0.5f) {
                         model.addTodayWidget(spec)
                         scope.launch { model.todayScroll.animateTo(0f) }
                         model.enterEdit()
@@ -2025,8 +2032,8 @@ private fun IconSlot(
     LaunchedEffect(anim, container, target) {
         if (anim.container != container) {
             // Container change: convert via screen coordinates so nothing jumps
-            val screen = toScreen(anim.container, anim.pos.value, pager.position.value, pageShift, model.dockScroll.value)
-            anim.pos.snapTo(fromScreen(container, screen, pager.position.value, pageShift, model.dockScroll.value))
+            val screen = toScreen(anim.container, anim.pos.value, pager, pageShift, model.dockScroll.value)
+            anim.pos.snapTo(fromScreen(container, screen, pager, pageShift, model.dockScroll.value))
             anim.container = container
         }
         val spring = anim.nextSpring ?: if (model.editing) Motion.reflow else null
@@ -2035,14 +2042,14 @@ private fun IconSlot(
     }
     Box(
         Modifier.offset {
-            val p = toScreen(container, anim.pos.value, pager.position.value, pageShift, model.dockScroll.value)
+            val p = toScreen(container, anim.pos.value, pager, pageShift, model.dockScroll.value)
             val sh = shockOffset(model, key, p + Offset(DesignTokens.iconSize.value * density / 2, DesignTokens.iconSize.value * density / 2), density)
             IntOffset((cellOffsetX(p.x, density) + sh.x).roundToInt(), (p.y + sh.y).roundToInt())
         }.graphicsLayer {
             var s = anim.scale.value // just dropped: springs back from the lifted size
             // Unlock (M-UNLOCK): every item flies in on its own from far away, the centre first
             if (model.unlockT != Float.MAX_VALUE) {
-                val p = toScreen(container, anim.pos.value, pager.position.value, pageShift, model.dockScroll.value)
+                val p = toScreen(container, anim.pos.value, pager, pageShift, model.dockScroll.value)
                 val cx = cellOffsetX(p.x, density) + size.width / 2; val cy = p.y + size.height / 2
                 val sw = model.screenSize.width; val sh = model.screenSize.height
                 val k = model.unlockScale(cx, cy, sw, sh)
@@ -2050,7 +2057,7 @@ private fun IconSlot(
                 s *= k
                 alpha = if (model.unlockOffscreen(cx, cy, size.width, size.height, k, sw, sh)) 0f else 1f
             } else alpha = 1f
-            if (dock != null) alpha *= dock.dockVisibility(toScreen(container, anim.pos.value, pager.position.value, pageShift, model.dockScroll.value).x)
+            if (dock != null) alpha *= dock.dockVisibility(toScreen(container, anim.pos.value, pager, pageShift, model.dockScroll.value).x)
             scaleX = s; scaleY = s
         }
     ) { content() }
@@ -2073,13 +2080,13 @@ private fun shockOffset(model: HomeModel, key: String, center: Offset, density: 
     return d / (dist * density) * amp * density
 }
 
-private fun toScreen(c: Container, p: Offset, pagerPos: Float, shift: (Float) -> Float, dockScroll: Float) = when (c) {
-    is Container.Page -> p + Offset(shift(c.index - pagerPos), 0f)
+private fun toScreen(c: Container, p: Offset, pager: PagerState, shift: (Float) -> Float, dockScroll: Float) = when (c) {
+    is Container.Page -> p + Offset(shift(pager.delta(c.index)), 0f)
     Container.Dock -> p - Offset(dockScroll, 0f)
 }
 
-private fun fromScreen(c: Container, p: Offset, pagerPos: Float, shift: (Float) -> Float, dockScroll: Float) = when (c) {
-    is Container.Page -> p - Offset(shift(c.index - pagerPos), 0f)
+private fun fromScreen(c: Container, p: Offset, pager: PagerState, shift: (Float) -> Float, dockScroll: Float) = when (c) {
+    is Container.Page -> p - Offset(shift(pager.delta(c.index)), 0f)
     Container.Dock -> p + Offset(dockScroll, 0f)
 }
 
