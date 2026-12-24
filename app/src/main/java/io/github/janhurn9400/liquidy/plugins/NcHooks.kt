@@ -35,6 +35,8 @@ interface NcModel {
     /** [velocity] pt/s, positive = down. */
     fun release(velocity: Float, screenPt: Float)
     fun show(vp: Float = 0f)
+    /** Already down, without the pull: the lock screen is there when the display wakes. */
+    fun showNow()
     fun hide(vp: Float = 0f, unlock: Boolean = true)
     /** Back: sheet → edit view → gallery → closed. */
     fun back(c: Context)

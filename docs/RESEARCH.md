@@ -217,7 +217,8 @@ Done by measurement: model/dimensions ✔ · pill exists in iOS 27 ✔ · tap fe
 
 Still open:
 - [ ] iOS 27 extra-large widgets: a screenshot of Weather "Forecast", Calendar "List" and Reminders "List" at 4 × 6 (ours are [ESTIMATED]); where do the icons go when a widget on a full page is made extra large?
-- [ ] iOS 27 compact clock: is the time left or right of the date (ours: right), the gap between them (T-NC.compactGap), and does it glide or jump when toggled?
+- [ ] iOS 27 compact clock: does it glide or jump when toggled? (Order and gap are settled: the time is **left** of the
+  date, about 20 pt apart [MEASURED], review video 1:32.)
 - [ ] iPhone **17 Pro** or **16 Pro**? (dimensions identical — documentation only)
 - [ ] Tap an icon and **drag the finger away** (without launching the app): does the darkening fade back softly or jump?
 - [ ] How long do you have to press an icon / empty area for edit mode? (feel: ~0.5 s or ~1 s?)
@@ -795,8 +796,24 @@ battery use the same shapes.
 Before Searching (video 9:35 to 10:05) also has "Suggest App Shortcuts" and "Show Recent Searches", both off on the new
 phone. Built in `ui/search/BeforeSearching.kt`; where the rows sit is [ESTIMATED], the video does not show them switched on.
 
+## Lock screen on wake (2026-12-24, not yet tried on a phone)
+
+Settings › Appearance "Show on Wake" (off by default, needs the accessibility service and the Notification Center). At
+screen off the service starts `ui/lock/LockScreenActivity` (showWhenLocked), which shows the Notification Center already
+down. Android keeps the lock: swipe up = `requestDismissKeyguard`. While locked (`data/LockScreen`): no card actions,
+replies or editing; opening anything asks to unlock first; the camera is Android's secure camera; only the flashlight
+switches. Without "Show Previews While Locked" (default) notifications show only their app, calendar / reminders / notes /
+screen time widgets only their name; VISIBILITY_SECRET notifications never show. Skipped during calls.
+
 ## Shake alert (2026-12-24, not yet tried on a phone)
 Video 4:19 to 4:23, a filmed phone (±4 pt): card ≈ 270 pt wide, capsules ≈ 42 pt high with 7 pt between them, 14 pt side
 padding; the lone title is in the regular weight, about 30 pt below the card's top. [MEASURED] These are the `T-ALERT` sizes, so
 the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
 the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
+
+A countdown that has just been started opens the island by itself for ≈ 3.5 s (pause and X on the left, time on the right),
+then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±1 s.
+
+## Liquid Glass settings preview (2026-12-24)
+From the review video at 27:28: a light card with title, subtitle and text on top and the picture below, the round button and
+search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone, ±4 pt.

@@ -53,6 +53,8 @@ object NotificationStore {
         val autoCancel: Boolean,
         val clearable: Boolean,
         internal val postTime: Long,
+        /** The app marked it VISIBILITY_SECRET: never on a locked screen. */
+        val secret: Boolean = false,
     ) {
         val replyAction: Action? get() = actions.firstOrNull { it.remoteInput != null }
     }
@@ -99,13 +101,19 @@ object NotificationStore {
     }
 
     private fun Item.inStack(k: String) = Item(key, pkg, user, appLabel, k, title, text, picture, largeIcon, appIcon,
-        time, messages, actions, contentIntent, autoCancel, clearable, postTime)
+        time, messages, actions, contentIntent, autoCancel, clearable, postTime, secret)
 
-    /** From a locked app: that there is something, not what. */
+    /** [all] as the lock screen may show them: secret ones left out, and without previews only that there is something. */
+    fun forLockScreen(c: Context, all: List<Item>): List<Item> {
+        val shown = all.filterNot { it.secret }
+        return if (LockScreen.redact) shown.map { veiled(c, it) } else shown
+    }
+
+    /** From a locked app (or on the lock screen without previews): that there is something, not what. */
     private fun veiled(c: Context, i: Item) = Item(i.key, i.pkg, i.user, i.appLabel, i.stackKey, title = i.appLabel,
         text = c.getString(io.github.janhurn9400.liquidy.R.string.lock_notification), picture = null, largeIcon = null, appIcon = i.appIcon,
         time = i.time, messages = emptyList(), actions = emptyList(), contentIntent = i.contentIntent, autoCancel = i.autoCancel,
-        clearable = i.clearable, postTime = i.postTime)
+        clearable = i.clearable, postTime = i.postTime, secret = i.secret)
 
     private fun read(c: Context, sbn: StatusBarNotification): Item? {
         val n = sbn.notification
@@ -139,7 +147,7 @@ object NotificationStore {
                 else runCatching { pm.getApplicationIcon(sbn.packageName).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull(),
             time = if (n.`when` > 0) n.`when` else sbn.postTime, messages = messages, actions = actions,
             contentIntent = n.contentIntent, autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
-            clearable = sbn.isClearable, postTime = sbn.postTime,
+            clearable = sbn.isClearable, postTime = sbn.postTime, secret = n.visibility == Notification.VISIBILITY_SECRET,
         )
     }
 

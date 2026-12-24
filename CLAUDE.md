@@ -88,4 +88,5 @@ Goal: an Android launcher (Kotlin + Compose, minSdk 33) that feels 1:1 like the 
 - Architecture: one central gesture arena in `ui/home/HomeScreen.kt`; geometry only in `HomeGeometry`/`FolderGeometry`/`LibraryGeometry`; layout state in `HomeModel`.
 - Lesson: ALWAYS analyse motion frame by frame against the reference (montage + tracking), not just single values — otherwise it looks "sloppy" (search rev. 1/2).
 - Notification options (`data/NotificationOptions.kt`): Display As and the Scheduled Summary (snoozes with Android until delivery). `LockStyle.applyFocus` shows the Lock Screen linked to Do Not Disturb.
+- Lock screen on wake (2026-12-24, `ui/lock`, `data/LockScreen`, opt-in): anything new in the Notification Center that opens something or shows personal data must respect `LockScreen.restricted` / `redact`. RESEARCH "Lock screen on wake".
 - `data/FocusTimer`, `data/ScreenTime`, `data/StandByService` (screen saver). Control Center hold options: `menuFor` in plugin-cc.
