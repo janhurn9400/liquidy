@@ -182,14 +182,14 @@ fun HomeScreen(
     fun sideBlurLibOnly(): Float = libBlur()
 
     val blurredWallpaper by androidx.compose.runtime.produceState<ImageBitmap?>(null, wallpaper) {
-        value = io.github.janhurn9400.liquidy.glass.WallpaperRenderer.softBlur(wallpaper, DesignTokens.todayBlur.value * density)
+        value = io.github.janhurn9400.liquidy.glass.WallpaperRenderer.softBlur(wallpaper, DesignTokens.todayBlur.value * density, fullSize = false)
     }
     val wallpaperBlur = remember(blurredWallpaper) { io.github.janhurn9400.liquidy.glass.WallpaperBlur(blurredWallpaper, ::sideBlur) }
     // Glass source: wallpaper (side blur blended in) + page icons — glass refracts the same background you see
     val glassBackdrop = rememberLayerBackdrop(onDraw = remember(wallpaper, blurredWallpaper) { {
         drawImage(wallpaper)
         val a = sideBlur(); val bw = blurredWallpaper
-        if (bw != null && a > 0f) drawImage(bw, alpha = a)
+        if (bw != null && a > 0f) drawImage(bw, dstSize = androidx.compose.ui.unit.IntSize(wallpaper.width, wallpaper.height), alpha = a)
         drawContent()
     } })
     CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop, LocalWallpaper provides wallpaper,
