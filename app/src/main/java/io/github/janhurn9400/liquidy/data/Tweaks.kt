@@ -43,6 +43,8 @@ object Tweaks {
         private set
     var endlessPages by mutableStateOf(false)
         private set
+    var nestedFolders by mutableStateOf(false)
+        private set
     var iconPreview by mutableStateOf(false)
         private set
     var iconMore by mutableStateOf(false)
@@ -89,6 +91,7 @@ object Tweaks {
         val p = prefs(c)
         pageEffect = PageEffect.entries.firstOrNull { it.name == p.getString("pageEffect", null) } ?: PageEffect.None
         endlessPages = p.getBoolean("endlessPages", false)
+        nestedFolders = p.getBoolean("nestedFolders", false)
         iconPreview = p.getBoolean("iconPreview", false)
         iconMore = p.getBoolean("iconMore", false)
         hiddenUnder = p.all.entries.filter { it.key.startsWith("under.") }
@@ -109,6 +112,7 @@ object Tweaks {
     fun setPageEffect(c: Context, e: PageEffect) { pageEffect = e; prefs(c).edit().putString("pageEffect", e.name).apply() }
     fun setEndlessPages(c: Context, on: Boolean) { endlessPages = on; put(c, "endlessPages", on) }
     fun setIconPreview(c: Context, on: Boolean) { iconPreview = on; put(c, "iconPreview", on) }
+    fun setNestedFolders(c: Context, on: Boolean) { nestedFolders = on; put(c, "nestedFolders", on) }
     fun setIconMore(c: Context, on: Boolean) { iconMore = on; put(c, "iconMore", on) }
     fun setGrid(c: Context, columns: Int, rows: Int) {
         gridColumns = columns

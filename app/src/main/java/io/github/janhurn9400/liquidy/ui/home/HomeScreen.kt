@@ -460,7 +460,7 @@ fun HomeScreen(
         model.iconLocator = locator@{ cn, user ->
             val d = model.display
             fun matches(k: String) = model.apps[k]?.let { it.component == cn && it.user == user } == true
-            fun holds(k: String) = matches(k) || (isFolder(k) && model.folders[k]?.apps?.any(::matches) == true)
+            fun holds(k: String): Boolean = matches(k) || (isFolder(k) && model.folders[k]?.apps?.any { holds(it) } == true)
             val iconSize = Size(geo.icon, geo.icon)
             // Open folder (app was opened from it, iOS leaves it open) → slot of the app in the folder panel
             model.openFolder?.let { of ->
@@ -665,10 +665,10 @@ fun HomeScreen(
             } else if (isFolder(key)) {
                 val folder = model.folders[key] ?: return
                 // Open folder: icon crossfades into the panel in its smallest phase (instead of disappearing hard)
-                val open = model.openFolder?.takeIf { it.id == key }
+                val open = model.openFolder?.takeIf { it.rootId == key }
                 FolderIconView(
                     modifier = Modifier.graphicsLayer { alpha = if (open == null) 1f else 1f - model.folderVisible(open) },
-                    id = key, folder = folder, apps = model.apps, showLabel = showLabel && !Tweaks.hideLabels, wallpaper = wallpaper,
+                    id = key, folder = folder, apps = model.tiles, showLabel = showLabel && !Tweaks.hideLabels, wallpaper = wallpaper,
                     pressAlpha = press, jiggle = { model.jiggleAmount.value }, clockSeconds = { clock.floatValue },
                     mergeHint = merge,
                     hiddenApp = model.folderFly?.takeIf { it.folder == key }?.key,
@@ -1141,7 +1141,7 @@ fun HomeScreen(
                     pressAlpha = { 0f }, jiggle = { 0f }, clockSeconds = { 0f },
                     badgeScale = { 0f }, showBadge = false,
                 ) else if (folder != null) FolderIconView(
-                    id = d.key, folder = folder, apps = model.apps, showLabel = false, wallpaper = wallpaper,
+                    id = d.key, folder = folder, apps = model.tiles, showLabel = false, wallpaper = wallpaper,
                     pressAlpha = { 0f }, jiggle = { 0f }, clockSeconds = { 0f }, mergeHint = false,
                     liveBackdrop = true,
                 )
@@ -1164,7 +1164,7 @@ fun HomeScreen(
             ) {
                 if (app != null) AppIconView(app = app, showLabel = !g.dock && !Tweaks.hideLabels, wallpaper = wallpaper, pressAlpha = { 0f },
                     jiggle = { 0f }, clockSeconds = { 0f }, badgeScale = { model.badgeScale.value * g.fade.value }, showBadge = model.editing)
-                else if (folder != null) FolderIconView(id = g.key, folder = folder, apps = model.apps, showLabel = !g.dock && !Tweaks.hideLabels,
+                else if (folder != null) FolderIconView(id = g.key, folder = folder, apps = model.tiles, showLabel = !g.dock && !Tweaks.hideLabels,
                     wallpaper = wallpaper, pressAlpha = { 0f }, jiggle = { 0f }, clockSeconds = { 0f }, mergeHint = false)
             }
         }
@@ -2204,6 +2204,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
                 return
             }
             if (!moved) when {
+                hitKey != null && isFolder(hitKey.value) -> model.enterSubfolder(hitKey.value)
                 hitKey != null -> model.apps[hitKey.value]?.let {
                     model.launchedIconKey = hitKey.value
                     onLaunch(it, Rect(slotTopLeft(hitKey.index), Size(icon, icon)))

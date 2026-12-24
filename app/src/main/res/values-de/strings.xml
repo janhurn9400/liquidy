@@ -721,6 +721,9 @@
     <string name="tweaks_endless_footer">Nach der letzten Seite kommt wieder die erste.</string>
     <string name="tweaks_sec_icons">Wischen auf Symbolen</string>
     <string name="tweaks_icon_preview">Hoch: Vorschau</string>
+    <string name="tweaks_sec_folders">Ordner</string>
+    <string name="tweaks_nested">Ordner in Ordnern</string>
+    <string name="tweaks_nested_footer">Halte einen Ordner über einen anderen, um ihn hineinzulegen. Ein Ordner, der Ordner enthält, kann in keinen anderen.</string>
     <string name="tweaks_icon_more">Runter: Weitere Apps</string>
     <string name="tweaks_icons_footer">Die Vorschau zeigt Mitteilungen und Kurzbefehle der App. „Weitere Apps“ enthält Apps, die du unter ein Symbol legst.</string>
     <string name="tweaks_preview_access">Mitteilungszugriff erlauben, um sie hier zu sehen</string>

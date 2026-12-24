@@ -721,6 +721,9 @@
     <string name="tweaks_endless_footer">Swiping past the last page brings you round to the first.</string>
     <string name="tweaks_sec_icons">Icon Swipes</string>
     <string name="tweaks_icon_preview">Swipe Up: Preview</string>
+    <string name="tweaks_sec_folders">Folders</string>
+    <string name="tweaks_nested">Folders in Folders</string>
+    <string name="tweaks_nested_footer">Hold one folder over another to put it inside. A folder that has folders in it can’t go inside another.</string>
     <string name="tweaks_icon_more">Swipe Down: More Apps</string>
     <string name="tweaks_icons_footer">Preview shows the app’s notifications and shortcuts. More Apps holds apps you tuck under an icon.</string>
     <string name="tweaks_preview_access">Allow notification access to see them here</string>

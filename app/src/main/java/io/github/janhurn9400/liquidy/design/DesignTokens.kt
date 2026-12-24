@@ -68,6 +68,10 @@ object DesignTokens {
     /** T-TWEAK-SHEET: height (share of the screen) and dim behind the sheet of a swiped icon. */
     const val TWEAK_SHEET_SHARE = 0.62f
     const val TWEAK_SHEET_DIM = 0.35f
+    /** Folder inside a folder (Tweaks): drawn size in px, white plate alpha (0…255), size the content grows in from. */
+    const val SUBFOLDER_TILE_PX = 192
+    const val SUBFOLDER_PLATE = 90
+    const val SUBFOLDER_FROM = 0.9f
 
     // ── Liquid Glass (T-GLASS*) — blur/tint [ESTIMATED], edge behaviour [MEASURED] qualitatively ──
     val glassBlur = dpToken("T-GLASS.blur", "Glass blur radius", "Glass", 0.6f, 0f, 40f) // [MEASURED] recording7 (cat): blades of grass in the dock almost sharp → 0.6 dp (was 1.5)
