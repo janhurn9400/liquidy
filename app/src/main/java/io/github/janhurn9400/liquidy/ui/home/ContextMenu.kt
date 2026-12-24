@@ -389,6 +389,10 @@ private fun MenuGlyphView(glyph: MenuGlyph, color: Color) {
                 drawCircle(color, sw * 0.75f, Offset(w / 2, w * 0.3f))
                 drawLine(color, Offset(w / 2, w * 0.46f), Offset(w / 2, w * 0.72f), sw, StrokeCap.Round)
             }
+            MenuGlyph.Rename -> { // pencil
+                drawLine(color, Offset(w * 0.3f, w * 0.7f), Offset(w * 0.78f, w * 0.22f), sw * 2.2f, StrokeCap.Round)
+                drawLine(color, Offset(w * 0.14f, w * 0.86f), Offset(w * 0.2f, w * 0.8f), sw, StrokeCap.Round)
+            }
             MenuGlyph.EditHome -> { // phone outline with app grid at the top
                 val pw = w * 0.58f
                 drawRoundRect(color, Offset((w - pw) / 2, sw / 2), Size(pw, w - sw), CornerRadius(w * 0.14f), style = stroke)

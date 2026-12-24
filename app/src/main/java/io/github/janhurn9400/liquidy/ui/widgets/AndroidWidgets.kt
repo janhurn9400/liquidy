@@ -107,6 +107,16 @@ class AndroidWidgetHost(private val context: Context) {
         } else finish(true)
     }
 
+    /** The provider lets its settings be changed after the widget is placed. */
+    fun canReconfigure(id: Int): Boolean = manager.getAppWidgetInfo(id)?.let {
+        it.configure != null && (it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE) != 0
+    } == true
+
+    /** "Edit Widget": the provider's settings screen; the widget stays whatever the result is. */
+    fun reconfigure(activity: Activity, id: Int) {
+        runCatching { host.startAppWidgetConfigureActivityForResult(activity, id, 0, REQ_RECONFIGURE, null) }
+    }
+
     private fun finish(ok: Boolean) {
         val (id, p, done) = pending ?: return
         pending = null
@@ -171,6 +181,7 @@ class AndroidWidgetHost(private val context: Context) {
         const val HOST_ID = 1024
         const val REQ_BIND = 7101
         const val REQ_CONFIGURE = 7102
+        const val REQ_RECONFIGURE = 7103
         private const val SMALL_MAX_DP = 180f
         /** Approximate iOS widget areas in dp (small, medium/large wide, large tall) — only for the size selection. */
         private const val SLOT_SMALL = 158f

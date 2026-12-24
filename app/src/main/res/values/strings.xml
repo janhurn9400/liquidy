@@ -593,7 +593,7 @@
     <string name="settings_focus_pages_footer">Remembers separately which pages are shown while Do Not Disturb or another Android mode is on. Turn it on, open Edit Pages and choose the pages for then.</string>
     <string name="settings_sec_new_apps">New Apps</string>
     <string name="settings_new_apps_library">App Library Only</string>
-    <string name="settings_new_apps_footer">Newly installed apps don\'t get an icon on the home screen.</string>
+    <string name="settings_new_apps_footer">With App Library Only, newly installed apps don\'t get an icon on the Home Screen.</string>
     <string name="show_less">Show Less</string>
     <string name="search_or_ask">Search or Ask</string>
     <string name="search_ask">Ask %1$s</string>
@@ -765,4 +765,13 @@
     <string name="tweaks_more_choose">Choose Apps…</string>
     <string name="tweaks_sec_grid">Grid</string>
     <string name="tweaks_grid_footer">Columns × rows. Icons stay where they are; what no longer fits moves to the next page.</string>
+    <string name="rename_folder">Rename</string>
+    <string name="edit_widget">Edit Widget</string>
+    <string name="settings_new_apps_home">Add to Home Screen</string>
+    <string name="reset_home_row">Reset Home Screen Layout</string>
+    <string name="reset_home_title">Reset Home Screen?</string>
+    <string name="reset_home_message">Folders and widgets are removed and your apps go back to their original order.</string>
+    <string name="reset_home_confirm">Reset Home Screen</string>
+    <string name="settings_sec_badges">Notification Badges</string>
+    <string name="settings_badges_library">Show in App Library</string>
 </resources>

@@ -17,7 +17,20 @@ object HomeOptions {
     var newAppsInLibraryOnly by mutableStateOf(false)
         private set
 
-    fun load(c: Context) { newAppsInLibraryOnly = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("newAppsLibrary", false) }
+    /** Notification badges on apps in the App Library too (the original's "Show in App Library", off by default). */
+    var badgesInLibrary by mutableStateOf(false)
+        private set
+
+    fun load(c: Context) {
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        newAppsInLibraryOnly = p.getBoolean("newAppsLibrary", false)
+        badgesInLibrary = p.getBoolean("badgesLibrary", false)
+    }
+
+    fun setBadgesInLibrary(c: Context, on: Boolean) {
+        badgesInLibrary = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("badgesLibrary", on).apply()
+    }
 
     fun setNewAppsInLibraryOnly(c: Context, on: Boolean) {
         newAppsInLibraryOnly = on

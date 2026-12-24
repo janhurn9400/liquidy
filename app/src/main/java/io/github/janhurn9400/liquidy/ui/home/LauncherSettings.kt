@@ -446,9 +446,22 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     ToggleRow(stringResource(R.string.settings_focus_pages), model.focus != null) { model.linkFocus(it) }
                 }
                 Section(stringResource(R.string.settings_sec_new_apps), footer = stringResource(R.string.settings_new_apps_footer)) {
-                    ToggleRow(stringResource(R.string.settings_new_apps_library), io.github.janhurn9400.liquidy.data.HomeOptions.newAppsInLibraryOnly) {
-                        io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, it)
+                    val libraryOnly = io.github.janhurn9400.liquidy.data.HomeOptions.newAppsInLibraryOnly
+                    CheckRow(stringResource(R.string.settings_new_apps_home), !libraryOnly) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, false)
                     }
+                    Divider()
+                    CheckRow(stringResource(R.string.settings_new_apps_library), libraryOnly) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, true)
+                    }
+                }
+                Section(stringResource(R.string.settings_sec_badges)) {
+                    ToggleRow(stringResource(R.string.settings_badges_library), io.github.janhurn9400.liquidy.data.HomeOptions.badgesInLibrary) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setBadgesInLibrary(context, it)
+                    }
+                }
+                Section(null) {
+                    LinkRow(stringResource(R.string.reset_home_row)) { model.resetAsk = true }
                 }
                 Section(stringResource(R.string.settings_sec_search), footer = stringResource(R.string.settings_web_suggest_footer)) {
                     ToggleRow(stringResource(R.string.settings_web_suggest), io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.enabled) {

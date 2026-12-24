@@ -217,7 +217,9 @@ private fun AppRow(app: AppEntry, separator: Boolean, enabled: Boolean, lay: Lis
                 }
             },
         content = {
-            io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, Modifier.size(lay.icon.dp), shape = iconShape)
+            io.github.janhurn9400.liquidy.ui.home.LibraryBadged(app, lay.icon.toFloat(), Modifier.size(lay.icon.dp)) { m ->
+                io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, m, shape = iconShape)
+            }
             BasicText(
                 app.label,
                 style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.libListFont.value.sp, color = Color.White),
