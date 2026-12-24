@@ -867,6 +867,7 @@ object AskLayout {
     const val FIELD_INSET = 34f
     const val FIELD_TEXT_SP = 20f
     const val MIC = 22f
+    const val MIC_GAP = 12f        // [ESTIMATED] between the typed text and the mic
     const val FROM_W = 126f        // it grows out of the island's size
     const val FROM_H = 37f
     const val GAP = 15f
