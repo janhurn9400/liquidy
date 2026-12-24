@@ -804,3 +804,7 @@ the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the th
 
 A countdown that has just been started opens the island by itself for ≈ 3.5 s (pause and X on the left, time on the right),
 then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±1 s.
+
+## Liquid Glass settings preview (2026-12-24)
+From the review video at 27:28: a light card with title, subtitle and text on top and the picture below, the round button and
+search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone, ±4 pt.
