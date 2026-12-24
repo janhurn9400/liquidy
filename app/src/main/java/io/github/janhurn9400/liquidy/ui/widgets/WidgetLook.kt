@@ -132,9 +132,17 @@ half4 main(float2 p) {
     half4 n1 = content.eval(p + float2(0.0, 2.0));
     float detail = max(length(float3(c.rgb - n0.rgb)), length(float3(c.rgb - n1.rgb)));
     float away = length(col - plate);
-    // detail only counts for a pixel that itself differs a little: plate next to writing must stay plate
-    k = clamp(max(away / 0.35, detail * 3.0 * smoothstep(0.02, 0.08, away)), 0.0, 1.0) * float(c.a);
-    if (mode > 0.5) return half4(half3(ink) * k, k);
+    // detail only counts close to the plate's colour, and for a pixel that itself differs a little: it is there so faint
+    // writing is not lost, not to thicken what already shows
+    float faint = detail * 3.0 * smoothstep(0.02, 0.08, away) * (1.0 - step(0.2, away));
+    if (mode > 0.5) {
+        // one ink, so shades carry the picture: the further in brightness from the plate, the stronger. A filled button
+        // and the symbol on it then differ, instead of both turning into one white disc.
+        float shade = max(abs(lum(col) - plateL) * 1.2, 0.35 * min(away / 0.35, 1.0));
+        k = clamp(max(shade, faint), 0.0, 1.0) * float(c.a);
+        return half4(half3(ink) * k, k);
+    }
+    k = clamp(max(away / 0.35, faint), 0.0, 1.0) * float(c.a);
     float3 rgb = col;
     if (plateL > 0.5) {
         float hi = max(col.r, max(col.g, col.b));

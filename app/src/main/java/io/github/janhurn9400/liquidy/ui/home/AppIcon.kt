@@ -124,7 +124,7 @@ fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.
 
 /**
  * Icon in the chosen iOS style (IconAppearance, recording7): the app's symbol on the same Liquid Glass as the folders.
- *  Default = symbol in its own colours · Dark = the same on darker glass · Clear = one-colour symbol ·
+ *  Default = symbol in its own colours (a white one on glass in its old plate colour) · Dark = the same on darker glass · Clear = one-colour symbol ·
  *  Tinted = tinted symbol, the glass washed in the tint. Light/dark variant depending on the setting.
  */
 @Composable
@@ -164,15 +164,19 @@ fun StyledIcon(
             }
         }
         IconPlate(wallpaper, glass, black, white, Modifier.matchParentSize())
+        // a white symbol would lose its app: the glass takes the colour of the plate it came from
+        val colouredGlass = if (style == io.github.janhurn9400.liquidy.design.IconStyle.Default || style == io.github.janhurn9400.liquidy.design.IconStyle.Dark)
+            remember(layers) { plateColour(app.icon, layers.glyph) } else null
+        if (colouredGlass != null) Box(Modifier.matchParentSize().background(colouredGlass.copy(
+            alpha = if (style == io.github.janhurn9400.liquidy.design.IconStyle.Dark) tokens.GLASS_PLATE_WASH_DARK else tokens.GLASS_PLATE_WASH)))
         if (wash != null) Box(Modifier.matchParentSize().background(wash))
         // the symbol, floating above it
         Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
         val filter: androidx.compose.ui.graphics.ColorFilter?
         var symbol = layers.glyph
         when (style) {
-            // a white symbol takes the colour of the plate it came from, so the app is still told apart by colour
-            io.github.janhurn9400.liquidy.design.IconStyle.Default, io.github.janhurn9400.liquidy.design.IconStyle.Dark ->
-                filter = remember(layers) { plateColour(app.icon, layers.glyph) }?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) }
+            // the symbol's own colours
+            io.github.janhurn9400.liquidy.design.IconStyle.Default, io.github.janhurn9400.liquidy.design.IconStyle.Dark -> filter = null
             io.github.janhurn9400.liquidy.design.IconStyle.Clear -> {
                 symbol = layers.monoGlass
                 filter = androidx.compose.ui.graphics.ColorFilter.tint(if (dark) CLEAR_GLYPH_DARK else CLEAR_GLYPH_LIGHT)
@@ -232,7 +236,7 @@ private fun plateColourForWhiteSymbol(icon: ImageBitmap, symbol: ImageBitmap): C
     android.graphics.Color.RGBToHSV(at.sumOf { (it shr 16) and 0xFF } / at.size, at.sumOf { (it shr 8) and 0xFF } / at.size,
         at.sumOf { it and 0xFF } / at.size, hsv)
     if (hsv[1] < 0.35f || hsv[2] < 0.3f) return null
-    return Color(android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], hsv[1], maxOf(hsv[2], 0.85f))))
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 private const val SAMPLES = 24
