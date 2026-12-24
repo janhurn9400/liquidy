@@ -809,3 +809,8 @@ Video 4:19 to 4:23, a filmed phone (±4 pt): card ≈ 270 pt wide, capsules ≈ 
 padding; the lone title is in the regular weight, about 30 pt below the card's top. [MEASURED] These are the `T-ALERT` sizes, so
 the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
 the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
+
+## Search engine choice (2026-12-24, not yet tried on a phone)
+
+Settings › Search: Google (default), Yahoo, Bing, DuckDuckGo, Ecosia, the original's list as remembered (not checked
+against a source). Web rows and, when switched on, suggestions go only to the chosen engine; Yahoo has no suggestions.
