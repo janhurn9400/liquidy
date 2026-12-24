@@ -415,7 +415,7 @@ fun FolderOverlay(
                 jiggle = { model.jiggleAmount.value },
                 clockSeconds = clockSeconds, // the same clock as the home screen — otherwise the icons just stand still at an angle
                 badgeScale = { model.badgeScale.value },
-                showBadge = model.editing || model.badgeScale.value > 0f, // editing: minus like on the home screen
+                showBadge = !isFolder(app.key) && (model.editing || model.badgeScale.value > 0f), // editing: minus like on the home screen
                 badgeOnGlass = true, // frosted glass from what lies behind the folder
                 labelAlpha = { (open.progress.value / LABEL_FADE_UNTIL).coerceIn(0f, 1f) }, // mini icons have no names
                 modifier = Modifier

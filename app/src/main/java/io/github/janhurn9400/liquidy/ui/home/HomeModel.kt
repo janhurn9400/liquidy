@@ -1165,7 +1165,8 @@ class HomeModel(
         val tweaks = io.github.janhurn9400.liquidy.data.Tweaks
         val from = tweaks.gridColumns
         // where everything is, in the old grid
-        val placed = (pages + hiddenPages.map { it.items }).map { page -> page to GridPlacement.place(page, ::sizeOf) }
+        val overview = overviewPages()
+        val placed = overview.map { it.items to GridPlacement.place(it.items, ::sizeOf) }
         tweaks.setGrid(repository.context, columns, rows)
         val moved = placed.map { (page, cells) ->
             val kept = ArrayList<Pair<String, Int>>()
@@ -1179,9 +1180,15 @@ class HomeModel(
             }
             GridPlacement.canonical(kept.sortedBy { it.second }, ::sizeOf) + over
         }
-        hiddenPages = hiddenPages.mapIndexed { i, p -> p.copy(items = moved[pages.size + i]) }
-        pages = GridPlacement.flow(moved.take(pages.size), ::sizeOf)
-        save()
+        // visible pages flow into each other; a hidden page that no longer holds everything continues on a hidden page behind it
+        val visible = ArrayDeque(GridPlacement.flow(moved.filterIndexed { i, _ -> overview[i].visible }, ::sizeOf))
+        val result = ArrayList<OverviewPage>()
+        overview.forEachIndexed { i, p ->
+            if (!p.visible) GridPlacement.flow(listOf(moved[i]), ::sizeOf).forEach { result += OverviewPage(it, false) }
+            else visible.removeFirstOrNull()?.let { result += OverviewPage(it, true) }
+        }
+        visible.forEach { result += OverviewPage(it, true) }
+        setOverview(result) // saves
     }
 
     /** The icon or widget just dragged, for the next [save]. */
@@ -1432,7 +1439,7 @@ class HomeModel(
         // Badge grows in smoothly immediately on release (user 10-14: waiting for the end of the landing spring felt sluggish)
         badgeOwn[d.key]?.let { a -> scope.launch { a.animateTo(1f, Motion.badgeDrag.spec()); if (badgeOwn[d.key] === a && drag?.key != d.key) badgeOwn.remove(d.key) } }
         pages = result.gapped.map(GridPlacement::trim)
-        dock = result.dock
+        dock = result.dock + (dock - d.key).drop(dockMax) // icons this screen has no slot for stay saved
         drag = null
         pruneEmptyPages() // e.g. page created at the front on which nothing was dropped after all
         save()
