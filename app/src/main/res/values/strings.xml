@@ -669,4 +669,6 @@
     <string name="settings_search_four">Suggest 4 Apps</string>
     <string name="settings_search_eight">Suggest 8 Apps</string>
     <string name="settings_search_none">Don’t Suggest</string>
+    <string name="settings_search_shortcuts">Suggest App Shortcuts</string>
+    <string name="settings_search_recent">Show Recent Searches</string>
 </resources>
