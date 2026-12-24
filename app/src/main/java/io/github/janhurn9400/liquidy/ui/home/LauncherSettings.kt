@@ -1371,6 +1371,20 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
                     open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
             }
+            Section(stringResource(R.string.settings_search_engine)) {
+                io.github.janhurn9400.liquidy.data.AppSearch.Engine.entries.forEachIndexed { i, e ->
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { search.setEngine(context, e) }.padding(start = 20.dp, end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(e.label, Modifier.weight(1f), style = LABEL)
+                        if (search.engine == e) Canvas(Modifier.size(15.dp)) {
+                            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+                            drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.37f, size.height * 0.88f), sw, StrokeCap.Round)
+                            drawLine(c, Offset(size.width * 0.37f, size.height * 0.88f), Offset(size.width * 0.95f, size.height * 0.12f), sw, StrokeCap.Round)
+                        }
+                    }
+                }
+            }
             Section(stringResource(R.string.settings_search_ask), footer = stringResource(if (assistants.isEmpty()) R.string.settings_search_ask_none else R.string.settings_search_ask_footer)) {
                 (listOf(null) + assistants).forEachIndexed { i, a ->
                     if (i > 0) Divider()
