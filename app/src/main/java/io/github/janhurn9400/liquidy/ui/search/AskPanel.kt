@@ -128,13 +128,15 @@ fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit) {
         // suggested apps
         val rows = AppSearch.suggestionRows
         val apps = if (rows == 0) emptyList() else model.searchSuggestions(PER_ROW * rows)
-        if (!typing && apps.isNotEmpty()) {
+        if (!typing) Column(Modifier.offset(x = L.SIDE.dp, y = (L.TOP + L.FIELD_H + L.GAP).dp).width(full.dp),
+            verticalArrangement = Arrangement.spacedBy(L.GAP.dp)) {
+          if (apps.isNotEmpty()) {
             val lines = apps.chunked(PER_ROW)
             LiquidGlass(
                 shape = RoundedRectangle(L.CARD_CORNER.dp),
                 thickness = DesignTokens.glassThicknessLarge.value,
                 blur = L.BLUR.dp, whiteTint = 0f, blackTint = L.DARK,
-                modifier = Modifier.offset(x = L.SIDE.dp, y = (L.TOP + L.FIELD_H + L.GAP).dp).width(full.dp)
+                modifier = Modifier.fillMaxWidth()
                     .graphicsLayer {
                         val p = ((model.askAmount.value - 0.25f) / 0.75f).coerceAtLeast(0f)
                         alpha = p.coerceIn(0f, 1f)
@@ -152,6 +154,9 @@ fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit) {
                     }
                 }
             }
+        }
+          BeforeSearching(model, Modifier.fillMaxWidth().graphicsLayer { alpha = model.askAmount.value.coerceIn(0f, 1f) },
+              maxRows = if (apps.size > PER_ROW) 2 else 4, fill = Color.Black.copy(alpha = L.DARK))
         }
     }
 }

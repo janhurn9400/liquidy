@@ -787,3 +787,10 @@ From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 9:08 to 9:40; a f
 From the iOS 27 review video at 4:43 (old and new side by side, percentage off): the outline with a smaller fill inside is
 gone. The symbol is one solid capsule whose charged share is opaque. [MEASURED] shape; the faint empty part (40 %) is [ESTIMATED]
 because the filmed phone was at 91 %. Own status bar only (`IosStatusBar`).
+
+Also from the video (7:25): the reception bars have fully round ends, a gap of a good half bar and heights of
+0.39 / 0.56 / 0.75 / 1. [MEASURED] on the Control Center's cellular tile; the status rows, the tile glyph and the island's
+battery use the same shapes.
+
+Before Searching (video 9:35 to 10:05) also has "Suggest App Shortcuts" and "Show Recent Searches", both off on the new
+phone. Built in `ui/search/BeforeSearching.kt`; where the rows sit is [ESTIMATED], the video does not show them switched on.

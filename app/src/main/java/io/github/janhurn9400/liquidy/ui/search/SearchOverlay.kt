@@ -109,9 +109,16 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
         }
         val context = androidx.compose.ui.platform.LocalContext.current
         val rows = io.github.janhurn9400.liquidy.data.AppSearch.suggestionRows
-        if (rows == 0) return@Box // the user wants no suggestions
         val more = rows > 1
         val items = model.searchSuggestions(COLUMNS * rows)
+
+        // shortcuts and recent searches, below the card (or in its place)
+        val cardRows = if (rows == 0 || items.isEmpty()) 0 else if (items.size > COLUMNS) 2 else 1
+        BeforeSearching(model, colMod.then(if (columnWidth == null) Modifier.fillMaxWidth() else Modifier)
+            .padding(horizontal = DesignTokens.searchCardSide.dp)
+            .padding(top = DesignTokens.searchCardTop.dp + DesignTokens.searchCardHeight.dp * cardRows + if (cardRows > 0) DesignTokens.searchCardSide.dp else 0.dp)
+            .then(blockLayer), maxRows = if (cardRows > 1) 2 else 4)
+        if (rows == 0) return@Box // the user wants no suggested apps
 
         // Suggestions block as ONE layer; its height covers header + card, so blur/offset don't clip anything
         Box(
@@ -298,6 +305,7 @@ internal fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Bo
         // for a calculation only the "search for" row — Google's completions ("12*75") make no sense there
         (if (calc != null) web.take(1) else web).let { w -> w.forEachIndexed { i, sgg ->
             WebRow(q, sgg, i == w.lastIndex) {
+                io.github.janhurn9400.liquidy.data.AppSearch.remember(context, sgg)
                 io.github.janhurn9400.liquidy.data.UniversalSearch.searchWeb(context, sgg); model.closeSearch(animated = false)
             }
         } }

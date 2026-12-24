@@ -29,6 +29,7 @@ interface SearchHost {
 internal fun submitSearch(c: Context, host: SearchHost, onLaunch: (AppEntry, Rect) -> Unit) {
     val q = host.query
     if (q.isBlank()) { host.closeSearch(); return }
+    AppSearch.remember(c, q)
     val assistant = AppSearch.current(c)
     val app = host.searchResults(1).firstOrNull()?.takeIf { it.label.startsWith(q.trim(), ignoreCase = true) }
     when {

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.janhurn9400.liquidy.ui.home.batteryCapsule
 import io.github.janhurn9400.liquidy.R
 import io.github.janhurn9400.liquidy.data.SystemNotices.Kind
 import io.github.janhurn9400.liquidy.data.SystemNotices.Notice
@@ -86,12 +87,7 @@ private fun Sign(p: androidx.compose.ui.graphics.Path, ink: Color, struck: Boole
 
 @Composable
 private fun Battery(level: Float, ink: Color) = Canvas(Modifier.size(24.dp, 12.dp)) {
-    val nub = size.width * 0.08f
-    val body = Size(size.width - nub - 1.dp.toPx(), size.height)
-    drawRoundRect(Color.White.copy(alpha = 0.4f), size = body, cornerRadius = CornerRadius(size.height * 0.3f), style = Stroke(1.dp.toPx()))
-    drawRoundRect(Color.White.copy(alpha = 0.4f), Offset(size.width - nub, size.height * 0.32f), Size(nub, size.height * 0.36f), CornerRadius(nub / 2))
-    val pad = 2.dp.toPx()
-    drawRoundRect(ink, Offset(pad, pad), Size((body.width - 2 * pad) * level.coerceIn(0.05f, 1f), body.height - 2 * pad), CornerRadius(size.height * 0.18f))
+    batteryCapsule(Offset.Zero, Size(size.width - 2.5.dp.toPx(), size.height), level, Color.White, ink)
 }
 
 private fun p(d: String) = PathParser().parsePathString(d).toPath()

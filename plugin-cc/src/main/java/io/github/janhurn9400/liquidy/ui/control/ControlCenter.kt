@@ -67,6 +67,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import io.github.janhurn9400.liquidy.ui.home.batteryCapsule
+import io.github.janhurn9400.liquidy.ui.home.signalBars
 import io.github.janhurn9400.liquidy.glass.stretch
 import io.github.janhurn9400.liquidy.glass.drawGlassGlow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1247,12 +1249,7 @@ private fun StatusRow(m: Modifier) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             if (info.cell >= 0) {
                 Canvas(Modifier.size(18.dp, 12.dp)) {
-                    val bw = size.width / 4 * 0.7f
-                    for (i in 0 until 4) {
-                        val h = size.height * (0.4f + 0.2f * i)
-                        drawRoundRect(Color.White.copy(alpha = if (i < info.cell.coerceAtMost(4)) 1f else 0.35f),
-                            Offset(i * size.width / 4, size.height - h), Size(bw, h), androidx.compose.ui.geometry.CornerRadius(bw / 3))
-                    }
+                    signalBars(0f, size.height, size.height, info.cell, Color.White)
                 }
                 Spacer(Modifier.width(5.dp))
             }
@@ -1264,18 +1261,11 @@ private fun StatusRow(m: Modifier) {
             BasicText(java.text.NumberFormat.getPercentInstance().format(c.batteryPercent.value / 100.0), style = style)
             Spacer(Modifier.width(6.dp))
             Canvas(Modifier.size(25.dp, 12.dp)) {
-                val body = Size(size.width - 2.5f * density, size.height)
-                val r = androidx.compose.ui.geometry.CornerRadius(3.5f * density)
-                drawRoundRect(Color.White.copy(alpha = 0.4f), size = body, cornerRadius = r, style = Stroke(1f * density))
-                val inset = 2f * density
-                val fillW = (body.width - 2 * inset) * (c.batteryPercent.value / 100f)
-                drawRoundRect(if (c.charging.value) GREEN else Color.White, Offset(inset, inset), Size(fillW, body.height - 2 * inset),
-                    androidx.compose.ui.geometry.CornerRadius(2f * density))
-                drawRoundRect(Color.White.copy(alpha = 0.4f), Offset(body.width + 0.8f * density, size.height * 0.33f), Size(1.6f * density, size.height * 0.34f),
-                    androidx.compose.ui.geometry.CornerRadius(1f * density))
+                batteryCapsule(Offset.Zero, Size(size.width - 2.5f * density, size.height), c.batteryPercent.value / 100f, Color.White,
+                    if (c.charging.value) GREEN else Color.White)
                 if (c.charging.value) {
                     // the bolt in the middle of the cell, with a dark edge so it reads on the green fill and on the empty part
-                    val h = size.height * 1.15f; val w = h * 0.55f; val x = (body.width - w) / 2; val y = (size.height - h) / 2
+                    val h = size.height * 1.15f; val w = h * 0.55f; val x = (size.width - 2.5f * density - w) / 2; val y = (size.height - h) / 2
                     val bolt = Path().apply {
                         moveTo(x + w * 0.65f, y); lineTo(x, y + h * 0.58f); lineTo(x + w * 0.45f, y + h * 0.58f)
                         lineTo(x + w * 0.35f, y + h); lineTo(x + w, y + h * 0.42f); lineTo(x + w * 0.55f, y + h * 0.42f); close()
@@ -1794,7 +1784,7 @@ private fun DrawScope.drawGlyph(path: Path, color: Color, share: Float) {
 private object Icons {
     private fun p(d: String) = PathParser().parsePathString(d).toPath()
     val airplane = p("M21,16v-2l-8,-5V3.5C13,2.67 12.33,2 11.5,2S10,2.67 10,3.5V9l-8,5v2l8,-2.5V19l-2,1.5V22l3.5,-1 3.5,1v-1.5L13,19v-5.5l8,2.5z")
-    val cellular = p("M17,4h3v16h-3zM5,14h3v6H5zM11,9h3v11h-3z")
+    val cellular = p("M2.8,15.25a1.6,1.6 0 0 1 3.2,0V17.90a1.6,1.6 0 0 1 -3.2,0zM7.87,12.70a1.6,1.6 0 0 1 3.2,0V17.90a1.6,1.6 0 0 1 -3.2,0zM12.94,9.85a1.6,1.6 0 0 1 3.2,0V17.90a1.6,1.6 0 0 1 -3.2,0zM18.01,6.10a1.6,1.6 0 0 1 3.2,0V17.90a1.6,1.6 0 0 1 -3.2,0z")
     val wifi = p("M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z")
     val bluetooth = p("M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41V22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59V5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z")
     val location = p("M21,3L3,10.53v0.98l6.84,2.65L12.48,21h0.98L21,3z")

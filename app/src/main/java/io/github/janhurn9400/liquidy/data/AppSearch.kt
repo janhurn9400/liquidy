@@ -16,6 +16,15 @@ object AppSearch {
     /** Rows of suggested apps before anything is typed: 0 = don't suggest, 1, 2 ("Show More"). */
     var suggestionRows by mutableStateOf(1)
         private set
+    /** Before anything is typed: things the suggested apps can do directly, and the last searches. Both off, like the original. */
+    var suggestShortcuts by mutableStateOf(false)
+        private set
+    var showRecent by mutableStateOf(false)
+        private set
+    /** Last searches, newest first; only kept while [showRecent] is on. */
+    var recent by mutableStateOf<List<String>>(emptyList())
+        private set
+    private const val MAX_RECENT = 4
     /** App that answers questions; null = search only. */
     var assistant by mutableStateOf<String?>(null)
         private set
@@ -29,6 +38,9 @@ object AppSearch {
         excluded = prefs(c).getStringSet("excluded", emptySet()).orEmpty().toSet()
         suggestionRows = prefs(c).getInt("rows", if (prefs(c).getBoolean("moreApps", false)) 2 else 1)
         assistant = prefs(c).getString("assistant", null)
+        suggestShortcuts = prefs(c).getBoolean("suggestShortcuts", false)
+        showRecent = prefs(c).getBoolean("showRecent", false)
+        recent = prefs(c).getString("recent", null)?.split('\n').orEmpty()
     }
 
     fun setShown(c: Context, key: String, shown: Boolean) {
@@ -38,6 +50,22 @@ object AppSearch {
 
     fun setSuggestionRows(c: Context, rows: Int) { suggestionRows = rows; prefs(c).edit().putInt("rows", rows).apply() }
     fun setAssistant(c: Context, pkg: String?) { assistant = pkg; prefs(c).edit().putString("assistant", pkg).apply() }
+
+    fun setSuggestShortcuts(c: Context, on: Boolean) { suggestShortcuts = on; prefs(c).edit().putBoolean("suggestShortcuts", on).apply() }
+
+    /** Turning it off also forgets what was kept. */
+    fun setShowRecent(c: Context, on: Boolean) {
+        showRecent = on
+        if (!on) recent = emptyList()
+        prefs(c).edit().putBoolean("showRecent", on).apply { if (!on) remove("recent") }.apply()
+    }
+
+    fun remember(c: Context, query: String) {
+        val q = query.trim().replace('\n', ' ')
+        if (!showRecent || q.isEmpty()) return
+        recent = (listOf(q) + recent.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_RECENT)
+        prefs(c).edit().putString("recent", recent.joinToString("\n")).apply()
+    }
 
     // ── Apps ─────────────────────────────────────────────────────────────────────
     fun match(apps: Collection<AppEntry>, query: String, count: Int): List<AppEntry> {
