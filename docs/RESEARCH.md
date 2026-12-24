@@ -900,3 +900,8 @@ give no picture and keep the flat fill. Checked in a render; not yet on a phone.
 Over a light app the Control Center turned pale grey. The dim now grows until what lies behind is at most
 `T-CC.maxBack` bright ([ESTIMATED]). The lock screen buttons and the notification list's header buttons use the
 cards' glass instead of a faint fill with an edge.
+
+## Two documented gestures (2026-12-24)
+iPhone User Guide: "Use and customize Control Center" (swipe through the icons on the right edge to jump between groups)
+and "Perform quick actions" (touch and hold an app too long before choosing and all apps begin to jiggle;
+`M-CTXMENU.toEdit` delay [ESTIMATED]). Both added.
