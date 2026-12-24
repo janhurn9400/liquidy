@@ -1147,7 +1147,8 @@ class HomeModel(
     val canRedo get() = history.canRedo
 
     fun shaken() {
-        if (editing && drag == null && pendingRemoval == null && (canUndo || canRedo)) { undoAsked = true; haptic() }
+        // not over an open folder: the move taken back may be the one that made it
+        if (editing && drag == null && pendingRemoval == null && openFolder == null && !customiseOpen && !widgetPickerOpen && (canUndo || canRedo)) { undoAsked = true; haptic() }
     }
 
     fun undoMove() = restore(history.undo())
@@ -2120,6 +2121,7 @@ class HomeModel(
     }
 
     fun openSearch() {
+        if (askOpen) closeAsk(animated = false)
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         searchReleaseH = searchProgress.value
         morphTo(1f)
