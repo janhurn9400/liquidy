@@ -496,6 +496,7 @@ class MainActivity : ComponentActivity() {
         // after an app update Android may leave our notification listener unbound until asked (badges + Notification Center)
         io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeVisible(true)
+        io.github.janhurn9400.liquidy.data.StatusOverlay.homeTap = ::tapAt
         io.github.janhurn9400.liquidy.data.SecureSettings.ensure(this) // root / Shizuku there: "unlock once" for good
         io.github.janhurn9400.liquidy.data.PowerButtonService.keepEnabled(this) // root / Shizuku: back on if Android dropped it
         io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown() // swiped home with the NC open over an app
@@ -735,6 +736,21 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** A tap the status strip's pull zone caught (StatusOverlay), played into our own window at the same spot. */
+    private fun tapAt(screenX: Float, screenY: Float) {
+        val view = window.decorView
+        val at = IntArray(2).also { view.getLocationOnScreen(it) }
+        val start = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int) {
+            val e = android.view.MotionEvent.obtain(start, android.os.SystemClock.uptimeMillis(), action, screenX - at[0], screenY - at[1], 0)
+            e.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN)
+        view.postDelayed({ send(android.view.MotionEvent.ACTION_UP) }, TAP_MS)
+    }
+
     override fun onPause() {
         super.onPause()
         // paused by another app (not by the screen going off or the keyguard)
@@ -747,6 +763,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenReceiver) }
+        io.github.janhurn9400.liquidy.data.StatusOverlay.homeTap = null
         unlockHandler.removeCallbacksAndMessages(null)
         if (::repository.isInitialized) {
             io.github.janhurn9400.liquidy.data.FocusState.stop(this); io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = null
@@ -765,3 +782,4 @@ private const val RETURN_WAIT_MS = 700L
 /** How long after resume/focus we keep checking whether the keyguard is gone and the display is on. */
 private const val UNLOCK_POLL_MAX_MS = 3000L
 private const val UNLOCK_POLL_MS = 8L
+private const val TAP_MS = 30L

@@ -890,3 +890,8 @@ bottom, with the bright rim directly inside it. Before, we darkened only the sid
 T-GLASS.rimDark, T-GLASS.rimDarkTop). [MEASURED] from one picture of a light-appearance toolbar.
 
 **Island beside Android's timer chip** (2026-12-24, [MEASURED] on a Pixel 9 Pro screenshot): over an app the compact island covered about 4 dp of the chip, so its two halves are 46 pt wide there for timers and calls (T-ISLAND.chip).
+## Control Center glass (2026-12-24)
+The tiles now use the folders' glass (lens, light rim, dark hairline) instead of a flat white veil. Their backdrop can't be
+sampled live cheaply, so one picture is taken as the panel appears (home screen: our own layers; over other apps: the
+accessibility service's screenshot, taken when the finger lands) and blurred by T-CC.blur (`GlassStill`). Secure windows
+give no picture and keep the flat fill. Checked in a render; not yet on a phone.

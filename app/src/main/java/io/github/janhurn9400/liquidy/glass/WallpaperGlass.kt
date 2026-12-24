@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -139,6 +140,51 @@ fun WallpaperGlass(
 }
 
 /**
+ * What lies behind a panel, frozen and blurred once, for glass that can't sample its backdrop live (the Control Center,
+ * on the home screen and over other apps, where the picture is a screenshot). Window pixels.
+ */
+class GlassStill private constructor(internal val full: ImageBitmap, internal val blurred: ImageBitmap) {
+    companion object {
+        suspend fun of(source: ImageBitmap, blurPx: Float): GlassStill {
+            val bitmap = source.asAndroidBitmap()
+            // a layer snapshot is a hardware bitmap: the blur reads pixels
+            val readable = if (bitmap.config != android.graphics.Bitmap.Config.HARDWARE) source else
+                bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false).asImageBitmap()
+            return GlassStill(readable, WallpaperRenderer.softBlur(readable, blurPx, fullSize = false))
+        }
+
+        /** Lets go of the pictures the shared shader still holds (they can be a snapshot of another app). */
+        fun release() {
+            SharedGlassShaders.inputs = null
+            val blank = BitmapShader(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888),
+                Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            SharedGlassShaders.fill.setInputShader("wall", blank)
+            SharedGlassShaders.fill.setInputShader("soft", blank)
+        }
+    }
+}
+
+/** One element of the folders' glass over a [GlassStill]; drawn from a modifier, so the element can stretch it. */
+class GlassPane {
+    private val state = FastGlassState()
+
+    fun track(coords: LayoutCoordinates) { state.coords = coords }
+
+    /** Lens, saturation, [black] then [white] tint and the light rim. Returns false while the position is unknown. */
+    fun draw(scope: DrawScope, still: GlassStill, outline: Outline, radius: Float, black: Float, white: Float): Boolean = with(scope) {
+        val c = state.coords?.takeIf { it.isAttached } ?: return false
+        val tinted = GlassClarity.tintShare(GlassClarity.amount)
+        val shader = state.shader(still.full, still.blurred, null, 0f)
+        state.setUniforms(this, c, radius, radius, radius, radius, 1f, tinted, true)
+        shader.setFloatUniform("clearGlass", 0f)
+        state.setSurface(this, black, white, DesignTokens.glassTintedVeil.value * tinted, DesignTokens.glassTintedGrey.value,
+            DesignTokens.glassRimHighlight.value)
+        drawOutline(outline, ShaderBrush(shader))
+        return true
+    }
+}
+
+/**
  * Shaders shared by ALL glass elements (compiled once — compiling per tile cost frames when the App Library appeared).
  * Safe because drawing happens on the main thread one after another and a RuntimeShader is snapshotted when it is
  * recorded (setting a uniform discards the native instance).
@@ -172,6 +218,12 @@ private class FastGlassState {
 
     /** Lens values exactly as in [LiquidGlass]; local → screen mapping of the wallpaper as in [WallpaperBackdrop]. */
     fun setUniforms(scope: DrawScope, c: LayoutCoordinates, shape: RoundedRectangularShape, thickness: Float, tinted: Float, refraction: Boolean) = with(scope) {
+        val k = shape.corners(size, layoutDirection, this)
+        setUniforms(scope, c, k.topLeft, k.topRight, k.bottomRight, k.bottomLeft, thickness, tinted, refraction)
+    }
+
+    fun setUniforms(scope: DrawScope, c: LayoutCoordinates, topLeft: Float, topRight: Float, bottomRight: Float, bottomLeft: Float,
+                    thickness: Float, tinted: Float, refraction: Boolean) = with(scope) {
         m.reset()
         c.findRootCoordinates().transformFrom(c, m) // local → root (= wallpaper pixels)
         val v = m.values
@@ -180,10 +232,9 @@ private class FastGlassState {
         m3[6] = v[12]; m3[7] = v[13]; m3[8] = v[15]
         fill.setFloatUniform("toRoot", m3)
         fill.setFloatUniform("size", size.width, size.height)
-        val k = shape.corners(size, layoutDirection, this)
-        fill.setFloatUniform("cornerRadii", k.topLeft, k.topRight, k.bottomRight, k.bottomLeft)
+        fill.setFloatUniform("cornerRadii", topLeft, topRight, bottomRight, bottomLeft)
         fill.setFloatUniform("saturation", DesignTokens.glassSaturation.value)
-        val corner = minOf(k.topLeft, k.topRight, k.bottomLeft, k.bottomRight)
+        val corner = minOf(topLeft, topRight, bottomLeft, bottomRight)
         val height = DesignTokens.glassRefraction.value.dp.toPx().coerceAtMost(corner * DesignTokens.glassRefractionCornerShare.value)
         val amount = (height * DesignTokens.glassRefractionAmount.value * thickness.coerceAtLeast(1f) * (1f - tinted)).coerceAtMost(size.minDimension)
         val on = refraction && height > 0.5f && amount > 0.5f
