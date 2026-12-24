@@ -1375,6 +1375,20 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
                     }
                 }
             }
+            Section(stringResource(R.string.settings_search_before)) {
+                listOf(1 to R.string.settings_search_four, 2 to R.string.settings_search_eight, 0 to R.string.settings_search_none).forEachIndexed { i, (rows, label) ->
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { search.setSuggestionRows(context, rows) }.padding(start = 20.dp, end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(stringResource(label), Modifier.weight(1f), style = LABEL)
+                        if (search.suggestionRows == rows) Canvas(Modifier.size(15.dp)) {
+                            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+                            drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.37f, size.height * 0.88f), sw, StrokeCap.Round)
+                            drawLine(c, Offset(size.width * 0.37f, size.height * 0.88f), Offset(size.width * 0.95f, size.height * 0.12f), sw, StrokeCap.Round)
+                        }
+                    }
+                }
+            }
             BasicText(stringResource(R.string.settings_search_show), Modifier.padding(start = 20.dp, bottom = 8.dp),
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = GREY))
         }

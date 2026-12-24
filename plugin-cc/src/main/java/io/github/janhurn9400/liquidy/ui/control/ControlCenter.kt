@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -233,6 +234,7 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
     override fun hide(velocity: Float) {
         open = false
         menu = null
+        if (timerOpen) closeTimer()
         revealTo(false, closing = true)
         unfoldTo(false)
         // edit chrome (− badges, gallery) fades with the closing sheet instead of popping off while it still moves
@@ -249,12 +251,21 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
         releaseFollow(velocity)
     }
 
+    /** The timer ruler at the top (M-CC-TIMER). */
+    var timerOpen by mutableStateOf(false)
+        private set
+    val timerShown = Animatable(0f)
+    val timerMinutes = Animatable(CcLayout.TIMER_DEFAULT.toFloat())
+    fun openTimer() { timerOpen = true; scope.launch { timerShown.animateTo(1f, Motion.ccTimer.spec()) } }
+    fun closeTimer() { timerOpen = false; scope.launch { timerShown.animateTo(0f, Motion.ccTimer.spec()) } }
+
     /** The options a held control offers ([CcMenu]). */
     var menu by mutableStateOf<CcMenu?>(null)
 
     /** Back/home: the gallery closes first, then edit mode, a big module, then the Control Center. */
     override fun back() { when {
         menu != null -> menu = null
+        timerOpen -> closeTimer()
         gallery -> closeGallery()
         editing -> exitEdit()
         expanded != null && expand.targetValue == 1f -> collapse()
@@ -609,6 +620,10 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
     }
     if (model.editing || model.edit.value > 0.001f) AddControlButton(model, grid, screenPt)
     if (model.gallery || model.galleryAmount.value > 0.001f) Gallery(context, model, wPt, screenPt, density)
+    if (model.timerOpen || model.timerShown.value > 0.01f) TimerPanel(model, grid.centerX, wPt, density) { minutes ->
+        launch(context, Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+            .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true))
+    }
     model.menu?.let { MenuCard(it) { model.menu = null } }
 }
 
@@ -793,7 +808,8 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
         menuFor(context, model, control)?.let { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); model.menu = it }
     }
     when (id) {
-        "connectivity" -> Box(full.then(vis(CcExpand.Connectivity))) { ConnectivityCompact(context) { big(CcExpand.Connectivity) } }
+        "connectivity" -> if (w == 4 && h == 4) ConnectivityWide(context) else
+            Box(full.then(vis(CcExpand.Connectivity))) { ConnectivityCompact(context) { big(CcExpand.Connectivity) } }
         "media" -> Box(full.then(vis(CcExpand.Media)).ccGlassPress(RoundedCornerShape(DesignTokens.ccCorner.dp), onTap = {}, onLong = { big(CcExpand.Media) })) { MediaCompact() }
         "volume" -> Slider(full.then(vis(CcExpand.Volume)), c.volume.floatValue, Icons.speaker, BLUE,
             onLong = { big(CcExpand.Volume) }) { v -> c.setVolume(context, v) }
@@ -804,7 +820,7 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
         else -> {
             val b = builtIn(id)
             if (b != null) ControlModule(full, g, CcIcon.Vector(b.icon()), stringResource(b.label), b.on(), b.active,
-                held(id).takeIf { id in HELD }) { b.tap(context) }
+                held(id).takeIf { id in HELD }) { if (id == "timer") model.openTimer() else b.tap(context) }
             else {
                 val t = remember(id) { io.github.janhurn9400.liquidy.data.QsTiles.find(context, id) }
                 if (t != null) ControlModule(full, g, CcIcon.Bitmap(t.icon), t.label, false, Color.Black) {
@@ -1482,6 +1498,44 @@ private fun Expanded(context: Context, model: ControlCenterModel, m: CcExpand, g
             Box(Modifier.at(density, rect).graphicsLayer { alpha = (1f - e() / 0.5f).coerceIn(0f, 1f) }
                 .ccGlass(RoundedCornerShape(DesignTokens.ccCorner.dp)))
             ConnectivityMorph(context, g, to, e, density)
+        }
+    }
+}
+
+/** Connectivity at 4 × 4: the switches of the big panel as two columns of capsules, in the grid itself. */
+@Composable
+private fun ConnectivityWide(context: Context) {
+    val c = SystemControls
+    fun t(r: Int) = context.getString(r)
+    fun s(on: Boolean) = t(if (on) R.string.cc_on else R.string.cc_off)
+    class Entry(val icon: Path, val color: Color, val on: Boolean, val title: Int, val state: String, val tap: () -> Unit)
+    val items = listOf(
+        Entry(Icons.airplane, ORANGE, c.airplane.value, R.string.cc_airplane, s(c.airplane.value)) { c.toggleAirplane(context) },
+        Entry(Icons.wifi, BLUE, c.wifi.value, R.string.cc_wifi,
+            t(if (!c.wifi.value) R.string.cc_off else if (c.wifiConnected.value) R.string.cc_connected else R.string.cc_not_connected)) { c.toggleWifi(context) },
+        Entry(Icons.location, BLUE, c.location.value, R.string.cc_location, s(c.location.value)) { c.toggleLocation(context) },
+        Entry(Icons.cellular, GREEN, c.mobileData.value, R.string.cc_mobile_data,
+            c.carrier.value.takeIf { it.isNotEmpty() && c.mobileData.value } ?: s(c.mobileData.value)) { c.toggleMobileData(context) },
+        Entry(Icons.bluetooth, BLUE, c.bluetooth.value, R.string.cc_bluetooth, s(c.bluetooth.value)) { c.toggleBluetooth(context) },
+        Entry(Icons.link, GREEN, c.hotspot.value, R.string.cc_hotspot, s(c.hotspot.value)) { launch(context, Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)) },
+        Entry(Icons.nfc, BLUE, c.nfc.value, R.string.cc_nfc, if (!c.hasNfc.value) t(R.string.cc_not_available) else s(c.nfc.value)) { c.toggleNfc(context) },
+        Entry(Icons.dataSaver, ORANGE, c.dataSaver.value, R.string.cc_data_saver, s(c.dataSaver.value)) { c.toggleDataSaver(context) },
+    )
+    // the capsules share the live box, so they grow and shrink with it while the module is resized
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().ccGlass(RoundedCornerShape(DesignTokens.ccCorner.dp)).padding(CcLayout.WIDE_PAD.dp),
+        verticalArrangement = Arrangement.spacedBy(CcLayout.WIDE_GAP.dp)) {
+        items.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(CcLayout.WIDE_GAP.dp)) {
+                pair.forEach { e ->
+                    Row(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                        .background(Color.White.copy(alpha = DesignTokens.ccFill.value)).ccPress(onTap = e.tap).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Glyph(Modifier.size(CcLayout.WIDE_ICON.dp).clip(CircleShape)
+                            .background(if (e.on) e.color else Color.White.copy(alpha = DesignTokens.ccFill.value)), e.icon, Color.White, 0.52f)
+                        Label(Modifier.weight(1f), t(e.title), e.state, size = 12.sp)
+                    }
+                }
+            }
         }
     }
 }
