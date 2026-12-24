@@ -782,3 +782,8 @@ From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 9:08 to 9:40; a f
   the Notification Center and top right the Control Center. Phone style only. [MEASURED] sizes and timing.
 - The results while typing are the ones of search, on a dimmed background: the video does not show them. [ESTIMATED]
 - Swipe down lower on the home screen is still search.
+
+## Battery symbol (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video at 4:43 (old and new side by side, percentage off): the outline with a smaller fill inside is
+gone. The symbol is one solid capsule whose charged share is opaque. [MEASURED] shape; the faint empty part (40 %) is [ESTIMATED]
+because the filmed phone was at 91 %. Own status bar only (`IosStatusBar`).

@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
@@ -146,11 +147,14 @@ fun IosStatusBar(info: StatusInfo, height: Float, density: Float, color: Color) 
                 x += cellW + gap
             }
             if (wifiW > 0) { wifi(Offset(x + wifiW / 2, cy + 4.5f * u), 8.5f * u, info.wifi + 1, color, dimNone = false); x += wifiW + gap }
-            // Battery: outline semi-transparent, fill by level (charging green, low red), cap on the right
-            drawRoundRect(color.copy(alpha = 0.4f), Offset(x, cy - bh / 2), Size(bw, bh), CornerRadius(4f * u), style = Stroke(1f * u))
+            // Battery (RESEARCH "Battery symbol"): one solid capsule, no outline; the charged share is opaque, the rest faint
             val fill = if (info.charging) CHARGE_GREEN else if (info.battery < 0.2f) LOW_RED else color
-            drawRoundRect(fill, Offset(x + 2f * u, cy - bh / 2 + 2f * u), Size((bw - 4f * u) * info.battery.coerceAtLeast(0.05f), bh - 4f * u), CornerRadius(2.5f * u))
-            drawRoundRect(color.copy(alpha = 0.4f), Offset(x + bw + 1f * u, cy - 2f * u), Size(1.5f * u, 4f * u), CornerRadius(1f * u))
+            val body = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(x, cy - bh / 2, x + bw, cy + bh / 2, CornerRadius(4f * u)))
+            }
+            drawPath(body, color.copy(alpha = 0.4f))
+            clipPath(body) { drawRect(fill, Offset(x, cy - bh / 2), Size(bw * info.battery.coerceIn(0.08f, 1f), bh)) }
+            drawRoundRect(if (info.battery >= 1f) fill else color.copy(alpha = 0.4f), Offset(x + bw + 1f * u, cy - 2f * u), Size(1.5f * u, 4f * u), CornerRadius(1f * u))
             if (info.charging) {
                 // the bolt in the middle of the cell, with a dark edge so it reads on the green fill and on the empty part
                 val h = bh * 1.15f; val w = h * 0.55f; val l = x + (bw - w) / 2; val t = cy - h / 2
