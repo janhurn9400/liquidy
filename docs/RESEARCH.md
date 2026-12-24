@@ -888,3 +888,5 @@ apple.com/os/ios, the close-up of a glass toolbar capsule (≈ 3 px per pt; meas
 edge is a dark hairline ≈ 0.5 pt all around: the background darkens by 0.35–0.53 at the sides and 0.13–0.22 at top and
 bottom, with the bright rim directly inside it. Before, we darkened only the sides, at 0.12 over 1.33 pt (T-GLASS.edge,
 T-GLASS.rimDark, T-GLASS.rimDarkTop). [MEASURED] from one picture of a light-appearance toolbar.
+
+**Island beside Android's timer chip** (2026-12-24, [MEASURED] on a Pixel 9 Pro screenshot): over an app the compact island covered about 4 dp of the chip, so its two halves are 46 pt wide there for timers and calls (T-ISLAND.chip).

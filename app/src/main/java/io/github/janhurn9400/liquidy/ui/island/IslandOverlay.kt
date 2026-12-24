@@ -313,12 +313,15 @@ object IslandOverlay {
         var bigH by remember { mutableFloatStateOf(L.expandedMin.value * d) }
         val bigW = minOf(screenW - 2 * L.expandedSide.value * d, L.MAX_W * d)
         val h0 = L.height.value * d
+        // over an app Android shows its own chip for a timer or a call beside the clock: the two halves stay clear of it
+        val byChip = StatusOverlay.overApp && main.value?.kind.let { it == LiveActivities.Kind.Timer || it == LiveActivities.Kind.Call }
+        val compactSide = if (byChip) L.sideByChip.value else L.side.value
         val dark = androidx.compose.foundation.isSystemInDarkTheme()
 
         /** The pill in this window's px ([w] = window width). */
         fun pill(w: Float): Rect {
             val o = open.value; val e = exist.value.coerceAtLeast(0f)
-            val side = L.side.value + (L.noticeSide.value - L.side.value) * message.value
+            val side = compactSide + (L.noticeSide.value - compactSide) * message.value
             val left = (middle / 2 + side * show.value) * d * e
             val right = (middle / 2 + side * show.value * (1f - split.value)) * d * e
             fun mix(a: Float, b: Float) = a + (b - a) * o
@@ -334,7 +337,7 @@ object IslandOverlay {
         }
 
         Box(Modifier.fillMaxSize()
-            .pointerInput(middle) {
+            .pointerInput(middle, compactSide) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val w = size.width.toFloat()
@@ -410,8 +413,8 @@ object IslandOverlay {
                     Half(shown, { w -> pill(w).right - L.noticeSide.value * d }, L.noticeSide.value, d, h0, top, Alignment.CenterEnd) { NoticeTrailing(n) }
                 }
                 main.value?.let { a ->
-                    Half(small, { w -> pill(w).left }, L.side.value, d, h0, top, Alignment.CenterStart) { if (two && a.clock != null) Minimal(a) else CompactLeading(a) } // a countdown stays readable beside a second activity
-                    Half({ small() * (1f - split.value * 2f).coerceIn(0f, 1f) }, { w -> pill(w).right - L.side.value * d }, L.side.value, d, h0, top, Alignment.CenterEnd) { CompactTrailing(a) }
+                    Half(small, { w -> pill(w).left }, compactSide, d, h0, top, Alignment.CenterStart) { if (two && a.clock != null) Minimal(a) else CompactLeading(a) } // a countdown stays readable beside a second activity
+                    Half({ small() * (1f - split.value * 2f).coerceIn(0f, 1f) }, { w -> pill(w).right - compactSide * d }, compactSide, d, h0, top, Alignment.CenterEnd) { CompactTrailing(a) }
                 }
                 if (split.value > 0.01f) second.value?.let { a ->
                     Box(Modifier.at({ w -> circle(w) }).graphicsLayer { alpha = small() * split.value.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) { Minimal(a) }

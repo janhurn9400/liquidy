@@ -917,6 +917,7 @@ object IslandLayout {
     val height = tunable("T-ISLAND.h", "Island: height", "Dynamic Island", 36.67f, 24f, 60f, "pt")           // [SOURCED]
     val idle = tunable("T-ISLAND.idle", "Island: width without activity", "Dynamic Island", 126f, 30f, 200f, "pt")
     val side = tunable("T-ISLAND.side", "Island: leading / trailing width", "Dynamic Island", 52.33f, 20f, 90f, "pt") // [SOURCED]
+    val sideByChip = tunable("T-ISLAND.chip", "Island: leading / trailing width beside Android's timer chip", "Dynamic Island", 46f, 20f, 90f, "pt") // [MEASURED] 4 dp overlap on a Pixel 9 Pro
     val halfInset = tunable("T-ISLAND.inset", "Island: content inset at both ends", "Dynamic Island", 8f, 0f, 24f, "pt")
     val expandedSide = tunable("T-ISLAND.margin", "Island expanded: side margin", "Dynamic Island", 11f, 0f, 40f, "pt") // [DERIVED] (393 − 371) / 2
     val expandedCorner = tunable("T-ISLAND.corner", "Island expanded: corner", "Dynamic Island", 44f, 10f, 60f, "pt")

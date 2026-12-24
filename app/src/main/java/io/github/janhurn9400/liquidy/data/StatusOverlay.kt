@@ -232,6 +232,8 @@ object StatusOverlay {
 
     /** MainActivity resumed / paused: the launcher draws its own symbols (more reliable than window events — Liquidy's
      *  own app launch transition also reports window changes under its package). */
+    val overApp: Boolean get() = !home
+
     fun homeVisible(on: Boolean) {
         home = on
         val s = host ?: run { homeOwnsSymbols = true; return }
