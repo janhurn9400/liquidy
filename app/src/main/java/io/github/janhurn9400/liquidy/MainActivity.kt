@@ -196,10 +196,10 @@ class MainActivity : ComponentActivity() {
             }
             // Search: dark background → light status bar icons [MEASURED] IMG_3131
             val welcomeActive = io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.active
-            LaunchedEffect(homeModel.searchOpen, DesignTokens.wallpaperIsDark, welcomeActive, homeModel.settingsOpen) {
+            LaunchedEffect(homeModel.searchOpen, homeModel.askOpen, DesignTokens.wallpaperIsDark, welcomeActive, homeModel.settingsOpen) {
                 // Settings: light background → dark icons
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-                    welcomeActive || homeModel.settingsOpen || (!homeModel.searchOpen && !DesignTokens.wallpaperIsDark)
+                    welcomeActive || homeModel.settingsOpen || (!homeModel.searchOpen && !homeModel.askOpen && !DesignTokens.wallpaperIsDark)
             }
             // Pages may disappear after editing → bring the pager back into a valid range
             LaunchedEffect(homeModel.pages.size) {
