@@ -482,8 +482,10 @@ class MainActivity : ComponentActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // behind other apps and short of memory: give the assistant's model back
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && model?.askOpen != true)
-            io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.drop()
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            if (model?.askOpen != true) io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.drop()
+            else io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.away(now = true)
+        }
     }
 
     override fun onResume() {
@@ -514,11 +516,16 @@ class MainActivity : ComponentActivity() {
     private var statusHidden = false
     private var androidWidgets: io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost? = null
 
-    override fun onStart() { super.onStart(); runCatching { androidWidgets?.host?.startListening() } }
+    override fun onStart() {
+        super.onStart()
+        io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.back()
+        runCatching { androidWidgets?.host?.startListening() }
+    }
     override fun onStop() {
         super.onStop()
         runCatching { androidWidgets?.host?.stopListening() }
         model?.onHomeHidden()
+        if (model?.askOpen == true) io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.away()
     }
 
     @Deprecated("AppWidget binding/configuration runs via startActivityForResult (AppWidgetHost API)")
