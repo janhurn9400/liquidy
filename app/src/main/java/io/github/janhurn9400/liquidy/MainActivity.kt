@@ -286,16 +286,14 @@ class MainActivity : ComponentActivity() {
                             bounds.left.roundToInt(), bounds.top.roundToInt(),
                             bounds.right.roundToInt(), bounds.bottom.roundToInt(),
                         )
-                        // Open: the icon image itself grows into the app window (thumbnail scale-up) — the most iOS-like of the
-                        // system animations allowed for third-party launchers (the Pixel remote animation needs a system permission)
-                        val thumb = if (r.width() > 0 && r.height() > 0) roundedIconBitmap(app.icon, r.width(), r.height()) else null
+                        // Open: the app window itself grows out of the icon — the most iOS-like of the system animations allowed
+                        // to third-party launchers (the thumbnail variant faded in from the screen's middle on a Pixel)
                         // With the Animation Module (system app): own iOS animation, the window grows out of the icon
                         val remote = io.github.janhurn9400.liquidy.data.AppLaunchTransition.optionsFor(
                             android.graphics.RectF(r), DesignTokens.iconCorner.value * io.github.janhurn9400.liquidy.design.UiScale.density(this@MainActivity),
                             // exactly the tapped icon (with several icons of the same app), otherwise the app
                             homeModel.launchedIconKey?.takeIf { io.github.janhurn9400.liquidy.ui.home.appKeyOf(it) == app.key } ?: app.key)
-                        val opts = (remote ?: if (thumb != null) ActivityOptions.makeThumbnailScaleUpAnimation(view, thumb, r.left, r.top)
-                            else ActivityOptions.makeScaleUpAnimation(view, r.left, r.top, r.width(), r.height())).toBundle()
+                        val opts = (remote ?: ActivityOptions.makeScaleUpAnimation(view, r.left, r.top, r.width(), r.height())).toBundle()
                         repository.launch(app, r, opts)
                         homeModel.noteLaunch(app.key)
                         io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetOrigins.remove(app.component.packageName) // now opened via the icon
@@ -476,17 +474,6 @@ class MainActivity : ComponentActivity() {
         refreshSystemWallpaperId()
         io.github.janhurn9400.liquidy.data.FocusState.refresh(this)
         model?.refreshSuggestions()
-    }
-
-    /** Icon as a squircle approximation (icon corner radius) at [w]×[h] px, as a software bitmap for the open animation. */
-    private fun roundedIconBitmap(icon: androidx.compose.ui.graphics.ImageBitmap, w: Int, h: Int): android.graphics.Bitmap {
-        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(out)
-        val r = DesignTokens.iconCorner.value / DesignTokens.iconSize.value * w
-        val rect = android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat())
-        c.clipPath(android.graphics.Path().apply { addRoundRect(rect, r, r, android.graphics.Path.Direction.CW) })
-        c.drawBitmap(icon.asAndroidBitmap(), null, rect, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG))
-        return out
     }
 
     private var statusHidden = false
