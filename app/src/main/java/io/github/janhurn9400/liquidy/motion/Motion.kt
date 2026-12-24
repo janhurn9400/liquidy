@@ -555,6 +555,8 @@ object Motion {
     val islandHold = tunable("M-ISLAND.hold", "Island – hold until it expands", "Dynamic Island", 350f, 100f, 1000f, "ms")
     val islandAlert = tunable("M-ISLAND.alert", "Island – stays expanded on its own", "Dynamic Island", 5000f, 1000f, 15000f, "ms")
     val islandStarted = tunable("M-ISLAND.started", "Island – a timer just started stays expanded", "Dynamic Island", 3500f, 1000f, 8000f, "ms") // [MEASURED] ≈ 3–4 s
+    val islandDecline = tunable("M-ISLAND.decline", "Island – swipe up on a ringing call to decline", "Dynamic Island", 24f, 12f, 60f, "pt") // [ESTIMATED]
+    val islandText = tunable("M-ISLAND.text", "Island – changed text blurs over", "Dynamic Island", 250f, 100f, 600f, "ms") // [ESTIMATED]
     val islandNotice = tunable("M-ISLAND.notice", "Island – system message stays", "Dynamic Island", 2500f, 1000f, 8000f, "ms")
     // M-ASK — "Search or Ask" grows out of the island [MEASURED] video, 30 fps: full width after 2 frames, settled after ≈ 8
     val askOpen = iosSpring("M-ASK", "Search or Ask opens / closes", response = 0.32f, dampingFraction = 0.86f)
