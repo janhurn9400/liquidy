@@ -103,8 +103,10 @@ object Tweaks {
         hiddenUnder = p.all.entries.filter { it.key.startsWith("under.") }
             .associate { it.key.removePrefix("under.") to (it.value as? String).orEmpty().split('\n').filter(String::isNotBlank) }
         val grid = gridPrefs(c).takeIf { it.contains("gridColumns") } ?: p // first builds with grids kept it with the tweaks
-        gridColumns = grid.getInt("gridColumns", DesignTokens.GRID_COLUMNS)
-        gridRows = grid.getInt("gridRows", DesignTokens.GRID_ROWS)
+        // foldables and tablets have no grid setting (the Duo layout is fixed), so a grid restored from a phone is ignored
+        val phone = !FoldableStyle.supportsDuo(c)
+        gridColumns = if (phone) grid.getInt("gridColumns", DesignTokens.GRID_COLUMNS) else DesignTokens.GRID_COLUMNS
+        gridRows = if (phone) grid.getInt("gridRows", DesignTokens.GRID_ROWS) else DesignTokens.GRID_ROWS
         scrollingDock = p.getBoolean("scrollingDock", false)
         clearDock = p.getBoolean("clearDock", false)
         hideLabels = p.getBoolean("hideLabels", false)
