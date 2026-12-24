@@ -900,3 +900,12 @@ give no picture and keep the flat fill. Checked in a render; not yet on a phone.
 Over a light app the Control Center turned pale grey. The dim now grows until what lies behind is at most
 `T-CC.maxBack` bright ([ESTIMATED]). The lock screen buttons and the notification list's header buttons use the
 cards' glass instead of a faint fill with an edge.
+
+## Home Screen behaviour checked against the iPhone User Guide (iOS 27), 2026-12-24
+Source pages under support.apple.com/guide/iphone/ [SOURCED: behaviour only, not looks]:
+- `organize-your-apps-in-folders-iph822ece7dd`: touch and hold a folder, tap Rename.
+- `add-edit-and-remove-widgets-iphb8f1bf206`: touch and hold a widget, tap Edit Widget (Edit Stack for a Smart Stack).
+- `move-apps-and-widgets-on-the-home-screen-iphd2fc8ce30`: Reset Home Screen Layout removes folders and arranges
+  downloaded apps alphabetically after the preinstalled ones. That widgets go too and the confirm wording are [ESTIMATED].
+- `find-and-use-your-apps-in-app-library-iph87abad19a`: new apps "Add to Home Screen" or "App Library Only".
+Not built: "Show in App Library" (notification badges there, off by default on the original).

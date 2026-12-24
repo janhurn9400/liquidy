@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
                     m.openCategory != null -> m.closeCategory()
                     m.libListActive -> m.closeLibList()
                     m.editMenuOpen -> m.closeEditMenu()
+                    m.resetAsk -> m.resetAsk = false
                     m.pendingRemoval != null -> m.pendingRemoval = null
                     m.contextMenu != null -> m.closeContextMenu()
                     m.stackEditKey != null -> m.closeStackEditor()
@@ -139,6 +140,8 @@ class MainActivity : ComponentActivity() {
                 io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = { // a pull on the island while the home screen is up (phone style)
                     if (!homeModel.searchOpen) homeModel.openAsk() }
                 homeModel.onAndroidWidgetRemoved = { widgetHost.delete(it) }
+                homeModel.canReconfigureAndroidWidget = widgetHost::canReconfigure
+                homeModel.reconfigureAndroidWidget = { widgetHost.reconfigure(this@MainActivity, it) }
                 homeModel.androidWidgetOffersXl = { id -> widgetHost.info(id)?.let { io.github.janhurn9400.liquidy.ui.home.WIDGET_XL in widgetHost.iosSizes(it) } == true }
                 val appWidgets = io.github.janhurn9400.liquidy.ui.widgets.AppWidgets(this@MainActivity, widgetHost)
                 homeModel.appWidgetSizes = appWidgets::sizes

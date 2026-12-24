@@ -593,7 +593,7 @@
     <string name="settings_focus_pages_footer">Merkt sich getrennt, welche Seiten zu sehen sind, solange „Bitte nicht stören“ oder ein anderer Android-Modus an ist. Einschalten, dann „Seiten bearbeiten“ öffnen und die Seiten dafür auswählen.</string>
     <string name="settings_sec_new_apps">Neue Apps</string>
     <string name="settings_new_apps_library">Nur App-Mediathek</string>
-    <string name="settings_new_apps_footer">Neu installierte Apps bekommen kein Symbol auf dem Homescreen.</string>
+    <string name="settings_new_apps_footer">Bei „Nur App-Mediathek“ bekommen neu installierte Apps kein Symbol auf dem Homescreen.</string>
     <string name="show_less">Weniger anzeigen</string>
     <string name="search_or_ask">Suchen oder fragen</string>
     <string name="search_ask">%1$s fragen</string>
@@ -765,4 +765,11 @@
     <string name="tweaks_more_choose">Apps auswählen …</string>
     <string name="tweaks_sec_grid">Raster</string>
     <string name="tweaks_grid_footer">Spalten × Zeilen. Symbole bleiben an ihrem Platz; was nicht mehr passt, wandert auf die nächste Seite.</string>
+    <string name="rename_folder">Umbenennen</string>
+    <string name="edit_widget">Widget bearbeiten</string>
+    <string name="settings_new_apps_home">Zum Homescreen</string>
+    <string name="reset_home_row">Homescreen zurücksetzen</string>
+    <string name="reset_home_title">Homescreen zurücksetzen?</string>
+    <string name="reset_home_message">Ordner und Widgets werden entfernt und deine Apps wieder wie zu Beginn angeordnet.</string>
+    <string name="reset_home_confirm">Zurücksetzen</string>
 </resources>

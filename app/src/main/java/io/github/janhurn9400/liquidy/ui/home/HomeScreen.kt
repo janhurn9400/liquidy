@@ -1242,7 +1242,7 @@ fun HomeScreen(
                 .pointerInput(geo) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        if (model.pendingRemoval != null || model.pendingLock != null) return@awaitEachGesture
+                        if (model.pendingRemoval != null || model.pendingLock != null || model.resetAsk) return@awaitEachGesture
                         model.openFolder?.let { of ->
                             // compute fresh: the gesture arena is created only once (otherwise position of the FIRST opened folder)
                             handleFolderGesture(model, of, FolderGeometry(density, w, h, geo, of.iconTopLeft.x), down, density, onLaunch, scope,
@@ -2008,6 +2008,13 @@ fun HomeScreen(
         }
 
         // ── Delete dialog ──────────────────────────────────────────────────────────
+        if (model.resetAsk) TwoButtonAlert(
+            title = androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.reset_home_title),
+            message = androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.reset_home_message),
+            confirm = androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.reset_home_confirm),
+            cancel = androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.stack_cancel),
+            onConfirm = { model.resetAsk = false; model.resetHomeScreen() }, onCancel = { model.resetAsk = false },
+        )
         model.pendingRemoval?.let { key ->
             model.apps[key]?.let { app ->
                 RemoveAppAlert(

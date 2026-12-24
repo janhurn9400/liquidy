@@ -134,6 +134,7 @@ sealed interface MenuGlyph {
     data object Settings : MenuGlyph
     data object ChangeIcon : MenuGlyph
     data object Lock : MenuGlyph
+    data object Rename : MenuGlyph
     data class Bitmap(val image: androidx.compose.ui.graphics.ImageBitmap?) : MenuGlyph
 }
 
@@ -389,6 +390,9 @@ class HomeModel(
 
     /** Set by MainActivity: remove an Android widget (AppWidgetHost.deleteAppWidgetId). */
     var onAndroidWidgetRemoved: (Int) -> Unit = {}
+    /** Android widgets whose own settings screen can be opened again ("Edit Widget"). */
+    var canReconfigureAndroidWidget: (Int) -> Boolean = { false }
+    var reconfigureAndroidWidget: (Int) -> Unit = {}
 
     /** Set by MainActivity: does the Android widget's provider allow the extra-large size? */
     var androidWidgetOffersXl: (Int) -> Boolean = { false }
@@ -1851,6 +1855,17 @@ class HomeModel(
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_stack), MenuGlyph.Remove, destructive = true) { removeWidget(key) })
             if (isWidget(key) && !isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_widget), MenuGlyph.Remove, destructive = true) { removeWidget(key) })
             add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_home_screen), MenuGlyph.EditHome) { enterEdit() })
+            // iOS 27 user guide: hold a folder → Rename; hold a widget → Edit Widget
+            if (app == null && key in folders) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.rename_folder), MenuGlyph.Rename) {
+                startFolderRename(key, iconTopLeft, iconScale)
+            })
+            val spec = widgets[key]
+            if (spec != null && widgetRect != null && !isStack && (io.github.janhurn9400.liquidy.ui.widgets.hasWidgetConfig(spec) ||
+                    spec.type == "android" && canReconfigureAndroidWidget(spec.appWidgetId))) {
+                add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_widget), MenuGlyph.Info) {
+                    if (spec.type == "android") reconfigureAndroidWidget(spec.appWidgetId) else openWidgetConfig(key, widgetRect)
+                })
+            }
             if (isStack && showsSuggestion(key)) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.stack_keep_suggestion), MenuGlyph.Stack) { keepSuggestion(key) })
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_stack), MenuGlyph.Stack) { openStackEditor(key) })
             if (app != null) {
@@ -1953,6 +1968,41 @@ class HomeModel(
         openFolder = f
         folderDrag = null
         scope.launch { f.progress.animateTo(1f, Motion.folder.spec()) }
+    }
+
+    /** "Rename" in a folder's menu: the folder opens in edit mode with its name field active. */
+    private fun startFolderRename(id: String, iconTopLeft: Offset, iconScale: Float) {
+        contextMenu = null // the lifted folder would otherwise shrink back over the opening panel
+        enterEdit()
+        openFolder(id, iconTopLeft, iconScale)
+        folderRenameTap = null // cursor at the end of the name
+        folderRenaming = true
+    }
+
+    // ── Reset Home Screen Layout (iOS 27 user guide) ─────────────────────────
+    var resetAsk by mutableStateOf(false)
+
+    /** Folders, widgets and extra pages go; every app comes back, preinstalled ones first, then the rest, each A–Z. */
+    fun resetHomeScreen() {
+        widgets.values.flatMap { if (it.type == STACK) it.stack else listOf(it) }
+            .filter { it.type == "android" }.forEach { onAndroidWidgetRemoved(it.appWidgetId) }
+        val all = apps.values.toList() // A–Z
+        val dockApps = repository.defaultDock(all)
+        val (preinstalled, downloaded) = all.filter { it !in dockApps }.partition(repository::isSystemApp)
+        closeFolder()
+        pages = (preinstalled + downloaded).map { it.key }.chunked(PER_PAGE).ifEmpty { listOf(emptyList()) }
+        dock = dockApps.map { it.key }
+        folders = emptyMap()
+        hidden = emptySet()
+        hiddenPages = emptyList()
+        focus = null
+        widgets = emptyMap()
+        today = defaultToday()
+        anims.clear()
+        stackPos.clear()
+        history.clear()
+        lastAdded = null
+        save()
     }
 
     /** Folders inside folders (Tweaks): the panel stays, its content changes to the inner folder. */
