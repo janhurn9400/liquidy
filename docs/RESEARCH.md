@@ -853,3 +853,9 @@ apple.com/os/ios, hero phone picture (280 × 572 px, straight on; measured only,
 row pitch, side margin, label position, widget size and gap, dock height, side inset and icon pitch, and the gap from the
 Search pill to the dock all agree with the tokens to about 1 pt; the pill measures ≈ 76 × 30.5 pt (token 78.7 × 30). No
 value changed. [MEASURED] ±1.5 pt.
+
+## Glass edge (2026-12-24)
+apple.com/os/ios, the close-up of a glass toolbar capsule (≈ 3 px per pt; measured only, not stored or bundled). The very
+edge is a dark hairline ≈ 0.5 pt all around: the background darkens by 0.35–0.53 at the sides and 0.13–0.22 at top and
+bottom, with the bright rim directly inside it. Before, we darkened only the sides, at 0.12 over 1.33 pt (T-GLASS.edge,
+T-GLASS.rimDark, T-GLASS.rimDarkTop). [MEASURED] from one picture of a light-appearance toolbar.
