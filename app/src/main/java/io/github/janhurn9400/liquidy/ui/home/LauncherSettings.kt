@@ -1388,12 +1388,35 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
             CheckRow(stringResource(effectName(effect)), Tweaks.pageEffect == effect) { Tweaks.setPageEffect(context, effect) }
         }
     }
+    // the Duo shows two pages side by side, where going round has no sense yet
+    if (!FoldableStyle.duoStyle) Section(null, footer = stringResource(R.string.tweaks_endless_footer)) {
+        ToggleRow(stringResource(R.string.tweaks_endless), Tweaks.endlessPages) { Tweaks.setEndlessPages(context, it) }
+    }
+    // the Duo's two-page layout has its own measured grid
+    if (!FoldableStyle.supportsDuo(context)) Section(stringResource(R.string.tweaks_sec_grid), footer = stringResource(R.string.tweaks_grid_footer)) {
+        Tweaks.GRIDS.forEachIndexed { i, (columns, rows) ->
+            if (i > 0) Divider()
+            val selected = Tweaks.gridColumns == columns && Tweaks.gridRows == rows
+            CheckRow("$columns × $rows", selected) { if (!selected) model.regrid(columns, rows) }
+        }
+    }
     Section(stringResource(R.string.tweaks_sec_gestures), footer = stringResource(R.string.tweaks_gestures_footer)) {
         LinkRow(stringResource(R.string.tweaks_double_tap), stringResource(actionName(Tweaks.action(TweakGesture.DoubleTap)))) { openSub(SubPage.DoubleTap) }
         Divider()
         LinkRow(stringResource(R.string.tweaks_swipe_up), stringResource(actionName(Tweaks.action(TweakGesture.SwipeUp)))) { openSub(SubPage.SwipeUp) }
         Divider()
         LinkRow(stringResource(R.string.tweaks_swipe_down), stringResource(actionName(Tweaks.action(TweakGesture.SwipeDown)))) { openSub(SubPage.SwipeDown) }
+    }
+    Section(stringResource(R.string.tweaks_sec_icons), footer = stringResource(R.string.tweaks_icons_footer)) {
+        ToggleRow(stringResource(R.string.tweaks_icon_preview), Tweaks.iconPreview) { Tweaks.setIconPreview(context, it) }
+        Divider()
+        ToggleRow(stringResource(R.string.tweaks_icon_more), Tweaks.iconMore) { Tweaks.setIconMore(context, it) }
+    }
+    Section(stringResource(R.string.tweaks_sec_lock), footer = stringResource(R.string.tweaks_lock_apps_footer)) {
+        ToggleRow(stringResource(R.string.tweaks_lock_apps), Tweaks.lockApps) { Tweaks.setLockApps(context, it) }
+    }
+    Section(stringResource(R.string.tweaks_sec_folders), footer = stringResource(R.string.tweaks_nested_footer)) {
+        ToggleRow(stringResource(R.string.tweaks_nested), Tweaks.nestedFolders) { Tweaks.setNestedFolders(context, it) }
     }
     // the Duo's vertical dock has "More Apps in Dock" under Quirks instead
     Section(stringResource(R.string.settings_sec_dock), footer = if (FoldableStyle.duoStyle) null else stringResource(R.string.tweaks_scroll_dock_footer)) {

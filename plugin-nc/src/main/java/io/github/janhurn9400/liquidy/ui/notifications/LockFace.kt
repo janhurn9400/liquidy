@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.data.LockApps
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import android.content.Context
 import android.content.Intent
@@ -730,7 +734,7 @@ private fun NextAlarm() {
     LaunchedEffect(Unit) { while (true) { at = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime; kotlinx.coroutines.delay(LOCK_REFRESH_MS) } }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.size(20.dp)) {
-            LockControls.byId("alarm")?.let { with(LockControls) { drawControlGlyph(it, Color.White, size.height * 0.9f) } }
+            LockControls.all.firstOrNull { it.id == "alarm" }?.let { with(LockControls) { drawControlGlyph(it, Color.White, size.height * 0.9f) } }
         }
         BasicText(at?.let { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)) } ?: "None",
             style = label(12f, FontWeight.SemiBold), maxLines = 1)
@@ -789,11 +793,13 @@ private fun DayOfMonth() {
 
 private fun label(sp: Float, w: FontWeight) = TextStyle(fontFamily = Inter, fontWeight = w, fontSize = sp.sp, color = Color.White)
 private const val WIDGET_FILL = 0.14f
+private const val APP_GLYPH = 1.4f      // app icon on a bottom button, × the glyph height
 private val PERSONAL_WIDGETS = setOf("calendar", "reminders", "notes", "screenTime")
 
 // ── Controls at the bottom ─────────────────────────────────────────────────────────────────────────────────────────
 
-class LockControl(val id: String, val label: String, val path: Path?, val isOn: () -> Boolean, val run: (Context) -> Boolean)
+class LockControl(val id: String, val label: String, val path: Path?, val isOn: () -> Boolean, val icon: ImageBitmap? = null,
+                  val run: (Context) -> Boolean)
 
 object LockControls {
     private fun p(d: String) = PathParser().parsePathString(d).toPath()
@@ -821,11 +827,19 @@ object LockControls {
         },
         LockControl("none", "None", null, { false }) { false },
     ) }
-    fun byId(id: String) = all.firstOrNull { it.id == id }
+    fun byId(context: Context, id: String) =
+        if (id.startsWith(LockApps.PREFIX)) LockApps.find(context, id.removePrefix(LockApps.PREFIX))?.let(::app) else all.firstOrNull { it.id == id }
+
+    /** An app as a button (Tweaks). */
+    fun app(a: LockApps.App) = LockControl(LockApps.PREFIX + a.key, a.label, null, { false }, a.icon) { LockApps.open(it, a) }
 
     /** Glyph of [c] centred in the current draw area, [h] px tall. */
     fun DrawScope.drawControlGlyph(c: LockControl, colour: Color, h: Float) {
-        when (c.id) {
+        val icon = c.icon
+        if (icon != null) {
+            val s = (h * APP_GLYPH).toInt()
+            drawImage(icon, dstOffset = IntOffset((center.x - s / 2f).toInt(), (center.y - s / 2f).toInt()), dstSize = IntSize(s, s))
+        } else when (c.id) {
             "torch" -> drawTorchGlyph(colour, h)
             "camera" -> drawCameraGlyph(colour, h * 0.82f)
             else -> c.path?.let { path ->

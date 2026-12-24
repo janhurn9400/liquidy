@@ -265,7 +265,7 @@ fun FolderOverlay(
 ) {
     val folder = model.folderFor(open.id) ?: return
     val panel = geo.panel
-    val apps = folder.apps.mapNotNull { model.apps[it] }
+    val apps = folder.apps.mapNotNull { model.tiles[it] }
 
     // Edit mode: title as a glass capsule with text field + clear button (rename) [video 1, 4.1 s]
     if (model.editing) FolderNameField(model, open, geo, density, folder.name)
@@ -370,7 +370,12 @@ fun FolderOverlay(
 
     // Icons: scaled out of the folder icon (M-FOLDER, progress 0…1)
     // Folder pages: icons are clipped at the panel edge [MEASURED user iPhone 10-14, 17 s]
-    Box(Modifier.atRect().graphicsLayer { alpha = model.folderVisible(open); clip = true }) {
+    Box(Modifier.atRect().graphicsLayer {
+        // moving into or out of a folder inside: the new content grows in
+        val s = open.swap.value
+        alpha = model.folderVisible(open) * s.coerceIn(0f, 1f); clip = true
+        scaleX = DesignTokens.SUBFOLDER_FROM + (1f - DesignTokens.SUBFOLDER_FROM) * s; scaleY = scaleX
+    }) {
         // Page dots at the bottom of the panel: one page per 9 apps, in edit mode one more empty page (iOS) [video 1, 4.1 s]
         val perPage = DesignTokens.FOLDER_COLUMNS * DesignTokens.FOLDER_ROWS
         val pageCount = (apps.size + perPage - 1) / perPage + (if (model.editing) 1 else 0)
@@ -387,7 +392,7 @@ fun FolderOverlay(
         val iconPx = DesignTokens.iconSize.value * density
         // Reordering: order without the dragged icon, a gap at its insertion slot — the others make way
         val fd = model.folderDrag
-        val order = folder.apps.filter { model.apps[it] != null }.let { keys ->
+        val order = folder.apps.filter { model.tiles[it] != null }.let { keys ->
             if (fd == null || fd.hoverIndex < 0) keys else (keys - fd.key).toMutableList().apply { add(fd.hoverIndex.coerceIn(0, size), fd.key) }
         }
         apps.forEachIndexed { i0, app -> androidx.compose.runtime.key(app.key) {
@@ -439,7 +444,7 @@ fun FolderOverlay(
 @Composable
 fun FolderDragCopy(model: HomeModel, density: Float, wallpaper: ImageBitmap) {
     val fd = model.folderDrag ?: return
-    val app = model.apps[fd.key] ?: return
+    val app = model.tiles[fd.key] ?: return
     val lift = androidx.compose.runtime.remember(fd) { Animatable(1f) }
     androidx.compose.runtime.LaunchedEffect(fd) { lift.animateTo(DesignTokens.dragScale.value, Motion.dragLift.spec()) }
     // Released: fly from the finger position into the slot (M-DROP), the lift goes back, then show the real icon

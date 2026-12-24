@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.janhurn9400.liquidy.motion.Motion
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
@@ -31,15 +32,39 @@ class PagerState {
     private var rawPosition = 0f
     private var dragStartPage = 0
 
+    /**
+     * Endless pages (Tweaks): the last position is followed by the first again. [position] then runs on past the ends
+     * and everything reads it through [pos] and [delta]. Set through [setLoop].
+     */
+    var loop by mutableStateOf(false)
+        private set
+    private val ring: Int get() = lastPage - firstPage + 1
+
+    /** Where the pager stands, within the pages. */
+    val pos: Float get() = wrap(position.value)
+
+    /** Where [page] stands as seen from the pager, in pages; endless: the shorter way round. */
+    fun delta(page: Int): Float {
+        val d = page - position.value
+        return if (!loop || ring < 2) d else d - ring * floor(d / ring + 0.5f)
+    }
+
+    private fun wrap(p: Float): Float = if (!loop || ring < 2) p else p - ring * floor((p - firstPage + 0.5f) / ring)
+
+    suspend fun setLoop(on: Boolean) {
+        if (!on && loop) position.snapTo(wrap(position.value))
+        loop = on
+    }
+
     /** Current home page (never the Today view: −1 becomes 0). */
-    val currentPage: Int get() = position.value.roundToInt().coerceIn(0, lastPage)
+    val currentPage: Int get() = pos.roundToInt().coerceIn(0, lastPage)
     private val lastPage: Int get() = (pageCount - 1).coerceAtLeast(0)
     val isScrolling: Boolean get() = isDragging || position.isRunning
 
     /** Synchronous, so no finger delta is lost; stopping the spring is done by the first snapTo. */
     fun beginDrag() {
-        rawPosition = unRubberBand(position.value)
-        dragStartPage = position.value.roundToInt().coerceIn(firstPage, lastPage)
+        rawPosition = if (loop) position.value else unRubberBand(position.value)
+        dragStartPage = position.value.roundToInt().let { if (loop) it else it.coerceIn(firstPage, lastPage) }
         isDragging = true
     }
 
@@ -49,7 +74,7 @@ class PagerState {
      */
     fun dragBy(deltaPages: Float, pageWidthPx: Float): Float {
         rawPosition += deltaPages
-        return rubberBand(rawPosition, pageWidthPx)
+        return if (loop) rawPosition else rubberBand(rawPosition, pageWidthPx)
     }
 
     /** @param velocityPages velocity in pages/s, positive = towards higher pages. */
@@ -62,7 +87,7 @@ class PagerState {
             p - dragStartPage > Motion.pageDistanceFraction.value -> dragStartPage + 1
             dragStartPage - p > Motion.pageDistanceFraction.value -> dragStartPage - 1
             else -> dragStartPage
-        }.coerceIn(firstPage, lastPage)
+        }.let { if (loop) it else it.coerceIn(firstPage, lastPage) }
         animateTo(target, velocityPages)
     }
 
@@ -70,16 +95,20 @@ class PagerState {
     suspend fun settle() {
         isDragging = false
         val p = position.value
-        val target = if (p > lastPage) lastPage else if (p < firstPage) firstPage else p.roundToInt()
+        val target = if (loop) p.roundToInt() else if (p > lastPage) lastPage else if (p < firstPage) firstPage else p.roundToInt()
         animateTo(target, 0f)
     }
 
     suspend fun animateTo(page: Int, initialVelocity: Float = position.velocity) {
+        // endless: bring both back into the pages first (looks the same), so the way there stays the short one
+        val back = wrap(position.value) - position.value
+        if (back != 0f) position.snapTo(position.value + back)
         position.animateTo(
-            targetValue = page.toFloat(),
+            targetValue = page + back,
             animationSpec = Motion.page.spec(visibilityThreshold = VISIBILITY_THRESHOLD),
             initialVelocity = initialVelocity,
         )
+        if (loop) position.snapTo(wrap(position.value))
     }
 
     // M-RUBBER: f(x, d, c) = (x·d·c) / (d + c·x), x and d in px
