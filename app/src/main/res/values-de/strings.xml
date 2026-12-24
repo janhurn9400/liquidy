@@ -772,4 +772,6 @@
     <string name="reset_home_title">Homescreen zurücksetzen?</string>
     <string name="reset_home_message">Ordner und Widgets werden entfernt und deine Apps wieder wie zu Beginn angeordnet.</string>
     <string name="reset_home_confirm">Zurücksetzen</string>
+    <string name="settings_sec_badges">Mitteilungskennzeichen</string>
+    <string name="settings_badges_library">In App-Mediathek zeigen</string>
 </resources>

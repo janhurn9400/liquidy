@@ -772,4 +772,6 @@
     <string name="reset_home_title">Reset Home Screen?</string>
     <string name="reset_home_message">Folders and widgets are removed and your apps go back to their original order.</string>
     <string name="reset_home_confirm">Reset Home Screen</string>
+    <string name="settings_sec_badges">Notification Badges</string>
+    <string name="settings_badges_library">Show in App Library</string>
 </resources>

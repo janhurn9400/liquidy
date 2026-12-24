@@ -227,7 +227,7 @@ private fun LibraryTile(model: io.github.janhurn9400.liquidy.ui.home.HomeModel, 
                     val big = if (cat.apps.size > 4) 3 else 4
                     cat.apps.take(big).forEachIndexed { k, app ->
                         val q = geo.quadrantTopLeft(k)
-                        io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, Modifier
+                        io.github.janhurn9400.liquidy.ui.home.LibraryBadged(app, geo.quadrant / density, Modifier
                             .offset { IntOffset(q.x.roundToInt(), q.y.roundToInt()) }
                             .graphicsLayer {
                                 val lk = io.github.janhurn9400.liquidy.ui.home.libraryMenuKey(app.key, "t$tileIndex.$k")
@@ -237,12 +237,14 @@ private fun LibraryTile(model: io.github.janhurn9400.liquidy.ui.home.HomeModel, 
                                 val sc = if (model.pressScaleKey == lk) model.pressScale.value else 1f
                                 scaleX = sc; scaleY = sc
                             }
-                            .size(Dp(geo.quadrant / density)),
+                            .size(Dp(geo.quadrant / density))) { m ->
+                            io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, m,
                             shape = iconShape,
                             // held: darkens like a home screen icon (pressedKey set by the gesture arena)
                             pressDark = {
                                 if (model.pressedKey == io.github.janhurn9400.liquidy.ui.home.libraryMenuKey(app.key, "t$tileIndex.$k")) model.pressAlpha.value else 0f
                             })
+                        }
                     }
                     // Open category: the cluster is empty — its icons have flown into the grid
                     if (cat.apps.size > 4 && !hideCluster) {

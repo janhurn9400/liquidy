@@ -455,6 +455,11 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, true)
                     }
                 }
+                Section(stringResource(R.string.settings_sec_badges)) {
+                    ToggleRow(stringResource(R.string.settings_badges_library), io.github.janhurn9400.liquidy.data.HomeOptions.badgesInLibrary) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setBadgesInLibrary(context, it)
+                    }
+                }
                 Section(null) {
                     LinkRow(stringResource(R.string.reset_home_row)) { model.resetAsk = true }
                 }

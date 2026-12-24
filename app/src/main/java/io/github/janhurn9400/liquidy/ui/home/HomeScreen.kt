@@ -448,12 +448,13 @@ fun HomeScreen(
             fly?.let { f -> model.flyIntoFolder(FolderFly(f.key, model.folderContaining(f.key) ?: f.folder, f.from, f.to)) }
         }
         /** Pull an app out of the App Library (overview or category): edit mode, pager swipes to the last page. */
-        fun startLibraryDrag(appKey: String, pointer: Offset, iconTopLeft: Offset) {
+        fun startLibraryDrag(appKey: String, pointer: Offset, iconTopLeft: Offset, held: Boolean = false) {
             model.closeContextMenu(animated = false)
             model.leavingLibrary = true
             model.enterEdit()
             // if the app is already on the home screen → another icon (iOS allows several), the old one stays
             model.startDrag(model.newIconKey(appKey), pointer, iconTopLeft)
+            if (held) model.drag?.landsAnyway = true
             val target = (model.display.pages.size - 1).coerceAtLeast(0)
             scope.launch {
                 runCatching { pager.animateTo(target, 0f) }
@@ -1276,8 +1277,8 @@ fun HomeScreen(
                         }
 
                         /** Pull an app out of the App Library: edit mode, pager swipes to the last page (drop target). */
-                        fun beginLibraryDrag(app: io.github.janhurn9400.liquidy.ui.library.LibraryHit.App, pointer: Offset) {
-                            startLibraryDrag(app.app.key, pointer, app.screenRect.topLeft)
+                        fun beginLibraryDrag(app: io.github.janhurn9400.liquidy.ui.library.LibraryHit.App, pointer: Offset, held: Boolean = false) {
+                            startLibraryDrag(app.app.key, pointer, app.screenRect.topLeft, held)
                             mode = Mode.Drag
                         }
 
@@ -1373,7 +1374,8 @@ fun HomeScreen(
                             var lastPosition = down.position
                             while (true) {
                                 // an app's menu stays open under a resting finger only so long: then everything jiggles
-                                val waitForEdit = mode == Mode.Menu && hit is Hit.Icon && model.widgets[hit.key] == null &&
+                                val libraryApp = (hit as? Hit.Library)?.hit as? io.github.janhurn9400.liquidy.ui.library.LibraryHit.App
+                                val waitForEdit = mode == Mode.Menu && (libraryApp != null || hit is Hit.Icon && model.widgets[hit.key] == null) &&
                                     !heldToEdit && (lastPosition - down.position).getDistance() <= slop
                                 val waitForLongPress = mode == Mode.Pending && !longPressDone && !wasAnimating
                                 val event = if (waitForLongPress) {
@@ -1388,8 +1390,13 @@ fun HomeScreen(
                                 if (event == null && waitForEdit) {
                                     // still Mode.Menu: moving on now picks the icon up, as before
                                     heldToEdit = true
-                                    model.closeContextMenu()
-                                    model.enterEdit()
+                                    if (libraryApp != null) { // App Library: the app also moves to the Home Screen
+                                        model.haptic()
+                                        beginLibraryDrag(libraryApp, lastPosition, held = true)
+                                    } else {
+                                        model.closeContextMenu()
+                                        model.enterEdit()
+                                    }
                                     continue
                                 }
                                 if (event == null) {
@@ -1794,6 +1801,9 @@ fun HomeScreen(
                 },
                 // a hidden app stays where it is: there is no icon of it on the home screen
                 onDragStart = { app, p, tl -> if (!oc.category.isHidden) { model.collapseCategoryForDrag(); startLibraryDrag(app.key, p, tl) } },
+                onHeld = { app, p, tl ->
+                    !oc.category.isHidden && run { model.haptic(); model.collapseCategoryForDrag(); startLibraryDrag(app.key, p, tl, held = true); true }
+                },
                 onDragMove = { p -> if (!oc.category.isHidden) iconDragMove(p) },
                 // Category stayed open (invisibly) so its gesture keeps running → now close without animation
                 onDragEnd = { if (!oc.category.isHidden) { iconDragEnd(); model.closeCategoryNow() } })

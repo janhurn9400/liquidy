@@ -51,6 +51,8 @@ fun CategoryView(model: HomeModel, open: OpenCategory, geo: LibraryGeometry, den
     /** Hold: context menu (App Library variant); dragging afterwards brings the app to the home screen. */
     onLongPress: (AppEntry, Offset) -> Unit = { _, _ -> },
     onDragStart: (AppEntry, Offset, Offset) -> Unit = { _, _, _ -> },
+    /** Held on past the menu; true = the app was picked up to move to the Home Screen. */
+    onHeld: (AppEntry, Offset, Offset) -> Boolean = { _, _, _ -> false },
     onDragMove: (Offset) -> Unit = {},
     onDragEnd: () -> Unit = {}) {
     val apps = open.category.apps
@@ -106,10 +108,21 @@ fun CategoryView(model: HomeModel, open: OpenCategory, geo: LibraryGeometry, den
                     val tl = gridTopLeft(k)
                     onLongPress(shown[k], tl)
                     var dragging = false
+                    var waiting = true
+                    var last = down.position
+                    val editAt = System.nanoTime() + Motion.ctxToEdit.value.toLong() * 1_000_000
                     while (true) {
-                        val ev = awaitPointerEvent()
+                        waiting = waiting && !dragging && (last - down.position).getDistance() <= viewConfiguration.touchSlop
+                        val ev = if (waiting) withTimeoutOrNull(((editAt - System.nanoTime()) / 1_000_000).coerceAtLeast(1)) { awaitPointerEvent() }
+                            else awaitPointerEvent()
+                        if (ev == null) {
+                            waiting = false
+                            dragging = onHeld(shown[k], last, tl + (last - down.position))
+                            continue
+                        }
                         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                         if (!ch.pressed) break
+                        last = ch.position
                         if (!dragging && (ch.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                             dragging = true
                             onDragStart(shown[k], ch.position, tl + (ch.position - down.position))
@@ -191,8 +204,10 @@ fun CategoryView(model: HomeModel, open: OpenCategory, geo: LibraryGeometry, den
 private fun CategoryCell(app: AppEntry, shape: ContinuousRoundedShape, labelAlpha: () -> Float) {
     Layout(
         content = {
-            io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, Modifier.size(DesignTokens.iconSize.dp)
-                .graphicsLayer { alpha = if (io.github.janhurn9400.liquidy.ui.home.LibraryFlying.key == io.github.janhurn9400.liquidy.ui.home.libraryMenuKey(app.key, io.github.janhurn9400.liquidy.ui.home.CATEGORY_SLOT)) 0f else 1f }, shape = shape)
+            io.github.janhurn9400.liquidy.ui.home.LibraryBadged(app, DesignTokens.iconSize.value, Modifier.size(DesignTokens.iconSize.dp)
+                .graphicsLayer { alpha = if (io.github.janhurn9400.liquidy.ui.home.LibraryFlying.key == io.github.janhurn9400.liquidy.ui.home.libraryMenuKey(app.key, io.github.janhurn9400.liquidy.ui.home.CATEGORY_SLOT)) 0f else 1f }) { m ->
+                io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, m, shape = shape)
+            }
             io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
                 BasicText(
                     app.label,

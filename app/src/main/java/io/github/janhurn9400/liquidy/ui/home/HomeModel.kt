@@ -61,6 +61,8 @@ class DragState(
     var hover by mutableStateOf<DropTarget?>(initialHover)
     /** Item whose centre is being held over → dropping creates/fills a folder (M-MERGE). */
     var mergeTarget by mutableStateOf<String?>(null)
+    /** Held out of the App Library: it goes to the Home Screen even if it is let go without being moved. */
+    var landsAnyway = false
     val lift = Animatable(1f)
 }
 
@@ -1424,7 +1426,12 @@ class HomeModel(
         d.mergeTarget?.let { target -> hidden = hidden - appKeyOf(d.key); mergeInto(d.key, target); drag = null; pruneEmptyPages(); save(); return }
         val result = computeDisplay()
         // dropped nowhere (e.g. dragged from the App Library but never over a page) → stays where it was
-        if (result.pages.none { d.key in it } && d.key !in result.dock) { drag = null; pruneEmptyPages(); return }
+        if (result.pages.none { d.key in it } && d.key !in result.dock) {
+            drag = null
+            if (d.landsAnyway) addToLastPage(d.key)
+            pruneEmptyPages()
+            return
+        }
         badgeOwn[d.key] = Animatable(0f)
         hidden = hidden - appKeyOf(d.key) // brought back from the App Library to the home screen
         val screenTopLeft = d.pointer - d.grabOffset
@@ -2429,6 +2436,17 @@ class HomeModel(
         recents = (listOf(key) + recents.filter { it != key }).take(RECENTS_MAX)
         store.saveRecents(recents)
         suggester.record(key)
+    }
+
+    /** [key] onto the last page (a new one if that is full), saved. */
+    private fun addToLastPage(key: String) {
+        val p = pages.toMutableList()
+        val added = p.lastOrNull()?.let { GridPlacement.addFree(it, key, ::sizeOf) }
+        if (added != null && GridPlacement.fits(added, ::sizeOf)) p[p.lastIndex] = added else p += listOf(key)
+        pages = p
+        hidden = hidden - appKeyOf(key)
+        badgeOwn.remove(key)
+        save()
     }
 
     // ── Removing ─────────────────────────────────────────────────────────────

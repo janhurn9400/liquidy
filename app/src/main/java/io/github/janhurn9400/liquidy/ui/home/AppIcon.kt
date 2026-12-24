@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -366,6 +367,25 @@ internal fun NotificationBadge(count: Int, modifier: Modifier = Modifier) {
         io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
             BasicText(text, style = TextStyle(fontFamily = Inter, fontSize = NOTIF_FONT.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
                 letterSpacing = (-0.2).sp, color = Color.White))
+        }
+    }
+}
+
+/**
+ * An App Library icon with its notification badge, if "Show in App Library" is on. [iconDp] = size of the icon there; the
+ * badge keeps its Home Screen proportion to it. [modifier] carries the icon's size, position and effects.
+ */
+@Composable
+fun LibraryBadged(app: AppEntry, iconDp: Float, modifier: Modifier, icon: @Composable (Modifier) -> Unit) {
+    Box(modifier) {
+        icon(Modifier.matchParentSize())
+        val count = if (io.github.janhurn9400.liquidy.data.HomeOptions.badgesInLibrary)
+            io.github.janhurn9400.liquidy.data.NotificationBadges.countFor(app) else 0
+        if (count > 0) {
+            val k = iconDp / DesignTokens.iconSize.value
+            NotificationBadge(count, Modifier.align(Alignment.TopEnd)
+                .offset((NOTIF_OVERHANG * k).dp, (NOTIF_CENTER_Y * k - NOTIF_H / 2).dp)
+                .graphicsLayer { scaleX = k; scaleY = k; transformOrigin = TransformOrigin(1f, 0.5f) })
         }
     }
 }

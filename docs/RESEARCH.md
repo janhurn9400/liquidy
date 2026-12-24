@@ -908,7 +908,9 @@ Source pages under support.apple.com/guide/iphone/ [SOURCED: behaviour only, not
 - `move-apps-and-widgets-on-the-home-screen-iphd2fc8ce30`: Reset Home Screen Layout removes folders and arranges
   downloaded apps alphabetically after the preinstalled ones. That widgets go too and the confirm wording are [ESTIMATED].
 - `find-and-use-your-apps-in-app-library-iph87abad19a`: new apps "Add to Home Screen" or "App Library Only".
-Not built: "Show in App Library" (notification badges there, off by default on the original).
+- Same page: "Show in App Library" puts notification badges on apps there, off by default. Touch and hold an app
+  there until the icons jiggle and it moves to the Home Screen. Badges are on large icons, category and list, not the
+  small cluster icons [ESTIMATED]. The hold time is M-CTXMENU.toEdit [ESTIMATED].
 
 ## Two documented gestures (2026-12-24)
 iPhone User Guide: "Use and customize Control Center" (swipe through the icons on the right edge to jump between groups)
