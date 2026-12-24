@@ -895,3 +895,8 @@ The tiles now use the folders' glass (lens, light rim, dark hairline) instead of
 sampled live cheaply, so one picture is taken as the panel appears (home screen: our own layers; over other apps: the
 accessibility service's screenshot, taken when the finger lands) and blurred by T-CC.blur (`GlassStill`). Secure windows
 give no picture and keep the flat fill. Checked in a render; not yet on a phone.
+
+## Glass fixes from the phone check (2026-12-24)
+Over a light app the Control Center turned pale grey. The dim now grows until what lies behind is at most
+`T-CC.maxBack` bright ([ESTIMATED]). The lock screen buttons and the notification list's header buttons use the
+cards' glass instead of a faint fill with an edge.
