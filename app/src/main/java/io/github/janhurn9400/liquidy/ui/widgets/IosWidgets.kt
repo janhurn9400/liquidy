@@ -63,6 +63,7 @@ import kotlin.math.sin
 /** Own iOS-like widgets (no Apple asset; structure after recording6/7). */
 object IosWidgetTypes {
     const val CLOCK = "ios:clock"
+    const val MONTH = "ios:month"
     const val CALENDAR = "ios:calendar"
     const val BATTERY = "ios:battery"
     const val WEATHER = "ios:weather"
@@ -75,7 +76,7 @@ object IosWidgetTypes {
     const val STOCKS = "ios:stocks"
     const val NEWS = "ios:news"
     const val CONTACTS = "ios:contacts"
-    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS)
+    val all = listOf(CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
     val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
 }
@@ -85,7 +86,7 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
     if (type == IosWidgetTypes.REMINDERS) { RemindersStore.sheetOpen = true; return } // own list instead of a third-party app
     if (type == IosWidgetTypes.NOTES) { NotesStore.sheetOpen = true; return }
     val intent = when (type) {
-        IosWidgetTypes.CALENDAR -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+        IosWidgetTypes.CALENDAR, IosWidgetTypes.MONTH -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
         // open the clock APP (its normal start screen), found via the alarm action — only resolved, never sent: sending
         // SHOW_ALARMS is an alarm API that AOSP/LineageOS DeskClock guards with SET_ALARM (we only show a clock)
         IosWidgetTypes.CLOCK -> context.packageManager.resolveActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)
@@ -172,6 +173,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.REMINDERS -> RemindersWidget(cols, rows, modifier)
         IosWidgetTypes.CLOCK -> ClockWidget(modifier, io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config))
         IosWidgetTypes.CALENDAR -> if (rows >= 4) CalendarList(rows, modifier, config) else CalendarWidget(cols, modifier, config)
+        IosWidgetTypes.MONTH -> MonthWidget(cols, rows, modifier)
         IosWidgetTypes.BATTERY -> BatteryWidget(modifier)
         IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, modifier)
         IosWidgetTypes.MUSIC -> MusicWidget(cols, modifier)

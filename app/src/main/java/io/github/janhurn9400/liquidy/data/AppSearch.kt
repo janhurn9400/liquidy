@@ -25,6 +25,17 @@ object AppSearch {
     var recent by mutableStateOf<List<String>>(emptyList())
         private set
     private const val MAX_RECENT = 4
+    /** Web search engines, the original's choice. [suggest] answers in the OpenSearch format; null = no suggestions. */
+    enum class Engine(val label: String, val search: String, val suggest: String?) {
+        Google("Google", "https://www.google.com/search?q=", "https://suggestqueries.google.com/complete/search?client=firefox&q="),
+        Yahoo("Yahoo", "https://search.yahoo.com/search?p=", null),
+        Bing("Bing", "https://www.bing.com/search?q=", "https://api.bing.com/osjson.aspx?query="),
+        DuckDuckGo("DuckDuckGo", "https://duckduckgo.com/?q=", "https://duckduckgo.com/ac/?type=list&q="),
+        Ecosia("Ecosia", "https://www.ecosia.org/search?q=", "https://ac.ecosia.org/autocomplete?type=list&q="),
+    }
+    var engine by mutableStateOf(Engine.Google)
+        private set
+
     /** App that answers questions; null = search only. */
     var assistant by mutableStateOf<String?>(null)
         private set
@@ -38,6 +49,7 @@ object AppSearch {
         excluded = prefs(c).getStringSet("excluded", emptySet()).orEmpty().toSet()
         suggestionRows = prefs(c).getInt("rows", if (prefs(c).getBoolean("moreApps", false)) 2 else 1)
         assistant = prefs(c).getString("assistant", null)
+        engine = Engine.entries.firstOrNull { it.name == prefs(c).getString("engine", null) } ?: Engine.Google
         suggestShortcuts = prefs(c).getBoolean("suggestShortcuts", false)
         showRecent = prefs(c).getBoolean("showRecent", false)
         recent = prefs(c).getString("recent", null)?.split('\n').orEmpty()
@@ -51,6 +63,7 @@ object AppSearch {
     fun setSuggestionRows(c: Context, rows: Int) { suggestionRows = rows; prefs(c).edit().putInt("rows", rows).apply() }
     fun setAssistant(c: Context, pkg: String?) { assistant = pkg; prefs(c).edit().putString("assistant", pkg).apply() }
 
+    fun setEngine(c: Context, e: Engine) { engine = e; prefs(c).edit().putString("engine", e.name).apply() }
     fun setSuggestShortcuts(c: Context, on: Boolean) { suggestShortcuts = on; prefs(c).edit().putBoolean("suggestShortcuts", on).apply() }
 
     /** Turning it off also forgets what was kept. */

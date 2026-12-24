@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import com.kyant.backdrop.Backdrop
 
 /**
@@ -28,7 +29,8 @@ class WallpaperBackdrop(
         withTransform({ transform(m) }) {
             drawImage(wallpaper)
             val a = blurAmount()
-            if (blurred != null && a > 0f) drawImage(blurred, alpha = a.coerceIn(0f, 1f))
+            // may be smaller than the wallpaper (softBlur): stretched over it
+            if (blurred != null && a > 0f) drawImage(blurred, dstSize = IntSize(wallpaper.width, wallpaper.height), alpha = a.coerceIn(0f, 1f))
         }
     }
 }

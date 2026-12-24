@@ -811,6 +811,11 @@ padding; the lone title is in the regular weight, about 30 pt below the card's t
 the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
 the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
 
+## Search engine choice (2026-12-24, not yet tried on a phone)
+
+Settings › Search: Google (default), Yahoo, Bing, DuckDuckGo, Ecosia, the original's list as remembered (not checked
+against a source). Web rows and, when switched on, suggestions go only to the chosen engine; Yahoo has no suggestions.
+
 A countdown that has just been started opens the island by itself for ≈ 3.5 s (pause and X on the left, time on the right),
 then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±1 s.
 
@@ -818,6 +823,11 @@ then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±
 From the review video at 27:28: a light card with title, subtitle and text on top and the picture below, the round button and
 search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone, ±4 pt.
 
+## Month calendar widget (2026-12-24, not yet tried on a phone)
+
+`ui/widgets/MonthWidget.kt`: month and year in red, the current week on a band, today in a red circle; medium and large
+have arrows, a tap on the title returns to this month. From the original's video (youtube GngAGGNcT7U, ~3:10), sizes
+estimated.
 ## Control Center page indicator (2026-12-24)
 Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
 connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].

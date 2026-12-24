@@ -285,6 +285,10 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     val p = listOf(0.16f to 0.7f, 0.34f to 0.52f, 0.48f to 0.62f, 0.66f to 0.36f, 0.84f to 0.28f)
                     p.zipWithNext { a, b -> drawLine(Color(0xFF30D158), Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.06f, StrokeCap.Round) }
                 }
+                IosWidgetTypes.MONTH -> { // a page of days under a red head
+                    drawRect(Color(0xFFFF453A), Offset.Zero, Size(s, s * 0.26f))
+                    for (i in 0 until 12) drawCircle(Color(0xFF3A3A3C), s * 0.045f, Offset(s * (0.23f + 0.18f * (i % 4)), s * (0.45f + 0.18f * (i / 4))))
+                }
                 IosWidgetTypes.NEWS -> { // a red page with headlines
                     drawRect(Color(0xFFFF375F))
                     for (i in 0..3) drawLine(Color.White, Offset(s * 0.22f, s * (0.28f + 0.15f * i)), Offset(s * (if (i == 3) 0.56f else 0.78f), s * (0.28f + 0.15f * i)), s * (if (i == 0) 0.1f else 0.05f), StrokeCap.Round)
@@ -423,6 +427,7 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
     IosWidgetTypes.STOCKS -> stringResource(R.string.widget_stocks)
     IosWidgetTypes.NEWS -> stringResource(R.string.widget_news)
+    IosWidgetTypes.MONTH -> stringResource(R.string.widget_month)
     IosWidgetTypes.CONTACTS -> stringResource(R.string.widget_contacts)
     else -> e.subtitle
 }

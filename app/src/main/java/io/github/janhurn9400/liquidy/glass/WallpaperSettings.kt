@@ -287,7 +287,7 @@ object WallpaperRenderer {
      * Softly blurred copy of the wallpaper for glass sources (Today view/App Library): the glass should refract the same blurred
      * background you see. Shrink, 3× box blur, scale up again.
      */
-    suspend fun softBlur(src: ImageBitmap, radiusPx: Float): ImageBitmap = withContext(Dispatchers.Default) {
+    suspend fun softBlur(src: ImageBitmap, radiusPx: Float, fullSize: Boolean = true): ImageBitmap = withContext(Dispatchers.Default) {
         val b = src.asAndroidBitmap()
         val sw = (b.width / SOFT_DOWNSCALE).coerceAtLeast(1); val sh = (b.height / SOFT_DOWNSCALE).coerceAtLeast(1)
         val small = Bitmap.createScaledBitmap(b, sw, sh, true)
@@ -298,8 +298,9 @@ object WallpaperRenderer {
         val r = ((-1f + kotlin.math.sqrt(1f + 4f * sigma * sigma)) / 2f).roundToInt().coerceAtLeast(1)
         repeat(3) { boxBlur(px, sw, sh, r) }
         small.setPixels(px, 0, sw, 0, 0, sw, sh)
+        // [fullSize] false: left small (a sixteenth of the memory), for callers that stretch it over [src]'s size as they draw
         // immutable → cached on the GPU instead of uploaded on every draw
-        Bitmap.createScaledBitmap(small, b.width, b.height, true).let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }.asImageBitmap()
+        (if (fullSize) Bitmap.createScaledBitmap(small, b.width, b.height, true) else small).let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }.asImageBitmap()
     }
 
     private const val SOFT_DOWNSCALE = 4 // 8 rounded the radius too coarsely (folder background ≈ 20 % too blurred)

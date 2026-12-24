@@ -1,6 +1,7 @@
 package io.github.janhurn9400.liquidy.glass
 
 import android.graphics.BitmapShader
+import android.graphics.Matrix as AndroidMatrix
 import android.graphics.BlurMaskFilter
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -163,8 +164,9 @@ private class FastGlassState {
         val key = Triple(wallpaper, base, soft)
         if (SharedGlassShaders.inputs != key) {
             SharedGlassShaders.inputs = key
-            fill.setInputShader("wall", bitmapShader(base))
-            fill.setInputShader("soft", bitmapShader(soft ?: base))
+            // the blurred pictures may be smaller than the wallpaper: stretched to its size
+            fill.setInputShader("wall", bitmapShader(base, wallpaper))
+            fill.setInputShader("soft", bitmapShader(soft ?: base, wallpaper))
         }
         fill.setFloatUniform("softMix", if (soft != null) softAmount.coerceIn(0f, 1f) else 0f)
         return fill
@@ -211,7 +213,13 @@ private class FastGlassState {
         fill.setFloatUniform("lightFalloff", DesignTokens.glassLightFalloff.value)
     }
 
-    private fun bitmapShader(b: ImageBitmap) = BitmapShader(GpuBitmaps.of(b), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    private fun bitmapShader(b: ImageBitmap, over: ImageBitmap) =
+        BitmapShader(GpuBitmaps.of(b), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            if (b.width != over.width || b.height != over.height) {
+                setLocalMatrix(AndroidMatrix().apply { setScale(over.width.toFloat() / b.width, over.height.toFloat() / b.height) })
+                filterMode = BitmapShader.FILTER_MODE_LINEAR // a shader input is sampled nearest otherwise: blocky
+            }
+        }
 }
 
 /**
@@ -263,7 +271,7 @@ private object FrostCache {
     fun get(w: ImageBitmap, r: Float): ImageBitmap? = if (r <= 0f) null else synchronized(map) { map[w to r] }
     suspend fun compute(w: ImageBitmap, r: Float): ImageBitmap {
         get(w, r)?.let { return it }
-        val b = WallpaperRenderer.softBlur(w, r)
+        val b = WallpaperRenderer.softBlur(w, r, fullSize = false)
         synchronized(map) {
             map.keys.removeAll { it.first !== w } // old wallpaper
             map[w to r] = b
