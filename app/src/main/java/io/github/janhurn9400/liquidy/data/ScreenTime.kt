@@ -52,7 +52,9 @@ object ScreenTime {
         }
         val per = sum(list, now).filterKeys { it != c.packageName }
         val pm = c.packageManager
-        return Day(per.values.sum(), per.entries.sortedByDescending { it.value }.take(3).map { (pkg, ms) ->
+        // hidden apps count in the total but are never named
+        val named = per.entries.filter { AppLocks.of(c, it.key, android.os.Process.myUserHandle()) != AppLocks.State.Hidden }
+        return Day(per.values.sum(), named.sortedByDescending { it.value }.take(3).map { (pkg, ms) ->
             runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg) to ms
         })
     }
