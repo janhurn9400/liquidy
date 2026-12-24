@@ -132,6 +132,15 @@ object IslandOverlay {
                 keys.firstOrNull { rang.add(it) }?.let { alert(it) }
             }
         }
+        // and so does a countdown that has just been started, for a moment (the original's "Start Timer")
+        sc.launch {
+            val known = HashSet<String>()
+            snapshotFlow { LiveActivities.all.filter { it.kind == LiveActivities.Kind.Timer && it.countDown }.map { it.key to it.seen } }.collect { timers ->
+                known.retainAll(timers.map { it.first }.toSet())
+                timers.firstOrNull { (key, seen) -> known.add(key) && System.currentTimeMillis() - seen < JUST_STARTED_MS }
+                    ?.let { (key, _) -> if (running().any { it.key == key }) alert(key, Motion.islandStarted.value) }
+            }
+        }
     }
 
     fun detach() { SystemNotices.stop(); messageShown = false; scope?.cancel(); scope = null; writes?.dispose(); writes = null; remove(); host = null }
@@ -151,10 +160,10 @@ object IslandOverlay {
     /** A message is on screen, until the island has narrowed again: the window stays wide that long. */
     private var messageShown by mutableStateOf(false)
 
-    private fun alert(key: String) {
+    private fun alert(key: String, stays: Float = Motion.islandAlert.value) {
         away = away - key; expandedKey = key
         alertJob?.cancel()
-        alertJob = scope?.launch { delay(Motion.islandAlert.value.toLong()); if (expandedKey == key) expandedKey = null }
+        alertJob = scope?.launch { delay(stays.toLong()); if (expandedKey == key) expandedKey = null }
     }
 
     // ── window ───────────────────────────────────────────────────────────────
@@ -450,4 +459,5 @@ object IslandOverlay {
     private const val SLACK = 6f        // dp around the pill in its small window (overshoot, swelling)
     private const val TOUCH_SLACK = 4f
     private const val CENTRED = 24f     // dp a camera may lie off the middle
+    private const val JUST_STARTED_MS = 3000L
 }
