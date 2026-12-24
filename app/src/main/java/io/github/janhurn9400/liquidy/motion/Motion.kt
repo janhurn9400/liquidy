@@ -537,6 +537,9 @@ object Motion {
     val islandHold = tunable("M-ISLAND.hold", "Island – hold until it expands", "Dynamic Island", 350f, 100f, 1000f, "ms")
     val islandAlert = tunable("M-ISLAND.alert", "Island – stays expanded on its own", "Dynamic Island", 5000f, 1000f, 15000f, "ms")
     val islandNotice = tunable("M-ISLAND.notice", "Island – system message stays", "Dynamic Island", 2500f, 1000f, 8000f, "ms")
+    // M-ASK — "Search or Ask" grows out of the island [MEASURED] video, 30 fps: full width after 2 frames, settled after ≈ 8
+    val askOpen = iosSpring("M-ASK", "Search or Ask opens / closes", response = 0.32f, dampingFraction = 0.86f)
+
     // M-BANNER — a notification zooms out of its left end, stays, goes up
     val bannerAppear = iosSpring("M-BANNER.appear", "Banner – zooms in from the left", response = 0.4f, dampingFraction = 1f) // [MEASURED] iOS 27 video, 30 fps
     val bannerIn = iosSpring("M-BANNER.in", "Banner – back into place after a drag", response = 0.5f, dampingFraction = 0.82f) // [ESTIMATED]

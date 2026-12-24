@@ -306,7 +306,7 @@ private const val PILL_ICON_GAP = 0.5f // magnifier → "Search" = half the magn
  * outlined capsule, U-bracket as one continuous path, stem and horizontal foot. Proportions after IMG_3131 [MEASURED roughly].
  */
 @Composable
-private fun MicGlyph(size: Dp, color: Color) {
+internal fun MicGlyph(size: Dp, color: Color) {
     Canvas(Modifier.size(size)) {
         val h = this.size.height
         val cx = this.size.width / 2

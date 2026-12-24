@@ -857,6 +857,30 @@ object VolLayout {
  * T-ISLAND — Dynamic Island. Compact / minimal / expanded sizes [SOURCED] Apple's design guidelines for Live Activities
  * (393 × 852 pt screens, fetched 2026-12-23); the rest [ESTIMATED] until compared with a recording.
  */
+/** "Search or Ask" (RESEARCH "Search or Ask"), measured on a filmed phone, ±3 pt. */
+object AskLayout {
+    const val TOP = 11f            // like the island
+    const val SIDE = 8f
+    const val FIELD_H = 97f        // the upper part stays free for the camera
+    const val FIELD_TEXT_Y = 55f   // centre of the text row from the top of the field
+    const val FIELD_CORNER = 44f
+    const val FIELD_INSET = 34f
+    const val FIELD_TEXT_SP = 20f
+    const val MIC = 22f
+    const val FROM_W = 126f        // it grows out of the island's size
+    const val FROM_H = 37f
+    const val GAP = 15f
+    const val CARD_PAD = 24f       // above and below a row of suggestions
+    const val CARD_ROW_GAP = 14f
+    const val CARD_CORNER = 32f
+    const val SWIPE_CLOSE = 48f
+    const val DARK = 0.55f         // [ESTIMATED] how dark the glass is
+    const val BLUR = 8f            // [ESTIMATED]
+    const val RESULTS_DIM = 0.82f  // [ESTIMATED] behind the results while typing
+    /** The top-edge pull opens it when it starts within this share of the width around the middle. */
+    const val ZONE_SHARE = 0.34f
+}
+
 object IslandLayout {
     // Banner arriving (RESEARCH "Banner arrival", M-BANNER.appear): size it starts at, point it grows from, blur it sharpens from
     const val BANNER_FROM = 0.2f       // [MEASURED]
