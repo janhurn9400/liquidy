@@ -1221,12 +1221,16 @@ fun HomeScreen(
                 TweakAction.Flashlight -> io.github.janhurn9400.liquidy.data.SystemControls.let { it.refresh(view.context); it.toggleTorch(view.context) }
                 TweakAction.Notifications -> model.notifications?.show() ?: io.github.janhurn9400.liquidy.data.SystemControls.expandNotifications(view.context)
                 TweakAction.EditHome -> model.enterEdit()
+                TweakAction.RecentApps if io.github.janhurn9400.liquidy.data.AppSwitcher.enabled -> openAppSwitcher(view.context)
                 TweakAction.LockScreen, TweakAction.Screenshot, TweakAction.RecentApps ->
                     if (!io.github.janhurn9400.liquidy.data.PowerButtonService.perform(a.systemAction!!)) runCatching {
                         view.context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     }
             }
         }
+        /** The app switcher's gesture: up from the lower part of the home screen (the edge itself belongs to Android). */
+        fun switcherSwipe(from: Offset, up: Boolean): Boolean =
+            up && io.github.janhurn9400.liquidy.data.AppSwitcher.enabled && from.y > h * io.github.janhurn9400.liquidy.design.SwitcherLayout.SWIPE_FROM
         /** A swipe on an app icon that opens a sheet: up = preview, down = the apps under it (Tweaks). */
         fun iconSwipe(hit: Hit, up: Boolean): Boolean =
             hit is Hit.Icon && model.apps[hit.key] != null && if (up) Tweaks.iconPreview else Tweaks.iconMore
@@ -1543,6 +1547,7 @@ fun HomeScreen(
                                             val g = if (acc.y < 0) TweakGesture.SwipeUp else TweakGesture.SwipeDown
                                             if (dy * sign(acc.y) >= DesignTokens.TWEAK_SWIPE * density) {
                                                 if (iconSwipe(hit, acc.y < 0)) { model.haptic(); model.iconSheet = IconSheetRequest((hit as Hit.Icon).key, acc.y < 0) }
+                                                else if (switcherSwipe(down.position, acc.y < 0)) { model.haptic(); openAppSwitcher(view.context) }
                                                 else runTweak(Tweaks.action(g))
                                             }
                                         }
@@ -1657,6 +1662,7 @@ fun HomeScreen(
                                                     hit is Hit.Today && acc.y > 0 && model.todayScroll.value <= LIB_PULL_TOP && !(geo.duo && geo.unfolded) -> Mode.Vertical
                                                     hit is Hit.Today -> { libScrollStart = model.todayScroll.value; model.todayTouching = true; scope.launch { model.todayScroll.stop() }; Mode.TodayScroll }
                                                     !model.editing && iconSwipe(hit, acc.y < 0) -> Mode.TweakSwipe
+                                                    !model.editing && (hit is Hit.Empty || hit is Hit.Icon) && switcherSwipe(down.position, acc.y < 0) -> Mode.TweakSwipe
                                                     // a swipe the user gave an action of its own (Tweaks)
                                                     !model.editing && (hit is Hit.Empty || hit is Hit.Icon) &&
                                                         Tweaks.action(if (acc.y < 0) TweakGesture.SwipeUp else TweakGesture.SwipeDown) != TweakAction.Default -> Mode.TweakSwipe
@@ -1866,6 +1872,8 @@ fun HomeScreen(
                 onClose = { model.widgetPickerOpen = false; model.addingToStack = false },
             )
         }
+
+        AppSwitcherView(model, cover)
 
         // ── Launcher settings ──────────────────────────────────────────────────────
         // the real home screen (content + pill layers) for previews in settings (font page)

@@ -935,3 +935,10 @@ activities (User Guide, "Dynamic Island"). A third island bubble is not drawn: n
 - [SOURCED] The Lock Screen's Focus button offers Do Not Disturb, Personal, Sleep and Work. A linked Lock Screen appears when its Focus is on, and choosing that Lock Screen turns the Focus on (iPhone User Guide, "Link a Focus to your Lock Screen").
 - Android: Do Not Disturb is Android's own. Personal, Sleep and Work are modes Liquidy adds (AutomaticZenRule); they need "Do Not Disturb" access. An app can switch only the modes it added, so Android's Bedtime or Driving mode cannot be chosen and shows as Do Not Disturb. Each mode's people and apps are set in Android's mode settings.
 - Not built: custom Focuses, "Until I leave this location", schedules, a Home Screen page set per Focus. "Until this evening" (19:00) and the look of the lists are [ESTIMATED]; the glyphs are Material icons.
+
+## App switcher (2026-12-24)
+- [SOURCED] It shows the open apps; you swipe right to browse, tap one to return to it, and swipe an app up to quit it (iPhone User Guide, "Switch between open apps on iPhone" and "Quit and reopen an app on iPhone").
+- [ESTIMATED] Card size, spacing, no overlap, icon and name above the card, dimmed blurred wallpaper, tap beside the cards to leave, and M-SWITCHER.
+- Android: the swipe up and pause from the bottom edge belongs to the system and cannot be taken over, so Liquidy's opens with a swipe up on the lower quarter of the Home Screen (or the "Recent apps" gesture action). Other apps' tasks and pictures need Shizuku (IActivityTaskManager as the shell user); without it Android's own switcher opens through the accessibility service.
+- Privacy: off by default; pictures are held in memory while the switcher is open and dropped when it closes or the home screen is left. Stand-in snapshots (apps that block screenshots) are not shown. Hidden apps are left out, locked apps get no picture and ask to be unlocked. This lock only covers Liquidy: Android's own switcher still shows them.
+

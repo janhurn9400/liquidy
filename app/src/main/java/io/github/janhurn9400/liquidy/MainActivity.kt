@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.ShizukuShell.init(this)
         io.github.janhurn9400.liquidy.data.Quirks.load(this)
         io.github.janhurn9400.liquidy.data.Tweaks.load(this)
+        io.github.janhurn9400.liquidy.data.AppSwitcher.load(this)
         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.load(this)
         io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this)
         io.github.janhurn9400.liquidy.data.FocusState.start(this)
@@ -617,6 +618,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // Home button/gesture while the launcher is in front → go to the first page (like iOS)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            io.github.janhurn9400.liquidy.data.AppSwitcher.close()
             // Already on the home screen (focused, not brought to the front from outside) → home button: first page.
             // Back from an app → stay on the page, the app flies into its icon (GestureNavContract), home screen grows in.
             val alreadyOnHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0

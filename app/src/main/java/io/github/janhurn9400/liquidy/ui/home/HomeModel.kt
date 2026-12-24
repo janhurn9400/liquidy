@@ -1697,6 +1697,7 @@ class HomeModel(
      * back gesture as well —, the icons stay blurred for the return (they sharpen on appearing).
      */
     fun onHomeHidden() {
+        io.github.janhurn9400.liquidy.data.AppSwitcher.close() // no pictures of other apps are kept
         if (openCategory?.category?.isHidden == true) closeCategoryNow() // the Hidden folder never stays open unattended
         scope.launch { launchBlur.snapTo(0f) }
         if (launchedApp) holdReturnBlur()
