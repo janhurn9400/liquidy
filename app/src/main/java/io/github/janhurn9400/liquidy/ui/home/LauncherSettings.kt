@@ -1388,6 +1388,10 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
                         }
                     }
                 }
+                Divider()
+                ToggleRow(stringResource(R.string.settings_search_shortcuts), search.suggestShortcuts) { search.setSuggestShortcuts(context, it) }
+                Divider()
+                ToggleRow(stringResource(R.string.settings_search_recent), search.showRecent) { search.setShowRecent(context, it) }
             }
             BasicText(stringResource(R.string.settings_search_show), Modifier.padding(start = 20.dp, bottom = 8.dp),
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = GREY))

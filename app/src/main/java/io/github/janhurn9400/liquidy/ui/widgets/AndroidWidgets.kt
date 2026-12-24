@@ -217,7 +217,8 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         val ink = widgetInk(look)
         remember(look, ink, plateArea, viewSize) {
             val a = plateArea?.takeIf { it.width() > 0 && it.height() > 0 } ?: android.graphics.Rect(0, 0, viewSize.width, viewSize.height)
-            widgetStyleEffect(look, floatArrayOf(a.left.toFloat(), a.top.toFloat(), a.right.toFloat(), a.bottom.toFloat()), ink)
+            widgetStyleEffect(look, floatArrayOf(a.left.toFloat(), a.top.toFloat(), a.right.toFloat(), a.bottom.toFloat()), ink,
+                io.github.janhurn9400.liquidy.design.DesignTokens.WIDGET_BUTTON_REACH * density)
         }
     }
     BoxWithConstraints(modifier.widgetGlass(), contentAlignment = Alignment.Center) {

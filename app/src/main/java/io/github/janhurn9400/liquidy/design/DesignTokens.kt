@@ -302,11 +302,12 @@ object DesignTokens {
     val ctxText = Color(0xFFFDFAFB)
 
     // ── Delete dialog (T-ALERT) [ESTIMATED] iOS 26/27 alert style ─────────────────────
-    val alertWidth = dpToken("T-ALERT.w", "Dialog width", "Dialog", 300f, 240f, 360f)
+    // width, padding, button height and gap measured on the filmed shake alert (RESEARCH "Shake alert"), ±4 pt
+    val alertWidth = dpToken("T-ALERT.w", "Dialog width", "Dialog", 270f, 240f, 360f)
     val alertCorner = dpToken("T-ALERT.r", "Dialog corner radius", "Dialog", 34f, 10f, 50f)
-    val alertPadding = dpToken("T-ALERT.pad", "Dialog padding", "Dialog", 20f, 8f, 32f)
-    val alertButtonHeight = dpToken("T-ALERT.btnH", "Dialog button height", "Dialog", 48f, 36f, 60f)
-    val alertButtonGap = dpToken("T-ALERT.gap", "Dialog button gap", "Dialog", 8f, 0f, 16f)
+    val alertPadding = dpToken("T-ALERT.pad", "Dialog padding", "Dialog", 14f, 8f, 32f)
+    val alertButtonHeight = dpToken("T-ALERT.btnH", "Dialog button height", "Dialog", 42f, 36f, 60f)
+    val alertButtonGap = dpToken("T-ALERT.gap", "Dialog button gap", "Dialog", 7f, 0f, 16f)
     val alertTitleSize = tunable("T-ALERT.title", "Dialog title size", "Dialog", 17f, 12f, 22f, "sp")
     val alertBodySize = tunable("T-ALERT.body", "Dialog text size", "Dialog", 14f, 10f, 18f, "sp")
     val alertScrim = tunable("T-ALERT.scrim", "Dialog dimming", "Dialog", 0.2f, 0f, 0.6f)
@@ -420,6 +421,9 @@ object DesignTokens {
     const val ICON_DEPTH_EDGE_W = 0.012f
     // glass under icons and widgets (the folder's glass plus this) [ESTIMATED]
     const val GLASS_ICON_DARK = 0.5f       // black on the glass in the Dark style
+    const val WIDGET_BUTTON_REACH = 13f    // dp from a symbol's pixel to the fill of the button around it
+    const val GLASS_PLATE_WASH = 0.82f     // an icon with a white symbol: its plate colour over the glass …
+    const val GLASS_PLATE_WASH_DARK = 0.5f // … and in the Dark style
     const val GLASS_TINT_WASH = 0.7f       // tint colour over the glass, Tinted Light
     const val GLASS_MINI_FILL = 0.16f      // tiny icons in folders and library tiles: a flat film instead of glass
     const val GLASS_WIDGET_BLACK = 0.22f   // widgets: a bit darker and more frosted than icons, so text stays readable
@@ -867,6 +871,7 @@ object AskLayout {
     const val FIELD_INSET = 34f
     const val FIELD_TEXT_SP = 20f
     const val MIC = 22f
+    const val MIC_GAP = 12f        // [ESTIMATED] between the typed text and the mic
     const val FROM_W = 126f        // it grows out of the island's size
     const val FROM_H = 37f
     const val GAP = 15f

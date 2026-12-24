@@ -531,6 +531,13 @@ fun HomeScreen(
                 if (model.editing && duoDotsCapsule(geo, pager.position.value, density).inflate(6f * density).contains(p)) return Hit.PageDots
                 if (duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p)) return Hit.Pill
             }
+            // Edit / Done are drawn above everything, so they are asked before the Today view and the App Library: a tap
+            // on them there counted as "empty spot" and ended edit mode
+            if (model.editing) {
+                // The capsules are only 27 pt tall → a generous touch zone around them like iOS (≥ 44 pt), else fingers land below
+                if (geo.editButtonHitRect(left = false).contains(p)) return Hit.EditDone
+                if (geo.editButtonHitRect(left = true).contains(p)) return Hit.EditCustomize
+            }
             if (pager.position.value < 0f && p.x < -pager.position.value * geo.sideStride) {
                 if (model.editing) {
                     val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
@@ -555,11 +562,6 @@ fun HomeScreen(
                 }
                 // Duo: left of the open App Library is the blurred page — nothing may be tapped there (user 10-15)
                 if (geo.duo && libraryOnScreen && duoLibAmount() > LIB_COVERS_AT && p.x < libOffset) return Hit.Covered
-            }
-            if (model.editing) {
-                // The capsules are only 27 pt tall → a generous touch zone around them like iOS (≥ 44 pt), else fingers land below
-                if (geo.editButtonHitRect(left = false).contains(p)) return Hit.EditDone
-                if (geo.editButtonHitRect(left = true).contains(p)) return Hit.EditCustomize
             }
             // Duo: magnifier is in the right column → check before icons/App Library (otherwise a cell covers it)
             if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p)) return Hit.Pill
@@ -1711,11 +1713,14 @@ fun HomeScreen(
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.CALENDAR) calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.WEATHER) calendarPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.PHOTOS) calendarPermission.launch(android.Manifest.permission.READ_MEDIA_IMAGES)
-                    if (model.addingToStack) { model.addingToStack = false; model.addToStack(spec) } else {
-                    // Picker → always home screen (Today page has its own path). Open on Today → page to page 1 first
-                    val onToday = pager.position.value < -0.5f
-                    val page = if (onToday) 0 else pager.currentPage.coerceAtMost(model.display.pages.lastIndex)
-                    if (onToday) scope.launch { pager.animateTo(0) }
+                    if (model.addingToStack) { model.addingToStack = false; model.addToStack(spec) }
+                    // opened on the Today view → the widget goes there, at the top
+                    else if (pager.position.value < -0.5f) {
+                        model.addTodayWidget(spec)
+                        scope.launch { model.todayScroll.animateTo(0f) }
+                        model.enterEdit()
+                    } else {
+                    val page = pager.currentPage.coerceAtMost(model.display.pages.lastIndex)
                     val id = model.addWidget(spec, page)
                     // flies from the preview of the detail sheet (screen centre, ≈ 55 % height) to its slot
                     model.startWidgetLanding(id, io.github.janhurn9400.liquidy.ui.widgets.PickerLaunch.previewCenter ?: Offset(w / 2, h * LAND_FROM_Y)) { screenRectOf(id)?.center }
@@ -1862,7 +1867,7 @@ fun HomeScreen(
         }
         if (model.undoAsked) {
             androidx.activity.compose.BackHandler { model.undoAsked = false }
-            UndoMoveAlert(model.canUndo, model.canRedo, onUndo = model::undoMove, onRedo = model::redoMove,
+            UndoMoveAlert(model.canUndo, model.canRedo, model.undoIsWidget, model.redoIsWidget, onUndo = model::undoMove, onRedo = model::redoMove,
                 onCancel = { model.undoAsked = false })
         }
 

@@ -787,3 +787,16 @@ From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 9:08 to 9:40; a f
 From the iOS 27 review video at 4:43 (old and new side by side, percentage off): the outline with a smaller fill inside is
 gone. The symbol is one solid capsule whose charged share is opaque. [MEASURED] shape; the faint empty part (40 %) is [ESTIMATED]
 because the filmed phone was at 91 %. Own status bar only (`IosStatusBar`).
+
+Also from the video (7:25): the reception bars have fully round ends, a gap of a good half bar and heights of
+0.39 / 0.56 / 0.75 / 1. [MEASURED] on the Control Center's cellular tile; the status rows, the tile glyph and the island's
+battery use the same shapes.
+
+Before Searching (video 9:35 to 10:05) also has "Suggest App Shortcuts" and "Show Recent Searches", both off on the new
+phone. Built in `ui/search/BeforeSearching.kt`; where the rows sit is [ESTIMATED], the video does not show them switched on.
+
+## Shake alert (2026-12-24, not yet tried on a phone)
+Video 4:19 to 4:23, a filmed phone (±4 pt): card ≈ 270 pt wide, capsules ≈ 42 pt high with 7 pt between them, 14 pt side
+padding; the lone title is in the regular weight, about 30 pt below the card's top. [MEASURED] These are the `T-ALERT` sizes, so
+the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
+the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
