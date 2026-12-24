@@ -240,10 +240,12 @@ fun SearchPill(
                 if (duoButton != null) MagnifierGlyph(DUO_LUPE.dp, DesignTokens.pillContentColor) else {
                 MagnifierGlyph(DesignTokens.pillIconSize.dp, DesignTokens.pillContentColor)
                 Spacer(Modifier.width(DesignTokens.pillIconSize.dp * PILL_ICON_GAP))
-                BasicText(
-                    text = stringResource(R.string.search),
-                    style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.pillFontSize.value.sp, color = DesignTokens.pillContentColor),
-                )
+                io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                    BasicText(
+                        text = stringResource(R.string.search),
+                        style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.pillFontSize.value.sp, color = DesignTokens.pillContentColor),
+                    )
+                }
                 }
             }
             if (duoButton == null) Box(Modifier.fillMaxSize().graphicsLayer { alpha = dotsAlpha * pillAlpha }) {

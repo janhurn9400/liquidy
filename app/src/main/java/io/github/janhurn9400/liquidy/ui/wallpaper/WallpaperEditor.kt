@@ -178,10 +178,15 @@ internal fun wpeLayout(screenW: Float, screenH: Float): WpeLayout {
             DesignTokens.wpeBarDividerX.value + dx, DesignTokens.wpeBarBlurX.value + dx,
             DesignTokens.wpeCircle.value, DesignTokens.wpeLabelY.value + dy)
     }
-    return WpeLayout(DesignTokens.wpePreviewScale.value, DesignTokens.wpePreviewX.value, DesignTokens.wpePreviewY.value,
+    // Phones: the values are measured on 402 × 874 pt. On a taller or wider screen the bar stays at the bottom edge and
+    // centred, and the preview keeps its relative place (else the bar lay across the preview and its dock)
+    val dx = (screenW - PHONE_W) / 2; val dy = screenH - PHONE_H
+    return WpeLayout(DesignTokens.wpePreviewScale.value,
+        DesignTokens.wpePreviewX.value * screenW / PHONE_W, DesignTokens.wpePreviewY.value * screenH / PHONE_H,
         DesignTokens.wpeTopY.value, DesignTokens.wpeTopSide.value, doneLeft = false,
-        DesignTokens.wpeBarY.value, DesignTokens.wpeBarFirstX.value, DesignTokens.wpeBarPitch.value,
-        DesignTokens.wpeBarDividerX.value, DesignTokens.wpeBarBlurX.value, DesignTokens.wpeCircle.value, DesignTokens.wpeLabelY.value)
+        DesignTokens.wpeBarY.value + dy, DesignTokens.wpeBarFirstX.value + dx, DesignTokens.wpeBarPitch.value,
+        DesignTokens.wpeBarDividerX.value + dx, DesignTokens.wpeBarBlurX.value + dx,
+        DesignTokens.wpeCircle.value, DesignTokens.wpeLabelY.value + dy)
 }
 
 /** Controls only visible in the second half — don't leave them standing over the home screen when growing back. */
@@ -259,7 +264,9 @@ fun WallpaperEditorChrome(
         // ── Colour sheet ──
         val backdrop = state.backdrop
         if (backdrop != null && (state.sheet != null || state.sheetAnim.value > 0.01f)) {
-            ColourSheet(backdrop = backdrop, draft = draft, progress = { state.sheetAnim.value }, onChange = { state.draft = it })
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                ColourSheet(backdrop = backdrop, draft = draft, progress = { state.sheetAnim.value }, onChange = { state.draft = it })
+            }
         }
 
         // The photo picker stays until the crop has its image (no black in-between image)
@@ -301,8 +308,10 @@ internal fun TopButton(text: String, alignLeft: Boolean, layout: WpeLayout? = nu
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(text, style = TextStyle(fontFamily = Inter, fontSize = (layout?.buttonFont ?: DesignTokens.wpeButtonFont.value).sp,
-                        fontWeight = FontWeight.SemiBold, color = Color.White), maxLines = 1)
+                    io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                        BasicText(text, style = TextStyle(fontFamily = Inter, fontSize = (layout?.buttonFont ?: DesignTokens.wpeButtonFont.value).sp,
+                            fontWeight = FontWeight.SemiBold, color = Color.White), maxLines = 1)
+                    }
                     GlassRim(CircleShape, Modifier.matchParentSize())
                 }
             },
@@ -402,8 +411,10 @@ private fun BarButton(lay: WpeLayout, centerX: Float, label: String, selected: B
         }
     }
     Layout(content = {
-        BasicText(label, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.wpeLabelFont.value.sp,
-            color = Color.White.copy(alpha = if (dimmed) DIMMED_ALPHA else 1f)))
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            BasicText(label, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.wpeLabelFont.value.sp,
+                color = Color.White.copy(alpha = if (dimmed) DIMMED_ALPHA else 1f)))
+        }
     }) { ms, c ->
         val t = ms[0].measure(Constraints())
         layout(c.maxWidth, c.maxHeight) {
