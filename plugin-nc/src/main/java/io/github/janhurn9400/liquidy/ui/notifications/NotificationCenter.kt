@@ -390,6 +390,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
             if (fromOpen && !fired) { homeHidden = false; onUnlock() }
             homeHidden = false
             covered = false; coverFade.snapTo(0f); expanded = emptySet(); revealed = false
+            listHidden = false; listDrop.snapTo(0f) // a list pushed out of view is back on the next opening
             LockWallpapers.opens++   // Photo Shuffle: the next opening shows the next photo
             if (editing) { before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }; editing = false; adding = false }
             pairOpen = false; pair.snapTo(0f); galleryPage.snapTo(0f)
