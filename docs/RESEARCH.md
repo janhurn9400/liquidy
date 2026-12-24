@@ -909,3 +909,8 @@ Source pages under support.apple.com/guide/iphone/ [SOURCED: behaviour only, not
   downloaded apps alphabetically after the preinstalled ones. That widgets go too and the confirm wording are [ESTIMATED].
 - `find-and-use-your-apps-in-app-library-iph87abad19a`: new apps "Add to Home Screen" or "App Library Only".
 Not built: "Show in App Library" (notification badges there, off by default on the original).
+
+## Two documented gestures (2026-12-24)
+iPhone User Guide: "Use and customize Control Center" (swipe through the icons on the right edge to jump between groups)
+and "Perform quick actions" (touch and hold an app too long before choosing and all apps begin to jiggle;
+`M-CTXMENU.toEdit` delay [ESTIMATED]). Both added.

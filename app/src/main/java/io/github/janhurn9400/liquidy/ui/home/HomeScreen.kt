@@ -1369,14 +1369,29 @@ fun HomeScreen(
                         // a touch can stop a page spring and then turn into something else (a vertical pull, or the system
                         // takes the gesture away): whatever happens, the pages must not stay resting between two of them
                         try {
+                            var heldToEdit = false
+                            var lastPosition = down.position
                             while (true) {
+                                // an app's menu stays open under a resting finger only so long: then everything jiggles
+                                val waitForEdit = mode == Mode.Menu && hit is Hit.Icon && model.widgets[hit.key] == null &&
+                                    !heldToEdit && (lastPosition - down.position).getDistance() <= slop
                                 val waitForLongPress = mode == Mode.Pending && !longPressDone && !wasAnimating
                                 val event = if (waitForLongPress) {
                                     val libApp = hit is Hit.Library && hit.hit is io.github.janhurn9400.liquidy.ui.library.LibraryHit.App
                                     val hold = if ((hit is Hit.Icon || libApp) && !model.editing) Motion.ctxDelay.value else Motion.longPress.value
                                     val remaining = hold.toLong() - (System.nanoTime() - t0) / 1_000_000
                                     withTimeoutOrNull(remaining.coerceAtLeast(1)) { awaitPointerEvent() }
+                                } else if (waitForEdit) {
+                                    val remaining = (Motion.ctxDelay.value + Motion.ctxToEdit.value).toLong() - (System.nanoTime() - t0) / 1_000_000
+                                    withTimeoutOrNull(remaining.coerceAtLeast(1)) { awaitPointerEvent() }
                                 } else awaitPointerEvent()
+                                if (event == null && waitForEdit) {
+                                    // still Mode.Menu: moving on now picks the icon up, as before
+                                    heldToEdit = true
+                                    model.closeContextMenu()
+                                    model.enterEdit()
+                                    continue
+                                }
                                 if (event == null) {
                                     longPressDone = true
                                     io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.cancel() // hold → launcher menu, no click in the widget
@@ -1416,6 +1431,7 @@ fun HomeScreen(
                                     continue
                                 }
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                lastPosition = change.position
                                 if (hit is Hit.Pill) {
                                     // the glass follows the finger instead of starting a page swipe; a release still on the glass taps it
                                     GlassTouch.drag(change.position - down.position)

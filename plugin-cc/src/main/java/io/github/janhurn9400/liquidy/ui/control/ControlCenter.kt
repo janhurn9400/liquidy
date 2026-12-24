@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.control
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.graphics.Outline
 import io.github.janhurn9400.liquidy.glass.drawGlassRim
 import io.github.janhurn9400.liquidy.glass.GlassStill
@@ -1126,7 +1127,16 @@ private fun PageDots(model: ControlCenterModel, g: CcGrid, density: Float, alpha
     val items = store.items.toList()
     val at = io.github.janhurn9400.liquidy.data.CcLayoutStore.pack(items, g.rows)
     fun pageOf(id: String) = at[id]?.let { it.second / g.rows }
-    Box(Modifier.at(PtRect(x - CcLayout.PAGE_DOT_TOUCH / 2 + d / 2, y, CcLayout.PAGE_DOT_TOUCH, h)).graphicsLayer { this.alpha = alpha().coerceIn(0f, 1f) }) {
+    Box(Modifier.at(PtRect(x - CcLayout.PAGE_DOT_TOUCH / 2 + d / 2, y, CcLayout.PAGE_DOT_TOUCH, h)).graphicsLayer { this.alpha = alpha().coerceIn(0f, 1f) }
+        // swiping along the icons jumps from group to group (iPhone User Guide, "Use and customize Control Center")
+        .pointerInput(n) {
+            var target = -1
+            detectVerticalDragGestures(onDragStart = { target = -1 }) { change, _ ->
+                val i = ((change.position.y - d.dp.toPx() / 2) / pitch.dp.toPx()).roundToInt().coerceIn(0, n - 1)
+                if (i != target) { target = i; model.pageTo(i) }
+                change.consume()
+            }
+        }) {
         for (i in 0 until n) {
             val glyph = when (i) { 0 -> Icons.heart; pageOf("media") -> Icons.note; pageOf("connectivity") -> Icons.antenna; else -> null }
             Box(Modifier.align(Alignment.TopCenter).offset(y = (i * pitch).dp).size(d.dp)
