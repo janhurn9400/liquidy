@@ -663,7 +663,7 @@ private fun MenuCard(menu: CcMenu, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(none, null, onClick = onClose),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(DesignTokens.ccCorner.dp)
-        androidx.compose.foundation.layout.Column(Modifier.width(MENU_W.dp).clip(shape).background(MENU_FILL)) {
+        androidx.compose.foundation.layout.Column(Modifier.width(MENU_W.dp).clip(shape).background(MENU_FILL).drawWithContent { drawContent(); drawGlassRim(shape) }) {
             BasicText(menu.title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f)))
             menu.rows.forEach { row ->

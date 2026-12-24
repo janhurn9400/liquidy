@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.glass.drawGlassRim
+import androidx.compose.ui.graphics.drawOutline
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1337,13 +1339,19 @@ private class BandShape(private val above: List<androidx.compose.ui.geometry.Rec
     }
 }
 
+/** The list headers' round buttons: a faint glass fill with the same edge as the rest of our glass. */
+private fun Modifier.glassChip(): Modifier = drawBehind {
+    drawOutline(CircleShape.createOutline(size, layoutDirection, this), Color.White.copy(alpha = HEADER_FILL))
+    drawGlassRim(CircleShape)
+}
+
 /** × that turns into a "Clear" capsule on the first tap and clears on the second (the original's list headers). */
 @Composable
 private fun ClearButton(onClear: () -> Unit) {
     var armed by remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(CLEAR_ARM_MS); armed = false } }
     val h = NcLayout.headerButton.value.dp
-    Box(Modifier.height(h).widthIn(min = h).clip(CircleShape).background(Color.White.copy(alpha = HEADER_FILL)).border(1.dp, Color.White.copy(alpha = HEADER_RIM), CircleShape)
+    Box(Modifier.height(h).widthIn(min = h).clip(CircleShape).glassChip()
         .animateContentSize(Motion.ncStack.spec<androidx.compose.ui.unit.IntSize>())
         .pointerInput(Unit) { detectTapGestures { if (armed) { armed = false; onClear() } else armed = true } },
         contentAlignment = Alignment.Center) {
@@ -1380,7 +1388,7 @@ private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onC
         androidx.compose.foundation.text.BasicText(app, Modifier.weight(1f),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = NcLayout.header.value.sp, color = Color.White),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.height(h).clip(CircleShape).background(Color.White.copy(alpha = HEADER_FILL)).border(1.dp, Color.White.copy(alpha = HEADER_RIM), CircleShape)
+        Row(Modifier.height(h).clip(CircleShape).glassChip()
             .pointerInput(Unit) { detectTapGestures { onLess() } }.padding(start = 12.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(14.dp, 9.dp)) {   // chevron down
@@ -1726,10 +1734,9 @@ private fun LockButton(modifier: Modifier, on: Boolean, editing: Boolean = false
         }
         .drawBehind {
             val r = size.minDimension / 2
-            // clear glass: faint fill, light rim brighter at the top, white when on
+            // clear glass: faint fill and our glass edge, white when on
             drawCircle(if (on) Color.White else Color.White.copy(alpha = BUTTON_FILL + BUTTON_PRESS_FILL * press.value), r)
-            if (!on) drawCircle(Brush.verticalGradient(0f to Color.White.copy(alpha = BUTTON_RIM), 0.5f to Color.White.copy(alpha = BUTTON_RIM * 0.25f),
-                1f to Color.White.copy(alpha = BUTTON_RIM * 0.6f)), r - 0.6f * density, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * density))
+            if (!on) drawGlassRim(CircleShape)
         }) {
         Canvas(Modifier.fillMaxSize().glassPullContent { pull }.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
             glyph(if (on) Color.Black else Color.White)
@@ -1763,7 +1770,6 @@ private const val BODY_ALPHA = 0.92f
 private const val TIME_ALPHA = 0.6f
 private const val PILL_FILL = 0.18f
 private const val HEADER_FILL = 0.1f    // × / Show less: lighter glass than around it [MEASURED] +20…25 levels (screenshot + recording 12-01)
-private const val HEADER_RIM = 0.16f    // …with a faint light rim
 private const val SHOW_LESS_SP = 13f
 private const val EDGE_STEP = 78f        // pt per peek step at the edge (a card + gap, recording 12-01 #2)
 private const val PEEK_TAKEOVER = 0.85f // fold progress from which the static peeks fade in under the folding cards
@@ -1783,7 +1789,6 @@ private val COUNT_INK = Color(0xFF3A3A3C)
 private const val PEEK_DARKER = 0.08f
 private const val BUTTON_FILL = 0.12f
 private const val BUTTON_PRESS_FILL = 0.18f
-private const val BUTTON_RIM = 0.55f
 private const val BADGE_SHARE = 0.42f
 private const val ICON_CORNER = 0.225f
 private val SEND_BLUE = Color(0xFF0A84FF)
