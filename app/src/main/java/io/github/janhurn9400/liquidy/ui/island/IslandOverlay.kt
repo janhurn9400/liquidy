@@ -152,7 +152,14 @@ object IslandOverlay {
 
     /** What may stand in the island right now: not the app in front, it shows that itself. */
     private fun running() = LiveActivities.onIsland.filter { StatusOverlay.atHome || it.pkg != StatusOverlay.frontApp }
-    private fun activities() = running().filter { it.key !in away }
+    /** How far swipes across the island have moved on through the activities (iPhone User Guide, "Dynamic Island"). */
+    private var turn by mutableStateOf(0)
+    private fun activities(): List<LiveActivities.Activity> {
+        val list = running().filter { it.key !in away }
+        if (list.size < 2) return list
+        val first = Math.floorMod(turn, list.size)
+        return list.drop(first) + list.take(first)
+    }
 
     private fun wanted() = enabled && StatusOverlay.phone && !StatusOverlay.screenLocked && !StatusOverlay.shadeOpen && !covered &&
         (running().isNotEmpty() || SystemNotices.current != null)
@@ -389,7 +396,11 @@ object IslandOverlay {
                             LiveActivities.open(this@IslandOverlay.host ?: return@awaitEachGesture, target)
                         }
                         isOpen -> if (moved.y < -slop || inwards > 0f) expandedKey = null
-                        abs(moved.x) > abs(moved.y) -> if (inwards > 0f) away = away + list().map { it.key } else away = emptySet()
+                        abs(moved.x) > abs(moved.y) -> when {
+                            away.isNotEmpty() && inwards <= 0f -> away = emptySet()
+                            list().size > 1 -> turn += if (moved.x < 0f) 1 else -1
+                            inwards > 0f -> away = away + list().map { it.key }
+                        }
                     }
                 }
             }

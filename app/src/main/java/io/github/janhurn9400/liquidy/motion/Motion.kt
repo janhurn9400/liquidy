@@ -396,6 +396,9 @@ object Motion {
     // M-CC-PRESS — modules grow a little under the finger (glass lift). [ESTIMATED]
     val ccPressScale = tunable("M-CC-PRESS.scale", "Module grows while pressed", "Control Center", 1.1f, 1f, 1.2f, "×")
     val ccPress = iosSpring("M-CC-PRESS", "Module press", response = 0.22f, dampingFraction = 0.7f)
+    // the glow of a touched tile reaches its neighbours (WWDC25 session 219); reach and strength [ESTIMATED]
+    val ccGlowReach = tunable("M-CC-PRESS.reach", "Glow reaches neighbours", "Control Center", 110f, 0f, 250f, "pt")
+    val ccGlowSpread = tunable("M-CC-PRESS.spread", "Glow on neighbours (× own)", "Control Center", 0.5f, 0f, 1f, "×")
     val ccLongPress = tunable("M-CC-PRESS.long", "Long press expands after", "Control Center", 380f, 150f, 900f, "ms") // [ESTIMATED]
 
     // M-SWIPE — swipe to delete [MEASURED user's iPhone 11-26, Messages @ 30 fps]: past the full-swipe point the red capsule

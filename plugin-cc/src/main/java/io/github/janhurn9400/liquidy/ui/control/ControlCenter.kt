@@ -332,6 +332,7 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
         if (!editing) return
         editing = false
         closeGallery()
+        layoutStore?.dropEmptyGroups()
         scope.launch { edit.animateTo(0f, Motion.ccEdit.spec()) }
     }
 
@@ -496,7 +497,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         }
     }
     // One blurred picture of what is behind, taken as the panel appears: the glass of the tiles refracts it
-    var still by remember { androidx.compose.runtime.mutableStateOf<CcStill?>(null) }
+    var still by remember { androidx.compose.runtime.mutableStateOf<GlassStill?>(null) }
     val stillLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val stillDensity = androidx.compose.ui.platform.LocalDensity.current
     val stillDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -505,10 +506,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         if (!visible || drawBackdrop == null) { still = null; GlassStill.release(); return@LaunchedEffect }
         still = runCatching {
             stillLayer.record(stillDensity, stillDirection, androidx.compose.ui.unit.IntSize(screenW.toInt(), screenH.toInt())) { drawBackdrop() }
-            val snapshot = stillLayer.toImageBitmap()
-            val picture = GlassStill.of(snapshot, DesignTokens.ccBlur.value * density)
-            val light = picture.brightness()
-            CcStill(picture, maxOf(DesignTokens.ccDim.value, 1f - DesignTokens.ccMaxBackground.value / light.coerceAtLeast(0.01f)))
+            GlassStill.of(stillLayer.toImageBitmap(), DesignTokens.ccBlur.value * density)
         }.getOrNull()
     }
     val gridNow by rememberUpdatedState(grid)
@@ -517,7 +515,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = p() }
-            .drawBehind { drawRect(Color.Black.copy(alpha = still?.dim ?: DesignTokens.ccDim.value)) }
+            .background(Color.Black.copy(alpha = DesignTokens.ccDim.value))
             // empty area: tap closes (or shrinks a big module), a drag follows the finger (up closes)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -587,7 +585,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                 }
             }
     )
-    androidx.compose.runtime.CompositionLocalProvider(LocalCcStill provides still) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalCcStill provides still, LocalCcTouch provides remember { CcTouch() }) {
     // the finger drives the background and the chrome (status row, + / power) …
     Box(Modifier.fillMaxSize().graphicsLayer {
         alpha = p() * (1f - e().coerceIn(0f, 1f)) * (1f - model.edit.value.coerceIn(0f, 1f))
@@ -627,7 +625,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         model.expanded?.let { m -> Expanded(context, model, m, grid, density) }
     }
     }
-    if (model.pageCount > 1) PageDots(model, grid, density) { model.reveal.value * (1f - e().coerceIn(0f, 1f)) }
+    if (model.pageCount > 1 || model.editing) PageDots(model, grid, density) { model.reveal.value * (1f - e().coerceIn(0f, 1f)) }
     // Duo: the status column below the camera turns into the Control Center's (battery ring, Wi-Fi, carrier) and back
     if (duo) {
         val info by io.github.janhurn9400.liquidy.data.rememberStatusInfo()
@@ -781,6 +779,7 @@ private fun Modules(context: Context, model: ControlCenterModel, g: CcGrid, dens
         }
     }
     for (it in items) {
+        if (io.github.janhurn9400.liquidy.data.CcLayoutStore.isBreak(it.id)) continue
         val (col, row) = pos[it.id] ?: continue
         val target = g.slot(col, row, it.w, it.h)
         g.placed[it.id] = target
@@ -1119,7 +1118,9 @@ private fun EditOverlay(model: ControlCenterModel, store: io.github.janhurn9400.
 private fun PageDots(model: ControlCenterModel, g: CcGrid, density: Float, alpha: () -> Float) {
     val n = model.pageCount
     val d = CcLayout.PAGE_DOT; val pitch = CcLayout.PAGE_DOT_PITCH
-    val h = (n - 1) * pitch + d
+    // while editing, a little circle below the icons starts a new group (iPhone User Guide)
+    val spots = if (model.editing) n + 1 else n
+    val h = (spots - 1) * pitch + d
     val x = g.left + g.width + CcLayout.PAGE_DOTS_OUT
     val y = g.top + g.pageH / 2 - h / 2
     // like the original: a heart marks the first page, a note the big player's page, an antenna the connectivity page
@@ -1150,6 +1151,15 @@ private fun PageDots(model: ControlCenterModel, g: CcGrid, density: Float, alpha
                 }
                 .pointerInput(i) { detectTapGestures { model.pageTo(i) } })
         }
+        if (model.editing) Box(Modifier.align(Alignment.TopCenter).offset(y = (n * pitch).dp).size(d.dp)
+            .drawBehind { drawCircle(Color.White, size.minDimension / 2 - 0.75f * density, style = Stroke(1.5f * density)) }
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    store.addBreak()
+                    model.pageCount = io.github.janhurn9400.liquidy.data.CcLayoutStore.pages(store.items.toList(), g.rows)
+                    model.pageTo(model.pageCount - 1)
+                }
+            })
     }
 }
 
@@ -1722,18 +1732,23 @@ private fun Modifier.ccGlass(shape: Shape, fill: Color = Color.White.copy(alpha 
 }
 
 /** What the panel's glass refracts; null = no picture yet (or a secure window): flat fill. */
-private val LocalCcStill = androidx.compose.runtime.compositionLocalOf<CcStill?> { null }
+/** The tile under the finger, so that its glow can spill onto the glass around it (WWDC25 session 219). */
+private class CcTouch {
+    var pull by mutableStateOf<io.github.janhurn9400.liquidy.glass.GlassPull?>(null)
+    var coords: androidx.compose.ui.layout.LayoutCoordinates? = null
+}
 
-/** The picture behind the panel and how far it is dimmed (more over light ones). */
-private class CcStill(val picture: GlassStill, val dim: Float)
+private val LocalCcTouch = androidx.compose.runtime.compositionLocalOf<CcTouch?> { null }
+
+private val LocalCcStill = androidx.compose.runtime.compositionLocalOf<GlassStill?> { null }
 
 /** A tile's surface: the folders' glass for the faint white tiles, the plain [fill] for switched-on and coloured ones. */
-private fun DrawScope.drawCcSurface(pane: GlassPane, still: CcStill?, shape: Shape, fill: Color) {
+private fun DrawScope.drawCcSurface(pane: GlassPane, still: GlassStill?, shape: Shape, fill: Color) {
     val outline = shape.createOutline(size, layoutDirection, this)
     val faint = fill.alpha < 0.5f && fill.red == 1f && fill.green == 1f && fill.blue == 1f
     val radius = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
     val glass = faint && still != null &&
-        pane.draw(this, still.picture, outline, minOf(radius, size.minDimension / 2f), still.dim, fill.alpha)
+        pane.draw(this, still, outline, minOf(radius, size.minDimension / 2f), DesignTokens.ccDim.value, fill.alpha)
     if (!glass) drawOutline(outline, fill)
     drawGlassRim(shape, if (glass) 0f else DesignTokens.glassRimHighlight.value)
 }
@@ -1765,9 +1780,12 @@ private fun Modifier.ccGlassPress(shape: Shape, fill: Color = Color.White.copy(a
     val tap = rememberUpdatedState(onTap); val long = rememberUpdatedState(onLong)
     val still = LocalCcStill.current
     val pane = remember { GlassPane() }
+    val touch = LocalCcTouch.current
+    val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     return this
+        .pointerInput(touch) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false); touch?.pull = pull; touch?.coords = place[0] } }
         .composedPress(s, pull, tap, long, grow = true, stretch = true)
-        .onGloballyPositioned { pane.track(it) }
+        .onGloballyPositioned { pane.track(it); place[0] = it }
         // the element (with its icon) stretches only along x/y …
         .graphicsLayer {
             val st = pull.stretch(density) ?: return@graphicsLayer
@@ -1786,6 +1804,15 @@ private fun Modifier.ccGlassPress(shape: Shape, fill: Color = Color.White.copy(a
                 if (plain) drawOutline(shape.createOutline(size, layoutDirection, this), fill)
                 else drawCcSurface(pane, still, shape, fill)
                 drawGlassGlow(pull, shape)
+                // a neighbour is being touched: its light reaches over
+                val other = touch?.pull
+                val from = touch?.coords
+                val here = place[0]
+                if (other != null && other !== pull && from?.isAttached == true && here?.isAttached == true && other.glow.value > 0.001f) {
+                    val light = Color.White.copy(alpha = Motion.glassGlowAlpha.value * Motion.ccGlowSpread.value * other.glow.value)
+                    drawOutline(shape.createOutline(size, layoutDirection, this), Brush.radialGradient(listOf(light, Color.Transparent),
+                        here.localPositionOf(from, other.touch), Motion.ccGlowReach.value.dp.toPx()))
+                }
             }
         }
         .clip(shape)
