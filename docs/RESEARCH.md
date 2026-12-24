@@ -217,7 +217,8 @@ Done by measurement: model/dimensions ✔ · pill exists in iOS 27 ✔ · tap fe
 
 Still open:
 - [ ] iOS 27 extra-large widgets: a screenshot of Weather "Forecast", Calendar "List" and Reminders "List" at 4 × 6 (ours are [ESTIMATED]); where do the icons go when a widget on a full page is made extra large?
-- [ ] iOS 27 compact clock: is the time left or right of the date (ours: right), the gap between them (T-NC.compactGap), and does it glide or jump when toggled?
+- [ ] iOS 27 compact clock: does it glide or jump when toggled? (Order and gap are settled: the time is **left** of the
+  date, about 20 pt apart [MEASURED], review video 1:32.)
 - [ ] iPhone **17 Pro** or **16 Pro**? (dimensions identical — documentation only)
 - [ ] Tap an icon and **drag the finger away** (without launching the app): does the darkening fade back softly or jump?
 - [ ] How long do you have to press an icon / empty area for edit mode? (feel: ~0.5 s or ~1 s?)
