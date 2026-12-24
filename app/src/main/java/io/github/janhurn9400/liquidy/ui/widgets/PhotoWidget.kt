@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -14,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,10 +50,11 @@ internal fun PhotoWidget(modifier: Modifier, album: String? = null) {
         // State cached per widget instance: copies (context menu, dragging, flight) start with the finished photo
         // instead of empty — before, the "no access" hint flashed there for one frame (user 10-15)
         val cacheKey = "$album|$px"
-        val state by produceState(PhotoCache[cacheKey] ?: PhotoState.Loading, px, album) {
+        var state by remember(px, album) { mutableStateOf(PhotoCache[cacheKey] ?: PhotoState.Loading) }
+        LaunchedWhileStarted(px, album) {
             while (true) {
                 val loaded = withContext(Dispatchers.IO) { loadPhoto(context, px, System.currentTimeMillis() / HOUR_MS, album) }
-                if (loaded !is PhotoState.Loading) { PhotoCache[cacheKey] = loaded; value = loaded }
+                if (loaded !is PhotoState.Loading) { PhotoCache[cacheKey] = loaded; state = loaded }
                 delay(HOUR_MS - System.currentTimeMillis() % HOUR_MS)
             }
         }

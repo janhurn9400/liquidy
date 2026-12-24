@@ -108,8 +108,10 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
             return@Box
         }
         val context = androidx.compose.ui.platform.LocalContext.current
-        val more = io.github.janhurn9400.liquidy.data.AppSearch.moreApps
-        val items = model.searchSuggestions(if (more) COLUMNS * 2 else COLUMNS)
+        val rows = io.github.janhurn9400.liquidy.data.AppSearch.suggestionRows
+        if (rows == 0) return@Box // the user wants no suggestions
+        val more = rows > 1
+        val items = model.searchSuggestions(COLUMNS * rows)
 
         // Suggestions block as ONE layer; its height covers header + card, so blur/offset don't clip anything
         Box(
@@ -131,7 +133,7 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
                 modifier = Modifier.weight(1f),
             )
             BasicText(stringResource(if (more) R.string.show_less else R.string.show_more), style = headerStyle(),
-                modifier = Modifier.clickable(noRipple, null) { io.github.janhurn9400.liquidy.data.AppSearch.setMoreApps(context, !more) })
+                modifier = Modifier.clickable(noRipple, null) { io.github.janhurn9400.liquidy.data.AppSearch.setSuggestionRows(context, if (more) 1 else 2) })
         }
 
         // card

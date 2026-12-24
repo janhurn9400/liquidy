@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun MusicWidget(cols: Int, modifier: Modifier) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { while (true) { SystemControls.refreshMedia(context); delay(L.refreshMs) } }
+    LaunchedWhileStarted { while (true) { SystemControls.refreshMedia(context); delay(L.refreshMs) } }
     val m by SystemControls.media
     val title = m?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.widget_music_idle)
     val art: @Composable (Float) -> Unit = { side ->

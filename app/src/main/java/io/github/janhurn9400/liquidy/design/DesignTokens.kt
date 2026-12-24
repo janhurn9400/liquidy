@@ -482,6 +482,28 @@ object AboutLayout {
 }
 
 object CcLayout {
+    // timer panel (RESEARCH "Timer ruler and large connectivity"), measured on a filmed phone, ±2 pt
+    const val TIMER_SIDE = 11f        // gap to the screen edges, like the expanded island
+    const val TIMER_MAX_W = 408f
+    const val TIMER_H = 158f
+    const val TIMER_CORNER = 44f
+    const val TIMER_NUMBERS_Y = 43f   // centre of the minute numbers
+    const val TIMER_TICKS_TOP = 57f
+    const val TIMER_TICKS_H = 29f
+    const val TIMER_TICK_W = 3.5f
+    const val TIMER_PITCH = 8.8f      // one minute
+    const val TIMER_POINTER_Y = 92f
+    const val TIMER_POINTER = 10f
+    const val TIMER_ROW_Y = 122f      // centre of "Start Timer" and the time
+    const val TIMER_INSET = 25f
+    const val TIMER_BUTTON_H = 36f
+    const val TIMER_TIME_SP = 38f
+    const val TIMER_DEFAULT = 15      // minutes on first opening
+    const val TIMER_MAX = 180         // [ESTIMATED]
+    // connectivity at 4 × 4: two columns of four capsules
+    const val WIDE_PAD = 10f
+    const val WIDE_GAP = 8f
+    const val WIDE_ICON = 36f
     // page springs (page + per-row followers, in pages) settle below this: ≈ 0.25 pt on a 490 pt page, not visible
     const val PAGE_SETTLE = 0.0005f
     // compact connectivity: four small circles in the bottom-right quarter
@@ -831,6 +853,11 @@ object VolLayout {
  * (393 × 852 pt screens, fetched 2026-12-23); the rest [ESTIMATED] until compared with a recording.
  */
 object IslandLayout {
+    // Banner arriving (RESEARCH "Banner arrival", M-BANNER.appear): size it starts at, point it grows from, blur it sharpens from
+    const val BANNER_FROM = 0.2f       // [MEASURED]
+    const val BANNER_PIVOT_X = 0.09f   // [MEASURED] share of the width; vertically it grows from the middle
+    const val BANNER_BLUR = 12f        // [ESTIMATED]
+
     val top = tunable("T-ISLAND.top", "Island: top (no camera in the middle)", "Dynamic Island", 11f, 0f, 40f, "pt")
     val height = tunable("T-ISLAND.h", "Island: height", "Dynamic Island", 36.67f, 24f, 60f, "pt")           // [SOURCED]
     val idle = tunable("T-ISLAND.idle", "Island: width without activity", "Dynamic Island", 126f, 30f, 200f, "pt")

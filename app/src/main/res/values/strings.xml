@@ -661,4 +661,12 @@
     <string name="widget_contacts_desc">Your favourite people.</string>
     <string name="widget_contacts_empty">Star contacts to see them here</string>
     <string name="widget_contacts_permission">Tap to allow access to contacts</string>
+    <string name="undo_move_title">Undo Move</string>
+    <string name="redo_move_title">Redo Move</string>
+    <string name="undo">Undo</string>
+    <string name="cc_timer_start">Start Timer</string>
+    <string name="settings_search_before">Before Searching</string>
+    <string name="settings_search_four">Suggest 4 Apps</string>
+    <string name="settings_search_eight">Suggest 8 Apps</string>
+    <string name="settings_search_none">Don’t Suggest</string>
 </resources>

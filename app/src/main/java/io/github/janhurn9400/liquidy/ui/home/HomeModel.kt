@@ -1127,7 +1127,38 @@ class HomeModel(
         save()
     }
 
-    private fun save() = store.save(SavedLayout(pages, dock, folders, hidden, widgets, today, hiddenPages, focus))
+    private fun save() {
+        if (editing) history.record(snapshot())
+        store.save(SavedLayout(pages, dock, folders, hidden, widgets, today, hiddenPages, focus))
+    }
+
+    // ── Undo / redo of moves (shake while editing) ─────────────────────
+    private data class Snapshot(val pages: List<List<String>>, val dock: List<String>, val folders: Map<String, SavedFolder>,
+                                val widgets: Map<String, WidgetSpec>)
+
+    private val history = LayoutHistory<Snapshot> { s ->
+        (s.pages.flatten() + s.dock).flatMap { s.folders[it]?.apps ?: listOf(it) }.filterNot(GridPlacement::isGap).sorted() to s.widgets
+    }
+    private fun snapshot() = Snapshot(pages, dock, folders, widgets)
+
+    /** The shake dialog is up. */
+    var undoAsked by mutableStateOf(false)
+    val canUndo get() = history.canUndo
+    val canRedo get() = history.canRedo
+
+    fun shaken() {
+        if (editing && drag == null && pendingRemoval == null && (canUndo || canRedo)) { undoAsked = true; haptic() }
+    }
+
+    fun undoMove() = restore(history.undo())
+    fun redoMove() = restore(history.redo())
+
+    private fun restore(s: Snapshot?) {
+        undoAsked = false
+        if (s == null) return
+        pages = s.pages; dock = s.dock; folders = s.folders
+        save()
+    }
 
     // ── Edit mode ──────────────────────────────────────────────────────
     /** Haptic tick (set from HomeScreen, needs a View); checks itself whether haptics are on. */
@@ -1137,6 +1168,7 @@ class HomeModel(
         if (editing) return
         stackSuggestion.keys.toList().forEach(::dropSuggestion)
         editing = true
+        history.start(snapshot())
         haptic() // iOS: noticeable when jiggling starts
         scope.launch { jiggleAmount.snapTo(1f) } // [MEASURED] no fade-in
         scope.launch { badgeScale.animateTo(1f, Motion.badge.spec()) }
@@ -1154,6 +1186,8 @@ class HomeModel(
         if (!editing) return
         drag = null
         editing = false
+        undoAsked = false
+        history.clear()
         scope.launch { jiggleAmount.animateTo(0f, Motion.jiggleStop.spec()) }
         scope.launch { badgeScale.animateTo(0f, Motion.badge.spec()) }
         // Duo [MEASURED 19:06:29, 11.97 → 11.98 s]: buttons disappear in one frame

@@ -362,6 +362,10 @@ object Motion {
     val ccPageStretchAt = tunable("M-CC-PAGE-STRETCH.at", "Page change: full stretch at speed", "Control Center", 1500f, 200f, 5000f, "pt/s")
     val ccPageFlick = tunable("M-CC-PAGE.flick", "Page flick (pages/s)", "Control Center", 0.6f, 0.1f, 5f)
     // M-CC-RESIZE — modules move/grow to their new spot when the layout reflows [ESTIMATED] like M-REFLOW
+    // M-CC-TIMER — the timer ruler drops out at the top; let go, it coasts and settles on a whole minute [ESTIMATED]
+    val ccTimer = iosSpring("M-CC-TIMER", "Control Center timer panel opens / closes", response = 0.4f, dampingFraction = 0.85f)
+    val ccTimerSnap = iosSpring("M-CC-TIMER.snap", "Timer ruler settles on a minute", response = 0.45f, dampingFraction = 1f)
+    val ccTimerFling = tunable("M-CC-TIMER.fling", "Timer ruler: how far a flick coasts", "Control Center", 0.2f, 0f, 0.6f, "s")
     val ccReflow = iosSpring("M-CC-REFLOW", "Control Center modules reflow", response = 0.35f, dampingFraction = 0.85f)
     val ccCommit = tunable("M-CC.commit", "Opens from progress", "Control Center", 0.4f, 0.1f, 0.9f) // [ESTIMATED]
     val ccFlick = tunable("M-CC.flick", "Opens/closes from velocity", "Control Center", 300f, 50f, 1500f, "pt/s") // [ESTIMATED]
@@ -533,8 +537,9 @@ object Motion {
     val islandHold = tunable("M-ISLAND.hold", "Island – hold until it expands", "Dynamic Island", 350f, 100f, 1000f, "ms")
     val islandAlert = tunable("M-ISLAND.alert", "Island – stays expanded on its own", "Dynamic Island", 5000f, 1000f, 15000f, "ms")
     val islandNotice = tunable("M-ISLAND.notice", "Island – system message stays", "Dynamic Island", 2500f, 1000f, 8000f, "ms")
-    // M-BANNER — a notification drops in from the top, stays, goes back up [ESTIMATED]
-    val bannerIn = iosSpring("M-BANNER.in", "Banner – drops in", response = 0.5f, dampingFraction = 0.82f)
+    // M-BANNER — a notification zooms out of its left end, stays, goes up
+    val bannerAppear = iosSpring("M-BANNER.appear", "Banner – zooms in from the left", response = 0.4f, dampingFraction = 1f) // [MEASURED] iOS 27 video, 30 fps
+    val bannerIn = iosSpring("M-BANNER.in", "Banner – back into place after a drag", response = 0.5f, dampingFraction = 0.82f) // [ESTIMATED]
     val bannerOut = iosSpring("M-BANNER.out", "Banner – goes up", response = 0.35f, dampingFraction = 1f)
     val bannerStay = tunable("M-BANNER.stay", "Banner – stays", "Notifications", 5000f, 1000f, 15000f, "ms")
 }

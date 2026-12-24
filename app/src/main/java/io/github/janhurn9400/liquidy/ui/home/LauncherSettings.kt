@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.translate
@@ -114,7 +115,7 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
     LaunchedEffect(model.settingsClosing) { if (model.settingsClosing) { appear.animateTo(0f, Motion.wpeSheet.spec()); onClose() } }
     // Permissions/default app can change in Android's settings → re-read the status regularly
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
+    LaunchedWhileStarted { while (true) { tick++; delay(1000) } }
     val backdrop = rememberLayerBackdrop()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1367,6 +1368,20 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
                         verticalAlignment = Alignment.CenterVertically) {
                         BasicText(a?.label ?: stringResource(R.string.settings_search_ask_off), Modifier.weight(1f), style = LABEL)
                         if (chosen) Canvas(Modifier.size(15.dp)) {
+                            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+                            drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.37f, size.height * 0.88f), sw, StrokeCap.Round)
+                            drawLine(c, Offset(size.width * 0.37f, size.height * 0.88f), Offset(size.width * 0.95f, size.height * 0.12f), sw, StrokeCap.Round)
+                        }
+                    }
+                }
+            }
+            Section(stringResource(R.string.settings_search_before)) {
+                listOf(1 to R.string.settings_search_four, 2 to R.string.settings_search_eight, 0 to R.string.settings_search_none).forEachIndexed { i, (rows, label) ->
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().height(ROW_H.dp).clickable(noRipple, null) { search.setSuggestionRows(context, rows) }.padding(start = 20.dp, end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(stringResource(label), Modifier.weight(1f), style = LABEL)
+                        if (search.suggestionRows == rows) Canvas(Modifier.size(15.dp)) {
                             val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
                             drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.37f, size.height * 0.88f), sw, StrokeCap.Round)
                             drawLine(c, Offset(size.width * 0.37f, size.height * 0.88f), Offset(size.width * 0.95f, size.height * 0.12f), sw, StrokeCap.Round)

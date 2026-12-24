@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,7 +36,7 @@ private fun style(size: Float, colour: Color = Color.White, weight: FontWeight =
 @Composable
 internal fun NewsWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { while (true) { NewsRepository.refresh(context); delay(L.checkMs) } }
+    LaunchedWhileStarted { while (true) { NewsRepository.refresh(context); delay(L.checkMs) } }
     NewsContent(NewsRepository.stories, cols, rows, modifier)
 }
 

@@ -159,7 +159,9 @@ class MainActivity : ComponentActivity() {
                         homeModel.openCategory != null -> homeModel.closeCategory()
                         homeModel.libListActive -> homeModel.closeLibList()
                         homeModel.editing -> homeModel.exitEdit()
-                        else -> pager.animateTo(0)
+                        // in its own coroutine: a touch that stops the spring cancels it, which would otherwise end this
+                        // collector and leave the Home button doing nothing until the launcher restarts
+                        else -> launch { pager.animateTo(0) }
                     }
                 }
             }

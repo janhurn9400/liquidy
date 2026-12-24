@@ -1,5 +1,8 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.ui.text.drawText
 import android.Manifest
 import android.content.Context
@@ -224,7 +227,8 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
 @Composable
 private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.data.WorldClock.City? = null) {
     val zone = city?.zoneId ?: java.time.ZoneId.systemDefault()
-    val now by produceState(LocalTime.now(zone), zone) { while (true) { value = LocalTime.now(zone); delay(1000L - System.currentTimeMillis() % 1000) } }
+    var now by remember(zone) { mutableStateOf(LocalTime.now(zone)) }
+    LaunchedWhileStarted(zone) { while (true) { now = LocalTime.now(zone); delay(1000L - System.currentTimeMillis() % 1000) } }
     val night = city != null && (now.hour < CLOCK_DAY_FROM || now.hour >= CLOCK_NIGHT_FROM)
     val tinted = LocalWidgetTinted.current
     val dark = night || tinted
@@ -429,7 +433,8 @@ private object ContentUrisCompat {
 @Composable
 private fun BatteryWidget(modifier: Modifier) {
     val context = LocalContext.current
-    val level by produceState(batteryLevel(context)) { while (true) { value = batteryLevel(context); delay(60_000) } }
+    var level by remember { mutableStateOf(batteryLevel(context)) }
+    LaunchedWhileStarted { while (true) { level = batteryLevel(context); delay(60_000) } }
     Box(modifier, contentAlignment = Alignment.Center) {
         // Tinted glass like iOS "Batteries" (recording8 12.5 s: inside ≈ 35 % of the background brightness, colour stays)
         if (LocalWidgetTinted.current) Unit // tinted: the glass behind comes from IosWidget
@@ -453,8 +458,9 @@ private fun BatteryWidget(modifier: Modifier) {
 @Composable
 private fun ScreenTimeWidget(cols: Int, modifier: Modifier) {
     val context = LocalContext.current
-    val day by produceState<io.github.janhurn9400.liquidy.data.ScreenTime.Day?>(null) {
-        while (true) { value = withContext(Dispatchers.Default) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) }; delay(60_000) }
+    var day by remember { mutableStateOf<io.github.janhurn9400.liquidy.data.ScreenTime.Day?>(null) }
+    LaunchedWhileStarted {
+        while (true) { day = withContext(Dispatchers.Default) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) }; delay(60_000) }
     }
     val tinted = LocalWidgetTinted.current
     val ink = if (tinted) Color.White else Color.Black
