@@ -302,11 +302,12 @@ object DesignTokens {
     val ctxText = Color(0xFFFDFAFB)
 
     // ── Delete dialog (T-ALERT) [ESTIMATED] iOS 26/27 alert style ─────────────────────
-    val alertWidth = dpToken("T-ALERT.w", "Dialog width", "Dialog", 300f, 240f, 360f)
+    // width, padding, button height and gap measured on the filmed shake alert (RESEARCH "Shake alert"), ±4 pt
+    val alertWidth = dpToken("T-ALERT.w", "Dialog width", "Dialog", 270f, 240f, 360f)
     val alertCorner = dpToken("T-ALERT.r", "Dialog corner radius", "Dialog", 34f, 10f, 50f)
-    val alertPadding = dpToken("T-ALERT.pad", "Dialog padding", "Dialog", 20f, 8f, 32f)
-    val alertButtonHeight = dpToken("T-ALERT.btnH", "Dialog button height", "Dialog", 48f, 36f, 60f)
-    val alertButtonGap = dpToken("T-ALERT.gap", "Dialog button gap", "Dialog", 8f, 0f, 16f)
+    val alertPadding = dpToken("T-ALERT.pad", "Dialog padding", "Dialog", 14f, 8f, 32f)
+    val alertButtonHeight = dpToken("T-ALERT.btnH", "Dialog button height", "Dialog", 42f, 36f, 60f)
+    val alertButtonGap = dpToken("T-ALERT.gap", "Dialog button gap", "Dialog", 7f, 0f, 16f)
     val alertTitleSize = tunable("T-ALERT.title", "Dialog title size", "Dialog", 17f, 12f, 22f, "sp")
     val alertBodySize = tunable("T-ALERT.body", "Dialog text size", "Dialog", 14f, 10f, 18f, "sp")
     val alertScrim = tunable("T-ALERT.scrim", "Dialog dimming", "Dialog", 0.2f, 0f, 0.6f)
