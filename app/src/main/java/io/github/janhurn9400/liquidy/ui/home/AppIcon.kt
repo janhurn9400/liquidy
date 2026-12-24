@@ -151,11 +151,8 @@ fun StyledIcon(
         when (style) {
             io.github.janhurn9400.liquidy.design.IconStyle.Default -> { black = tokens.glassTint.value; white = tokens.glassWhiteTint.value; wash = null }
             io.github.janhurn9400.liquidy.design.IconStyle.Dark -> { black = tokens.GLASS_ICON_DARK; white = 0f; wash = null }
-            io.github.janhurn9400.liquidy.design.IconStyle.Clear -> {
-                black = if (dark) tokens.ICON_CLEAR_DARK_TINT else tokens.glassTint.value
-                white = if (dark) tokens.glassWhiteTint.value else tokens.CLEAR_LIGHT_TINT
-                wash = null
-            }
+            // Clear is exactly the folder's glass: no extra tint
+            io.github.janhurn9400.liquidy.design.IconStyle.Clear -> { black = tokens.glassTint.value; white = tokens.glassWhiteTint.value; wash = null }
             else -> {
                 black = tokens.glassTint.value; white = 0f
                 wash = androidx.compose.ui.graphics.Brush.verticalGradient(

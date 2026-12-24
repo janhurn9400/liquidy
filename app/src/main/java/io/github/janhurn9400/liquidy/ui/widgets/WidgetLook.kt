@@ -34,24 +34,20 @@ internal fun widgetInk(look: WidgetLook): Color = when (look) {
 }
 
 /**
- * The background of every widget: the folder's glass, a bit darker and frosted so text stays readable, adjusted per
+ * The background of every widget: the folder's glass, as clear as the folders, adjusted per
  * style like the icons'. Draws nothing where there is no wallpaper (StandBy is black).
  */
 @Composable
 internal fun WidgetGlassPlate(look: WidgetLook, modifier: Modifier) {
     if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current == null) return
-    val extra = when (look) {
-        WidgetLook.Dark -> DesignTokens.GLASS_ICON_DARK
-        WidgetLook.Clear -> if (IconAppearance.dark) DesignTokens.ICON_CLEAR_DARK_TINT else 0f
-        else -> DesignTokens.GLASS_WIDGET_BLACK
-    }
+    // the folder's glass (same blur and tint); only the Dark style is darker
+    val black = if (look == WidgetLook.Dark) DesignTokens.GLASS_ICON_DARK else DesignTokens.glassTint.value
     val shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.widgetCorner.dp)
     Box(modifier) {
         io.github.janhurn9400.liquidy.glass.LiquidGlass(
-            shape = shape, modifier = Modifier.fillMaxSize(), blur = DesignTokens.WIDGET_STYLE_BLUR.dp, onWallpaper = true,
+            shape = shape, modifier = Modifier.fillMaxSize(), onWallpaper = true,
             rimAlpha = 0f, // the widget draws its own edge
-            blackTint = extra,
-            whiteTint = if (look == WidgetLook.Clear && !IconAppearance.dark) DesignTokens.CLEAR_LIGHT_TINT else DesignTokens.glassWhiteTint.value,
+            blackTint = black,
         )
         val wash = when (look) {
             WidgetLook.TintedDark -> IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S).copy(alpha = DesignTokens.TINT_GLASS_BOTTOM)
