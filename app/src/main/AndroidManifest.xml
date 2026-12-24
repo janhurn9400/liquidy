@@ -76,6 +76,9 @@
     <uses-permission android:name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Video wallpaper (our own live wallpaper) -->
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+
     <application
         android:label="Liquidy"
         android:icon="@mipmap/ic_launcher"
@@ -180,5 +183,17 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".data.VideoWallpaperService"
+            android:exported="true"
+            android:label="@string/video_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/video_wallpaper" />
+        </service>
     </application>
 </manifest>

@@ -94,6 +94,7 @@ import io.github.janhurn9400.liquidy.ui.welcome.GlassBackButton
 import io.github.janhurn9400.liquidy.ui.welcome.GlassToggle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -342,10 +343,12 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                 }
             }
             Category.Appearance -> {
-                Section(stringResource(R.string.settings_sec_icons_wallpaper)) {
+                Section(stringResource(R.string.settings_sec_icons_wallpaper), footer = stringResource(R.string.video_wallpaper_footer)) {
                     LinkRow(stringResource(R.string.settings_icons)) { model.closeSettings(); model.openCustomise() }
                     Divider()
                     LinkRow(stringResource(R.string.edit_wallpaper)) { model.closeSettings(); model.wallpaperEditorOpen = true }
+                    Divider()
+                    VideoWallpaperRow(tick)
                     Divider()
                     // Align Glass: only for a readable still wallpaper (a live wallpaper can't be refracted anyway)
                     if (io.github.janhurn9400.liquidy.glass.SystemWallpaper.canRead()) {
@@ -1322,6 +1325,25 @@ private fun CheckRow(label: String, checked: Boolean, onClick: () -> Unit) {
             drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.38f, size.height * 0.92f), sw, StrokeCap.Round)
             drawLine(c, Offset(size.width * 0.38f, size.height * 0.92f), Offset(size.width * 0.95f, size.height * 0.08f), sw, StrokeCap.Round)
         }
+    }
+}
+
+/** Pick a video, then confirm it on Android's live wallpaper preview (Home Screen, or lock screen too). */
+@Composable
+private fun VideoWallpaperRow(tick: Int) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val video = io.github.janhurn9400.liquidy.data.VideoWallpaper
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            if (video.keep(context, uri)) video.openPreview(context)
+            else android.widget.Toast.makeText(context, R.string.video_wallpaper_failed, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    val active = remember(tick, video.version) { video.isActive(context) }
+    LinkRow(stringResource(R.string.video_wallpaper), if (active) stringResource(R.string.video_wallpaper_on) else null) {
+        pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
     }
 }
 

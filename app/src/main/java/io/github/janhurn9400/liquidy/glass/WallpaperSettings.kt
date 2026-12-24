@@ -48,6 +48,8 @@ data class WallpaperSettings(
 object WallpaperStore {
     /** Debug: test wallpaper set via adb → don't overwrite it with ours. */
     @Volatile var testSuppressSync = false
+    /** The user just chose a wallpaper in our editor: it may replace a live wallpaper. */
+    @Volatile var replaceLive = false
     private const val PREFS = "wallpaper"
 
     /**
@@ -65,10 +67,14 @@ object WallpaperStore {
         val key = "${s.hashCode()}@${bmp.width}x${bmp.height}:plain"
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val wm = android.app.WallpaperManager.getInstance(context)
+        // never end a live wallpaper on our own (app start, unfolding) — only when the user chooses a new one
+        SystemWallpaper.refreshLive(context)
+        if (SystemWallpaper.isLive && !replaceLive) return@withContext
         if (p.getString("systemSynced", null) == key && p.getInt("systemSyncedId", -1) == wm.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM)) return@withContext
         runCatching {
             val b = if (pair) shownAs(context, bmp.asAndroidBitmap()) else bmp.asAndroidBitmap()
             val id = wm.setBitmap(b, android.graphics.Rect(0, 0, b.width, b.height), true, android.app.WallpaperManager.FLAG_SYSTEM)
+            replaceLive = false
             p.edit().putString("systemSynced", key).putInt("systemSyncedId", id).apply()
         }.onFailure { android.util.Log.w("WallpaperStore", "System wallpaper not set", it) }
     }
