@@ -122,20 +122,26 @@ object IconGlass {
         drawImage(sheen(), dstSize = IntSize(size.width.toInt(), size.height.toInt()))
     }
 
-    /** A soft shadow of [motif]'s shape, a little below it: the motif floats above its plate. Same size as [motif]. */
+    /**
+     * A soft shadow of [motif]'s shape, a little below it: the motif floats above its plate. Same size as [motif].
+     * Alpha only (a quarter of the memory): it draws in the paint's colour, black by default.
+     */
     fun shadow(motif: Bitmap): Bitmap {
         val s = motif.width.toFloat()
         val at = IntArray(2)
         val soft = motif.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(s * DesignTokens.ICON_DEPTH_BLUR, BlurMaskFilter.Blur.NORMAL) }, at)
-        val out = Bitmap.createBitmap(motif.width, motif.height, Bitmap.Config.ARGB_8888)
+        val out = Bitmap.createBitmap(motif.width, motif.height, Bitmap.Config.ALPHA_8)
         Canvas(out).drawBitmap(soft, at[0].toFloat(), at[1] + s * DesignTokens.ICON_DEPTH_DROP,
             Paint().apply { color = android.graphics.Color.argb((DesignTokens.ICON_DEPTH_SHADOW * 255).toInt(), 0, 0, 0) })
         return out
     }
 
-    /** [motif] as a slab of glass: a little thinner towards the bottom (alpha only, so tinting it keeps the effect). */
+    /**
+     * [motif] as a slab of glass: a little thinner towards the bottom. Alpha only (a quarter of the memory), so it has
+     * no colour of its own: draw it with a tint.
+     */
     fun translucent(motif: Bitmap): Bitmap {
-        val out = motif.copy(Bitmap.Config.ARGB_8888, true)
+        val out = motif.extractAlpha() // same size, mutable, ALPHA_8
         val h = out.height.toFloat()
         val paint = Paint().apply {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
