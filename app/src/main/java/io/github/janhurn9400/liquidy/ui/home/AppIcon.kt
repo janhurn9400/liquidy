@@ -166,7 +166,7 @@ fun StyledIcon(
         IconPlate(wallpaper, glass, black, white, Modifier.matchParentSize())
         if (wash != null) Box(Modifier.matchParentSize().background(wash))
         // the symbol, floating above it
-        Image(layers.shadow, null, Modifier.matchParentSize())
+        Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
         val filter: androidx.compose.ui.graphics.ColorFilter?
         var symbol = layers.glyph
         when (style) {
@@ -244,6 +244,7 @@ private fun plateColour(icon: ImageBitmap, symbol: ImageBitmap): Color? =
     if (plateColours.containsKey(symbol)) plateColours[symbol] else plateColourForWhiteSymbol(icon, symbol).also { plateColours[symbol] = it }
 
 // Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
+private val SHADOW_BLACK = androidx.compose.ui.graphics.ColorFilter.tint(Color.Black) // the shadow bitmap is alpha only
 private val CLEAR_GLYPH_LIGHT = Color(0xF2FFFFFF)
 private val CLEAR_GLYPH_DARK = Color(0xD9FFFFFF)
 
