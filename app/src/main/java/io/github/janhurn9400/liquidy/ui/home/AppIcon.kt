@@ -172,7 +172,7 @@ fun StyledIcon(
         when (style) {
             // a white symbol takes the colour of the plate it came from, so the app is still told apart by colour
             io.github.janhurn9400.liquidy.design.IconStyle.Default, io.github.janhurn9400.liquidy.design.IconStyle.Dark ->
-                filter = remember(layers) { plateColourForWhiteSymbol(app.icon, layers.glyph) }?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) }
+                filter = remember(layers) { plateColour(app.icon, layers.glyph) }?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) }
             io.github.janhurn9400.liquidy.design.IconStyle.Clear -> {
                 symbol = layers.monoGlass
                 filter = androidx.compose.ui.graphics.ColorFilter.tint(if (dark) CLEAR_GLYPH_DARK else CLEAR_GLYPH_LIGHT)
@@ -236,6 +236,12 @@ private fun plateColourForWhiteSymbol(icon: ImageBitmap, symbol: ImageBitmap): C
 }
 
 private const val SAMPLES = 24
+
+/** [plateColourForWhiteSymbol] once per symbol, not again each time a page or list brings the icon back. Main thread. */
+private val plateColours = java.util.WeakHashMap<ImageBitmap, Color?>()
+
+private fun plateColour(icon: ImageBitmap, symbol: ImageBitmap): Color? =
+    if (plateColours.containsKey(symbol)) plateColours[symbol] else plateColourForWhiteSymbol(icon, symbol).also { plateColours[symbol] = it }
 
 // Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
 private val CLEAR_GLYPH_LIGHT = Color(0xF2FFFFFF)
