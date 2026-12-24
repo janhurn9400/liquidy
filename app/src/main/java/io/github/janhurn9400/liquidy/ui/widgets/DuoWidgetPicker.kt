@@ -326,6 +326,7 @@ private fun DetailSheet(
     val drag = remember { Animatable(0f) }
     val pager = rememberPagerState { entries.size }
     val e = entries[pager.currentPage.coerceIn(0, entries.lastIndex)]
+    val accent = addColour(e.iosType)
     val density = LocalDensity.current.density
     // Button: 448 pt below the sheet edge (Duo), kept above the bottom edge on short displays
     val buttonY = minOf(BUTTON_Y, screenH - top - BUTTON_H - BUTTON_BOTTOM)
@@ -390,7 +391,7 @@ private fun DetailSheet(
         }
         Box(
             Modifier.padding(top = buttonY.dp, start = BUTTON_SIDE.dp, end = BUTTON_SIDE.dp).fillMaxWidth().height(BUTTON_H.dp)
-                .clip(CircleShape).background(GREEN)
+                .clip(CircleShape).background(accent)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onAdd(e) },
             contentAlignment = Alignment.Center,
         ) {
@@ -398,8 +399,8 @@ private fun DetailSheet(
                 Canvas(Modifier.size(18.dp)) {
                     drawCircle(Color.White, size.width / 2)
                     val a = size.width * 0.27f; val sw = size.width * 0.12f
-                    drawLine(GREEN, center + Offset(-a, 0f), center + Offset(a, 0f), sw, StrokeCap.Round)
-                    drawLine(GREEN, center + Offset(0f, -a), center + Offset(0f, a), sw, StrokeCap.Round)
+                    drawLine(accent, center + Offset(-a, 0f), center + Offset(a, 0f), sw, StrokeCap.Round)
+                    drawLine(accent, center + Offset(0f, -a), center + Offset(0f, a), sw, StrokeCap.Round)
                 }
                 Spacer(Modifier.width(8.dp))
                 BasicText(stringResource(R.string.add_widget), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = Color.White))
@@ -472,3 +473,10 @@ private const val BACK_DIM = 0.13f
 private val GREY_TEXT = Color(0xFF8E8E93)
 private val SEPARATOR = Color(0xFFDCDCE0)
 private val GREEN = Color(0xFF34C759)
+
+/** The button takes the app's own colour: calendar and music are red (review video 3:30), the rest keep the measured green. */
+private fun addColour(type: String?) = when (type) {
+    IosWidgetTypes.CALENDAR -> Color(0xFFFF3B30)
+    IosWidgetTypes.MUSIC -> Color(0xFFFA2D48)
+    else -> GREEN
+}
