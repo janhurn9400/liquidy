@@ -124,7 +124,7 @@ object IslandOverlay {
             if (due.compareAndSet(false, true)) main.post { due.set(false); Snapshot.sendApplyNotifications() }
         }
         SystemNotices.start(s)
-        sc.launch { snapshotFlow { screenTick; listOf(wanted(), activities().size, messageShown, wideGap) }.collect { sync() } }
+        sc.launch { snapshotFlow { screenTick; listOf(wanted(), activities().size, messageShown, wideGap, byChip()) }.collect { sync() } }
         // an incoming call opens on its own
         sc.launch {
             snapshotFlow { LiveActivities.all.filter { it.ringing }.map { it.key } }.collect { keys ->
@@ -176,10 +176,15 @@ object IslandOverlay {
     internal fun middle(cameraPt: Float?, wide: Boolean): Float =
         if (wide) L.idle.value else max(L.FIT_MIN, (cameraPt ?: 0f) + 2 * L.FIT_MARGIN).coerceAtMost(L.idle.value)
 
-    private fun middlePx(wm: WindowManager, d: Float) = middle(camera(wm, d)?.let { it.width() / d }, wideGap) * d
+    /** Over an app Android shows its own chip for a timer or a call beside the clock: the pill stays clear of it. */
+    private fun byChip(kind: LiveActivities.Kind? = running().firstOrNull()?.kind) =
+        StatusOverlay.overApp && (kind == LiveActivities.Kind.Timer || kind == LiveActivities.Kind.Call)
+
+    private fun middlePx(wm: WindowManager, d: Float, chip: Boolean = byChip()) =
+        middle(camera(wm, d)?.let { it.width() / d }, wideGap && !chip) * d
 
     private fun reach(wm: WindowManager, d: Float, count: Int): Float {
-        val half = if (messageShown || SystemNotices.current != null) L.noticeSide.value else L.side.value
+        val half = if (messageShown || SystemNotices.current != null) L.noticeSide.value else if (byChip()) L.sideByChip.value else L.side.value
         return middlePx(wm, d) / 2 + max(half, if (count > 1) L.gap.value + L.height.value else 0f) * d
     }
 
@@ -289,9 +294,11 @@ object IslandOverlay {
         val notice = SystemNotices.current
         val said = remember { mutableStateOf<SystemNotices.Notice?>(null) }
         if (notice != null) said.value = notice
-        val middle = if (host != null) middlePx(host!!.getSystemService(WindowManager::class.java), d) / d else L.idle.value
         list.firstOrNull()?.let { main.value = it }
         list.getOrNull(1)?.let { second.value = it }
+        val chip = byChip(main.value?.kind)
+        val compactSide = if (chip) L.sideByChip.value else L.side.value
+        val middle = if (host != null) middlePx(host!!.getSystemService(WindowManager::class.java), d, chip) / d else L.idle.value
         LiveActivities.all.firstOrNull { it.key == expandedKey }?.let { big.value = it }
         LaunchedEffect(leaving) {
             exist.animateTo(if (leaving) 0f else 1f, Motion.islandShow.spec())
@@ -313,9 +320,6 @@ object IslandOverlay {
         var bigH by remember { mutableFloatStateOf(L.expandedMin.value * d) }
         val bigW = minOf(screenW - 2 * L.expandedSide.value * d, L.MAX_W * d)
         val h0 = L.height.value * d
-        // over an app Android shows its own chip for a timer or a call beside the clock: the two halves stay clear of it
-        val byChip = StatusOverlay.overApp && main.value?.kind.let { it == LiveActivities.Kind.Timer || it == LiveActivities.Kind.Call }
-        val compactSide = if (byChip) L.sideByChip.value else L.side.value
         val dark = androidx.compose.foundation.isSystemInDarkTheme()
 
         /** The pill in this window's px ([w] = window width). */
