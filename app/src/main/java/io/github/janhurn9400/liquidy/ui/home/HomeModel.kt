@@ -1559,7 +1559,10 @@ class HomeModel(
             val app = apps.values.firstOrNull { it.component == c.component && it.user == c.user }
             // opened from the App Library and it's still visible → back to the same spot (iOS)
             val lib = libraryLaunch?.takeIf { (k, _) -> k == app?.key && libraryVisible() }?.second
-            if (lib != null && app != null) {
+            // An icon drawn on glass can't be copied into the system's surface (it would show the plain launcher icon on a
+            // white plate until the swap): no surface then, the window shrinks onto the real icon.
+            val onGlass = app != null && io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key] != null
+            if (lib != null && app != null && !onGlass) {
                 flyingKey = null
                 // hide the real App Library icon until the system's icon surface is done — otherwise it stood there visible immediately
                 val fk = libraryMenuKey(app.key, libraryLaunchSlot ?: CATEGORY_SLOT)
@@ -1579,8 +1582,7 @@ class HomeModel(
             val target = app?.key?.let { base ->
                 launchedIconKey?.takeIf { appKeyOf(it) == base && visibleIcon(it) }
                     ?: (listOf(base) + pages.flatten() + dock).firstOrNull { appKeyOf(it) == base && visibleIcon(it) }
-            }?.takeIf { isIconSized }
-            flyingKey = target
+            }?.takeIf { isIconSized && !onGlass }
             // Widget target: image of the widget as surface, with widget corners (like the dock icon, just widget-sized)
             val widgetKey = io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetOrigins[c.component.packageName]?.takeIf { !isIconSized }
             val snap = widgetKey?.let { io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetSnapshots[it] }
