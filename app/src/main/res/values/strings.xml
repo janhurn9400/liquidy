@@ -679,4 +679,6 @@
     <string name="settings_lock_previews">Show Previews While Locked</string>
     <string name="settings_lock_footer">When the screen wakes, Liquidy\'s Lock Screen stands in front of Android\'s. Swipe up to unlock with your PIN or fingerprint as usual. Without previews, notifications only show their app.</string>
     <string name="settings_search_engine">Search Engine</string>
+    <string name="widget_month">Month</string>
+    <string name="widget_month_desc">The month at a glance, with this week marked.</string>
 </resources>

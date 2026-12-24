@@ -822,3 +822,9 @@ then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±
 ## Liquid Glass settings preview (2026-12-24)
 From the review video at 27:28: a light card with title, subtitle and text on top and the picture below, the round button and
 search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone, ±4 pt.
+
+## Month calendar widget (2026-12-24, not yet tried on a phone)
+
+`ui/widgets/MonthWidget.kt`: month and year in red, the current week on a band, today in a red circle; medium and large
+have arrows, a tap on the title returns to this month. From the original's video (youtube GngAGGNcT7U, ~3:10), sizes
+estimated.

@@ -679,4 +679,6 @@
     <string name="settings_lock_previews">Vorschauen im Sperrzustand</string>
     <string name="settings_lock_footer">Wenn der Bildschirm aufleuchtet, steht der Sperrbildschirm von Liquidy vor dem von Android. Nach oben streichen entsperrt wie gewohnt mit PIN oder Fingerabdruck. Ohne Vorschauen zeigen Mitteilungen nur ihre App.</string>
     <string name="settings_search_engine">Suchmaschine</string>
+    <string name="widget_month">Monat</string>
+    <string name="widget_month_desc">Der Monat auf einen Blick, mit der aktuellen Woche.</string>
 </resources>
