@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.data.Focus
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -161,14 +162,16 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
             for (i in 0 until count) drawCircle(if (i == cur) Color.White else Color.White.copy(alpha = GALLERY_DOT_DIM),
                 d / 2, Offset(x0 + i * pitch, size.height / 2))
         }
-        // "Focus" capsule on the card: links this Lock Screen to the Focus (Android's Do Not Disturb)
+        // "Focus" capsule on the card: shows the Focuses, one of which this Lock Screen can be linked to [iPhone User Guide]
+        val context = LocalContext.current
+        var choosing by androidx.compose.runtime.remember(LockStyle.current) { androidx.compose.runtime.mutableStateOf(false) }
+        val cardBottom = maxHeightPt - cardTop
         if (!model.onAddNewCard) {
-            val context = LocalContext.current
-            val cardBottom = maxHeightPt - cardTop
+            val linked = Focus.of(LockStyle.focus)
             Box(Modifier.align(Alignment.TopCenter)
                 .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2).dp)
                 .size(NcLayout.focusW.value.dp, NcLayout.focusH.value.dp)
-                .pullTap(CircleShape) { if (model.gallery.value > 0.5f) LockStyle.toggleFocus(context) }.glassChip(CircleShape, rimTint),
+                .pullTap(CircleShape) { if (model.gallery.value > 0.5f) choosing = !choosing }.glassChip(CircleShape, rimTint),
                 contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size(FOCUS_GLYPH.dp)) {
@@ -181,7 +184,21 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
                         }
                     }
                     Spacer(Modifier.width(6.dp))
-                    BasicText(if (LockStyle.focus) "Focus ✓" else "Focus", style = text(15f, FontWeight.SemiBold))
+                    BasicText(linked?.let { context.getString(it.label) } ?: "Focus", style = text(15f, FontWeight.SemiBold), maxLines = 1)
+                }
+            }
+        }
+        if (!model.onAddNewCard && choosing) {
+            Box(Modifier.fillMaxSize().tap { choosing = false })
+            io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(22.dp),
+                Modifier.align(Alignment.TopCenter)
+                    .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2 - FOCUS_LIST_H - 10f).dp)
+                    .width(OPTIONS_MENU_W.dp),
+                whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Focus.entries.forEach { f ->
+                        OptionRow(context.getString(f.label), LockStyle.focus == f.id) { LockStyle.linkFocus(f, context); choosing = false }
+                    }
                 }
             }
         }
@@ -743,6 +760,7 @@ private const val BOX_LINE = 0.55f
 private const val OPTIONS_D = 44f            // wallpaper options button [ESTIMATED size]
 private const val OPTIONS_END = 48f          // centre at x 332 of 402 [MEASURED 50.0 s]
 private const val OPTIONS_BOTTOM = 142f      // centre at y 710 of 874
+private const val FOCUS_LIST_H = 180f   // four OptionRows
 private const val OPTIONS_MENU_W = 210f
 private const val EDIT_BOX_PAD = 14f
 private const val EDIT_BOX_CORNER = 22f

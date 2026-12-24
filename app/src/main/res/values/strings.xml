@@ -624,6 +624,10 @@
     <string name="cc_focus_hour">For 1 Hour</string>
     <string name="cc_focus_evening">Until This Evening</string>
     <string name="cc_focus_settings">Focus Settings</string>
+    <string name="focus_personal">Personal</string>
+    <string name="focus_sleep">Sleep</string>
+    <string name="focus_work">Work</string>
+    <string name="cc_focus_end">Ending Point</string>
     <string name="cc_torch_bright">Bright</string>
     <string name="cc_torch_medium">Medium</string>
     <string name="cc_torch_low">Low</string>

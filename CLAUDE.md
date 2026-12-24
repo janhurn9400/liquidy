@@ -93,3 +93,4 @@ Goal: an Android launcher (Kotlin + Compose, minSdk 33) that feels 1:1 like the 
 - `data/FocusTimer`, `data/ScreenTime`, `data/StandByService` (screen saver). Control Center hold options: `menuFor` in plugin-cc.
 - Assistant on the phone (2026-12-24, `data/assistant`, opt-in): Gemma 4 E2B/E4B pinned by revision + SHA-256, LiteRT-LM 0.19.1 (newer versions clash with `litert`), answers in "Search or Ask". Everything online is off by default; after a lookup the model may not act in the same question. RESEARCH "Assistant on the phone".
 - Tweaks (2026-12-24, Settings › Tweaks, data/Tweaks): jailbreak-style page effects, scrolling dock, gesture actions and theme switches, all off by default. New options of this kind go there. RESEARCH "Tweaks".
+- Focus modes (2026-12-24, data/Focuses): Do Not Disturb plus Personal / Sleep / Work as Liquidy-owned Android modes; Control Center list and Lock Screen link. Switch Focus only through `Focuses`. RESEARCH "Focus modes".

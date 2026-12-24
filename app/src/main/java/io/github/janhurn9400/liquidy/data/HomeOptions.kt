@@ -42,12 +42,15 @@ object HomeOptions {
 object FocusState {
     var on by mutableStateOf(false)
         private set
+    /** Which Focus, null = none. */
+    var focus by mutableStateOf<Focus?>(null)
+        private set
 
     private val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = refresh(c) }
 
     fun refresh(c: Context) {
-        val f = c.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter ?: return
-        on = f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        focus = Focuses.current(c)
+        on = focus != null
     }
 
     fun start(c: Context) {

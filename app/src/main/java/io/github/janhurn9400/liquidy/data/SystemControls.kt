@@ -74,6 +74,7 @@ object SystemControls {
         read {
             val nm = c.getSystemService(android.app.NotificationManager::class.java)
             dnd.value = (nm?.currentInterruptionFilter ?: 1) > android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            FocusState.refresh(c)
         }
         read {
             val am = c.getSystemService(AudioManager::class.java) ?: return@read
@@ -205,9 +206,11 @@ object SystemControls {
         flip(c, nightLight, ACTION_NIGHT_LIGHT) { "settings put secure night_display_activated ${if (it) 1 else 0}" }
     }
 
+    /** The Do Not Disturb switch: ends whichever Focus is on, else turns Do Not Disturb on. */
+    fun toggleDnd(c: Context) = if (dnd.value) Focuses.off(c) else Focuses.on(c, Focus.Dnd)
+
     /** DND: public API with "Do Not Disturb" access (the user grants it once); else root/Shizuku; else that settings page. */
-    fun toggleDnd(c: Context) {
-        val on = !dnd.value
+    fun setDnd(c: Context, on: Boolean) {
         val nm = c.getSystemService(android.app.NotificationManager::class.java)
         val ok = nm?.isNotificationPolicyAccessGranted == true && runCatching {
             nm.setInterruptionFilter(if (on) android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY else android.app.NotificationManager.INTERRUPTION_FILTER_ALL)

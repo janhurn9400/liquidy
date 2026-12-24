@@ -624,6 +624,10 @@
     <string name="cc_focus_hour">1 Stunde lang</string>
     <string name="cc_focus_evening">Bis heute Abend</string>
     <string name="cc_focus_settings">Fokus-Einstellungen</string>
+    <string name="focus_personal">Privat</string>
+    <string name="focus_sleep">Schlafen</string>
+    <string name="focus_work">Arbeiten</string>
+    <string name="cc_focus_end">Endzeitpunkt</string>
     <string name="cc_torch_bright">Hell</string>
     <string name="cc_torch_medium">Mittel</string>
     <string name="cc_torch_low">Schwach</string>

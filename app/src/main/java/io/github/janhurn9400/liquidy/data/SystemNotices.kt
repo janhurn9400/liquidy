@@ -25,7 +25,7 @@ object SystemNotices {
     enum class Kind { Charging, LowBattery, Silent, Ring, FocusOn, FocusOff, Headphones, TorchOn, TorchOff }
 
     /** [percent] is the battery level for the two battery messages. */
-    data class Notice(val kind: Kind, val percent: Int? = null)
+    data class Notice(val kind: Kind, val percent: Int? = null, val focus: Focus? = null)
 
     /** What stands in the island now, null = nothing. */
     var current by mutableStateOf<Notice?>(null)
@@ -44,7 +44,7 @@ object SystemNotices {
     fun dismiss() { main.removeCallbacks(end); current = null }
 
     private var silent = false
-    private var focus = false
+    private var focus: Focus? = null
     private var charging = false
     private var level = 100
     private val devices = HashSet<Int>()
@@ -61,10 +61,11 @@ object SystemNotices {
                     if (current?.kind != Kind.FocusOn && current?.kind != Kind.FocusOff) show(Notice(if (now) Kind.Silent else Kind.Ring))
                 }
                 NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> {
-                    val now = focusOn(c)
+                    val now = Focuses.current(c)
                     if (now == focus) return
+                    val was = focus
                     focus = now
-                    show(Notice(if (now) Kind.FocusOn else Kind.FocusOff))
+                    show(Notice(if (now != null) Kind.FocusOn else Kind.FocusOff, focus = now ?: was))
                 }
                 Intent.ACTION_BATTERY_CHANGED -> {
                     val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
@@ -98,7 +99,7 @@ object SystemNotices {
         app = c
         val am = c.getSystemService(AudioManager::class.java) ?: return
         silent = am.ringerMode != AudioManager.RINGER_MODE_NORMAL
-        focus = focusOn(c)
+        focus = Focuses.current(c)
         am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).forEach { if (it.type in HEADPHONES) devices.add(it.id) }
         runCatching {
             c.registerReceiver(receiver, IntentFilter().apply {
@@ -125,11 +126,6 @@ object SystemNotices {
         charging && !wasCharging -> Notice(Kind.Charging, now)
         !charging && LOW.any { was > it && now <= it } -> Notice(Kind.LowBattery, now)
         else -> null
-    }
-
-    private fun focusOn(c: Context): Boolean {
-        val f = c.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter ?: return false
-        return f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
     }
 
     private val LOW = listOf(20, 10)

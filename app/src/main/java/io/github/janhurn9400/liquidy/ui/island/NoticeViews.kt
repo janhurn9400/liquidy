@@ -19,6 +19,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.janhurn9400.liquidy.ui.common.focusGlyph
 import io.github.janhurn9400.liquidy.ui.home.batteryCapsule
 import io.github.janhurn9400.liquidy.R
 import io.github.janhurn9400.liquidy.data.SystemNotices.Kind
@@ -42,7 +43,7 @@ internal fun NoticeLeading(n: Notice) {
         Kind.LowBattery -> Word(stringResource(R.string.island_low_battery), tint)
         Kind.Silent -> Sign(BELL, tint, struck = true)
         Kind.Ring -> Sign(BELL, tint)
-        Kind.FocusOn, Kind.FocusOff -> Sign(MOON, tint)
+        Kind.FocusOn, Kind.FocusOff -> Sign(focusGlyph(n.focus), tint)
         Kind.Headphones -> Sign(HEADPHONES, tint)
         Kind.TorchOn, Kind.TorchOff -> Sign(TORCH, tint)
     }
@@ -91,8 +92,7 @@ private fun Battery(level: Float, ink: Color) = Canvas(Modifier.size(24.dp, 12.d
 }
 
 private fun p(d: String) = PathParser().parsePathString(d).toPath()
-// bell, moon, headphones and flashlight (Material icons, Apache 2.0)
+// bell, headphones and flashlight (Material icons, Apache 2.0)
 private val BELL = p("M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z")
-private val MOON = p("M12,3a9,9 0,1 0,9 9c0,-0.46 -0.04,-0.92 -0.1,-1.36a5.389,5.389 0,0 1,-4.4 2.26,5.403 5.403,0 0,1 -3.14,-9.8c-0.44,-0.06 -0.9,-0.1 -1.36,-0.1z")
 private val HEADPHONES = p("M12,1c-4.97,0 -9,4.03 -9,9v7c0,1.66 1.34,3 3,3h3v-8H5v-2c0,-3.87 3.13,-7 7,-7s7,3.13 7,7v2h-4v8h3c1.66,0 3,-1.34 3,-3v-7c0,-4.97 -4.03,-9 -9,-9z")
 private val TORCH = p("M6,2h12v3H6zM6,6v2l2,3v11h8V11l2,-3V6H6zM12,15.5c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z")

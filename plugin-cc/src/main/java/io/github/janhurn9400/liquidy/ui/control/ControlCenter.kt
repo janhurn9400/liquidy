@@ -1,5 +1,10 @@
 package io.github.janhurn9400.liquidy.ui.control
 
+import io.github.janhurn9400.liquidy.data.Focus
+import io.github.janhurn9400.liquidy.data.FocusState
+import io.github.janhurn9400.liquidy.data.FocusTimer
+import io.github.janhurn9400.liquidy.data.Focuses
+import io.github.janhurn9400.liquidy.ui.common.focusGlyph
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.graphics.Outline
 import io.github.janhurn9400.liquidy.glass.drawGlassRim
@@ -656,7 +661,8 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
 // ── options of a held control ───────────────────────────────────────────────────────
 
 class CcMenu(val title: String, val rows: List<CcMenuRow>)
-class CcMenuRow(val label: String, val checked: Boolean = false, val run: () -> Unit)
+/** [more] is the ⋯ at the end of a row; it opens another menu in this one's place. */
+class CcMenuRow(val label: String, val checked: Boolean = false, val more: (() -> Unit)? = null, val run: () -> Unit)
 
 /** A glass card in the middle over a dimmed Control Center; a tap on a row or beside the card closes it. */
 @Composable
@@ -674,6 +680,11 @@ private fun MenuCard(menu: CcMenu, onClose: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically) {
                     BasicText(row.label, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
                     if (row.checked) BasicText("✓", style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
+                    row.more?.let { more ->
+                        Box(Modifier.padding(start = 8.dp).size(36.dp).clickable(onClick = more), contentAlignment = Alignment.Center) {
+                            BasicText("⋯", style = TextStyle(fontFamily = Inter, fontSize = 19.sp, color = Color.White.copy(alpha = 0.7f)))
+                        }
+                    }
                 }
             }
         }
@@ -686,23 +697,10 @@ private val MENU_FILL = Color(0xF22C2C2E)
 /** What holding the control [id] offers; null = nothing to choose. */
 private fun menuFor(context: Context, model: ControlCenterModel, id: String): CcMenu? {
     val c = SystemControls
-    val timers = io.github.janhurn9400.liquidy.data.FocusTimer
     fun text(r: Int) = context.getString(r)
     fun open(i: Intent) { launch(context, i); model.hide() }
     return when (id) {
-        "focus" -> {
-            fun on(until: Long?) {
-                if (!c.dnd.value) c.toggleDnd(context)
-                timers.cancel(context)
-                if (until != null && c.dnd.value) timers.schedule(context, until)
-            }
-            CcMenu(text(R.string.cc_focus), listOfNotNull(
-                CcMenuRow(text(R.string.cc_dnd), c.dnd.value) { if (c.dnd.value) { timers.cancel(context); c.toggleDnd(context) } else on(null) },
-                CcMenuRow(text(R.string.cc_focus_hour)) { on(System.currentTimeMillis() + 3_600_000L) },
-                timers.evening()?.let { at -> CcMenuRow(text(R.string.cc_focus_evening)) { on(at) } },
-                CcMenuRow(text(R.string.cc_focus_settings)) { open(Intent(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)) },
-            ))
-        }
+        "focus" -> focusMenu(context, model)
         "torch" -> c.torchLevels(context).takeIf { it > 1 }?.let { max ->
             CcMenu(text(R.string.cc_torch), listOf(R.string.cc_torch_bright to max, R.string.cc_torch_medium to (max + 1) / 2, R.string.cc_torch_low to 1)
                 .map { (label, level) -> CcMenuRow(text(label)) { c.torchAt(context, level) } })
@@ -719,6 +717,30 @@ private fun menuFor(context: Context, model: ControlCenterModel, id: String): Cc
         ))
         else -> null
     }
+}
+
+/**
+ * The list behind the Focus control (iPhone User Guide, "Turn on or schedule a Focus"): tap one to turn it on or off,
+ * ⋯ picks when it ends. "Until I leave this location" is left out (no location watching).
+ */
+private fun focusMenu(context: Context, model: ControlCenterModel): CcMenu {
+    val active = Focuses.current(context)
+    fun ending(f: Focus) = CcMenu(context.getString(f.label), listOfNotNull(
+        CcMenuRow(context.getString(R.string.cc_focus_hour)) { focusUntil(context, f, System.currentTimeMillis() + 3_600_000L) },
+        FocusTimer.evening()?.let { at -> CcMenuRow(context.getString(R.string.cc_focus_evening)) { focusUntil(context, f, at) } },
+    ))
+    return CcMenu(context.getString(R.string.cc_focus), Focus.entries.map { f ->
+        CcMenuRow(context.getString(f.label), active == f, { model.menu = ending(f) }) {
+            if (active == f) Focuses.off(context) else Focuses.on(context, f)
+        }
+    } + CcMenuRow(context.getString(R.string.cc_focus_settings)) {
+        launch(context, Intent(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)); model.hide()
+    })
+}
+
+private fun focusUntil(context: Context, f: Focus, at: Long) {
+    Focuses.on(context, f)
+    if (Focuses.current(context) == f) FocusTimer.schedule(context, at)
 }
 
 // ── compact page ─────────────────────────────────────────────────────────────────────
@@ -842,8 +864,13 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
             onLong = { big(CcExpand.Volume) }) { v -> c.setVolume(context, v) }
         "brightness" -> Slider(full.then(vis(CcExpand.Brightness)), c.brightness.floatValue, Icons.sun, YELLOW,
             onLong = { big(CcExpand.Brightness) }) { v -> c.setBrightness(context, v) }
-        "focus" -> if (w == 2 && h == 1) FocusModule(full, c.dnd.value, held("focus")) { c.toggleDnd(context) }
-            else ControlModule(full, g, CcIcon.Vector(Icons.moon), stringResource(R.string.cc_focus), c.dnd.value, PURPLE, held("focus")) { c.toggleDnd(context) }
+        "focus" -> {
+            val f = FocusState.focus
+            val name = f?.let { stringResource(it.label) } ?: stringResource(R.string.cc_focus)
+            val open = { model.menu = focusMenu(context, model) }
+            if (w == 2 && h == 1) FocusModule(full, c.dnd.value, name, focusGlyph(f), held("focus"), open)
+            else ControlModule(full, g, CcIcon.Vector(focusGlyph(f)), name, c.dnd.value, PURPLE, held("focus"), open)
+        }
         else -> {
             val b = builtIn(id)
             if (b != null) ControlModule(full, g, CcIcon.Vector(b.icon()), stringResource(b.label), b.on(), b.active,
@@ -1411,13 +1438,13 @@ private fun RoundToggle(m: Modifier, icon: Path, on: Boolean, activeGlyph: Color
 }
 
 @Composable
-private fun FocusModule(m: Modifier, on: Boolean, held: () -> Unit, tap: () -> Unit) {
+private fun FocusModule(m: Modifier, on: Boolean, name: String, glyph: Path, held: () -> Unit, tap: () -> Unit) {
     Box(m.ccGlassPress(CircleShape, if (on) Color.White else Color.White.copy(alpha = DesignTokens.ccFill.value), onTap = tap, onLong = held)) {
         Row(Modifier.fillMaxSize().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glyph(Modifier.size(38.dp).clip(CircleShape).background(if (on) PURPLE else Color.White.copy(alpha = 0.9f)), Icons.moon, if (on) Color.White else PURPLE, 0.6f)
+            Glyph(Modifier.size(38.dp).clip(CircleShape).background(if (on) PURPLE else Color.White.copy(alpha = 0.9f)), glyph, if (on) Color.White else PURPLE, 0.6f)
             Spacer(Modifier.size(10.dp))
-            BasicText(stringResource(R.string.cc_focus), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                color = if (on) Color.Black else Color.White))
+            BasicText(name, Modifier.weight(1f, fill = false), maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                color = if (on) Color.Black else Color.White), autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 15.sp))
             Spacer(Modifier.size(5.dp))
             ChevronUpDown(Modifier.size(8.dp, 12.dp), if (on) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.6f))
         }

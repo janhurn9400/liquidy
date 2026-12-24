@@ -7,18 +7,12 @@ import android.content.Context
 import android.content.Intent
 import java.util.Calendar
 
-/** Focus from the Control Center "For 1 hour" / "Until this evening": Do Not Disturb is switched off again then. */
+/** Focus from the Control Center "For 1 hour" / "Until this evening": the Focus is switched off again then. */
 object FocusTimer {
     const val EVENING_HOUR = 19   // [ESTIMATED] the original's "Until this evening"
 
     class Receiver : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) {
-            val nm = c.getSystemService(android.app.NotificationManager::class.java) ?: return
-            val off = nm.isNotificationPolicyAccessGranted && runCatching {
-                nm.setInterruptionFilter(android.app.NotificationManager.INTERRUPTION_FILTER_ALL)
-            }.isSuccess
-            if (!off) Privileged.run("cmd notification set_dnd off")
-        }
+        override fun onReceive(c: Context, i: Intent) = Focuses.off(c)
     }
 
     private fun intent(c: Context) = PendingIntent.getBroadcast(c, 0, Intent(c, Receiver::class.java), PendingIntent.FLAG_IMMUTABLE)

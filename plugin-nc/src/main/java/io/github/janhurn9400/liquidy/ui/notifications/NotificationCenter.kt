@@ -228,7 +228,7 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         scope.launch {
             galleryPage.animateTo(target, Motion.ncGalleryPage.spec(), v)
             val idx = cur + target.toInt()
-            if (idx in 0 until count && idx != cur) { io.github.janhurn9400.liquidy.data.LockStyle.switchTo(idx, c); galleryPage.snapTo(0f) }
+            if (idx in 0 until count && idx != cur) { io.github.janhurn9400.liquidy.data.LockStyle.choose(idx, c); galleryPage.snapTo(0f) }
         }
     }
     val onAddNewCard: Boolean get() = io.github.janhurn9400.liquidy.data.LockStyle.current + kotlin.math.round(galleryPage.value).toInt() >= io.github.janhurn9400.liquidy.data.LockStyle.faces.size
@@ -493,8 +493,8 @@ fun NotificationCenter(
         io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context)
         io.github.janhurn9400.liquidy.data.NotificationOptions.load(context); io.github.janhurn9400.liquidy.data.FocusState.refresh(context)
     }
-    val focusOn = io.github.janhurn9400.liquidy.data.FocusState.on
-    LaunchedEffect(focusOn) { if (!model.customising) io.github.janhurn9400.liquidy.data.LockStyle.applyFocus(context, focusOn) }
+    val focus = io.github.janhurn9400.liquidy.data.FocusState.focus
+    LaunchedEffect(focus) { if (!model.customising) io.github.janhurn9400.liquidy.data.LockStyle.applyFocus(context, focus) }
     val screenPt = screenH / density
     val style = io.github.janhurn9400.liquidy.data.LockStyle
     // where the clock ends and the widgets / list start (pt)

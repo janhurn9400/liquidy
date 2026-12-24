@@ -742,7 +742,7 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 
 ## Finishing
 
-- Holding Focus, Flashlight, Timer or Camera in the Control Center offers choices, as a card in the middle (the original grows the control itself). Focus: Do Not Disturb, one hour, until 19:00 (FocusTimer switches it off; Android may be a few minutes late). Android does not let an app list or switch other modes.
+- Holding Flashlight, Timer or Camera in the Control Center offers choices, as a card in the middle (the original grows the control itself). Focus has its own list, see "Focus modes".
 - The output button opens Android's output switcher (Android 14+), else the volume panel.
 - Screen Time widget: today's time from usage events. StandBy: an Android screen saver (Settings › Display › Screen saver) with widget, photo and clock pages side by side, faces above one another, red 22:00–6:00, a tap leaves; all sizes T-STANDBY [ESTIMATED].
 - A phone that reports more than 440 × 956 dp (small "Display size" setting, seen on a Pixel 9 Pro: 512 × 1142) is scaled up to the original's largest model (up to 125 %), so icons, dock and spacing keep their proportions.
@@ -929,3 +929,9 @@ activities (User Guide, "Dynamic Island"). A third island bubble is not drawn: n
 - [DERIVED] The call banner no longer closes by itself after M-ISLAND.alert while the call rings (the guide has you answer or tap from that banner; it names no timeout).
 - [SOURCED] Changed text in a Live Activity blurs over into the new text (Apple, "Animating data updates in widgets and Live Activities"). Duration M-ISLAND.text and the blur radius are [ESTIMATED].
 - Searched and not found (still guesses): island spring values, how long an alert or a banner stays, the call card's layout, swiping an activity away, and how Control Center stays readable over a white app.
+
+## Focus modes (2026-12-24)
+- [SOURCED] Tapping the Control Center's Focus control lists the Focuses; tapping one turns it on and ends another; ⋯ picks an ending such as "For 1 hour" (iPhone User Guide, "Turn on or schedule a Focus on iPhone").
+- [SOURCED] The Lock Screen's Focus button offers Do Not Disturb, Personal, Sleep and Work. A linked Lock Screen appears when its Focus is on, and choosing that Lock Screen turns the Focus on (iPhone User Guide, "Link a Focus to your Lock Screen").
+- Android: Do Not Disturb is Android's own. Personal, Sleep and Work are modes Liquidy adds (AutomaticZenRule); they need "Do Not Disturb" access. An app can switch only the modes it added, so Android's Bedtime or Driving mode cannot be chosen and shows as Do Not Disturb. Each mode's people and apps are set in Android's mode settings.
+- Not built: custom Focuses, "Until I leave this location", schedules, a Home Screen page set per Focus. "Until this evening" (19:00) and the look of the lists are [ESTIMATED]; the glyphs are Material icons.
