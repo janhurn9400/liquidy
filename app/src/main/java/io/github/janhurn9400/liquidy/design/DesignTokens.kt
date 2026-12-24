@@ -392,6 +392,8 @@ object DesignTokens {
     // folder background snapshot: the open folder's icon is cut out (padding and label height as shares of the icon)
     const val FOLDER_SNAP_PAD = 0.2f
     const val FOLDER_SNAP_LABEL = 0.5f
+    /** Blur radius (dp) at which the blurred still over a live wallpaper is fully there [ESTIMATED]. */
+    const val LIVE_BLUR_FADE = 8f
     const val WALLPAPER_DARK_DIM = 0.3f
     /** Customise › large icons: icon scale (labels hidden, the icon grows into their space) [ESTIMATED]. */
     const val LARGE_ICON_SCALE = 1.2f

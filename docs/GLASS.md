@@ -82,3 +82,10 @@ that cost 31 % janky frames on a Snapdragon 780G — the lens/blur/saturation sh
 - Frosted glass (Tinted slider, sheets) samples a pre-blurred wallpaper copy (`FrostCache`).
 Only glass with moving content behind it (e.g. menus over icons) still uses the live Kyant backdrop.
 Measure performance only with release builds (debug = interpreted).
+
+## Moving wallpapers (live and video)
+A live wallpaper's pixels can't be read, and re-uploading video frames for every glass surface would cost more than the
+whole home screen. So over a live wallpaper glass and blur get an empty picture: glass keeps tint and rim and is clear,
+the real wallpaper moves behind the window, and Android's window blur still blurs it. Opaque surfaces (Notification
+Center, Control Center backdrop, previews, blur while Android's window blur is off) use a still: for Liquidy's own video
+wallpaper (data/VideoWallpaper) the first frame. Aligning glass by hand (GlassAlign) opts back into refracting a still.

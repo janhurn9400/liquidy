@@ -325,7 +325,7 @@
     <string name="welcome_align_body">Das Glas bricht eine Kopie deines Hintergrundbilds. Dieses Handy zeigt das Hintergrundbild auf seine eigene Art gezoomt – richte die Kopie einmal nach Augenmaß aus, dann passen Brechung und Ränder genau. Dauert nur ein paar Sekunden.</string>
     <string name="welcome_align_unavailable">Das Glas bricht eine Kopie deines Hintergrundbilds. Erlaube auf der vorherigen Seite den Zugriff auf das Hintergrundbild (oder nutze ein Standbild statt eines Live-Hintergrunds), um es auszurichten – das geht auch später unter Einstellungen › Darstellung.</string>
     <string name="welcome_align_start">Ausrichten</string>
-    <string name="welcome_align_live">Du nutzt einen Live-Hintergrund (Video). Das Glas bricht ein Standbild daraus – richte diese Kopie einmal am Dock aus, dann bricht das Glas sie passend. Ohne Ausrichten bleibt das Glas klar (Tönung und Lichtrand, keine Brechung).</string>
+    <string name="welcome_align_live">Du nutzt einen bewegten Hintergrund. Darüber bleibt das Glas klar, sodass du die Bewegung siehst. Wenn du ein Standbild davon am Dock ausrichtest, bricht das Glas stattdessen dieses Bild, das sich nicht bewegt.</string>
     <string name="glass_align_horizontal">Horizontal</string>
     <string name="glass_align_vertical">Vertikal</string>
     <string name="glass_align_move">Auch verschieben (meist reicht der Zoom)</string>
@@ -681,4 +681,9 @@
     <string name="settings_search_engine">Suchmaschine</string>
     <string name="widget_month">Monat</string>
     <string name="widget_month_desc">Der Monat auf einen Blick, mit der aktuellen Woche.</string>
+    <string name="video_wallpaper">Video-Hintergrund</string>
+    <string name="video_wallpaper_about">Ein Video vom Handy als Hintergrundbild. Ohne Ton; pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="video_wallpaper_footer">Ein Video-Hintergrund läuft ohne Ton und pausiert, wenn er verdeckt ist und im Energiesparmodus. Über bewegten Hintergründen wird das Glas klar.</string>
+    <string name="video_wallpaper_on">Ein</string>
+    <string name="video_wallpaper_failed">Diese Datei kann nicht als Video abgespielt werden.</string>
 </resources>

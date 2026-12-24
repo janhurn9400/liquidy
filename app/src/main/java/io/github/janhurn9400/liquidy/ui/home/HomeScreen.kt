@@ -103,6 +103,8 @@ fun HomeScreen(
     drawWallpaper: Boolean = true,
     /** Wallpaper editor: smoothly animated blur of the preview (0…1). */
     wallpaperBlur: () -> Float = { 0f },
+    /** Opaque picture for what covers the home screen. Differs from [wallpaperSource] over a live wallpaper. */
+    coverWallpaper: ImageBitmap = wallpaperSource,
 ) {
     // Cold start: nothing but the wallpaper until the layout is loaded (otherwise the one empty start page shows as the
     // App Library for a moment — blurred, with its search field)
@@ -114,6 +116,8 @@ fun HomeScreen(
     // Immutable copy: Skia keeps an immutable bitmap on the GPU, a mutable one is uploaded again on EVERY draw (the
     // wallpaper is drawn every frame for Today/App Library/folder blur and glass — simpleperf, Snapdragon 780G)
     val wallpaper = remember(wallpaperSource) { gpuCacheable(wallpaperSource) }
+    val cover = remember(coverWallpaper) { gpuCacheable(coverWallpaper) }
+    val movingBehind = coverWallpaper !== wallpaperSource
     val hapticView = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.SideEffect { model.haptic = { io.github.janhurn9400.liquidy.data.Haptics.tick(hapticView) } }
     val scope = rememberCoroutineScope()
@@ -735,6 +739,16 @@ fun HomeScreen(
         }
         // Key: otherwise the computation from the first composition (e.g. unfolded/folded) would stay frozen
         val blurNow by remember(geo, screenIsWide) { derivedStateOf { backgroundBlurPx(includeToday = true) > 0.5f } }
+        // Live wallpaper without Android's window blur (battery saver): a blurred still fades in over it instead
+        if (movingBehind && !systemBlur && blurNow) Canvas(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val r = backgroundBlurPx(includeToday = true)
+                    alpha = (r / (DesignTokens.LIVE_BLUR_FADE * density)).coerceIn(0f, 1f)
+                    renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
+                }
+        ) { drawImage(cover) }
         if (drawWallpaper || (blurNow && !systemBlur) || forceCopy) Canvas(
             Modifier
                 .fillMaxSize()
@@ -1734,7 +1748,8 @@ fun HomeScreen(
         // ── Launcher settings ──────────────────────────────────────────────────────
         // the real home screen (content + pill layers) for previews in settings (font page)
         if (model.settingsOpen) androidx.compose.runtime.CompositionLocalProvider(
-            LocalHomeSnapshot provides HomeSnapshot(listOf(homeContentLayer, homePillLayer), w, h, wallpaper),
+            LocalHomeSnapshot provides HomeSnapshot(listOf(homeContentLayer, homePillLayer), w, h, cover),
+            LocalWallpaper provides cover,
         ) {
             // Control Center also over the settings (like iOS everywhere): pull down from the top right / Duo status column
             // recorded too: the Control Center opened over the settings blurs the settings, not the home screen behind them
@@ -1747,7 +1762,7 @@ fun HomeScreen(
         // ── Customise sheet (icon style) ─────────────────────────────────────────────────
         if (model.customiseOpen) {
             CustomiseSheet(model, sample = display.dock.firstOrNull()?.let { model.apps[it] } ?: model.apps.values.firstOrNull(),
-                wallpaper = wallpaper, onClose = { model.customiseClosed() })
+                wallpaper = cover, onClose = { model.customiseClosed() })
         }
 
         // Duo: brush button lights up before the menu flows out
@@ -1897,10 +1912,10 @@ fun HomeScreen(
 
         // ── Notification Center ─────────────────────────────────────────────────────
         model.notifications?.let { nc ->
-            nc.Content(density, w, h, wallpaper,
+            nc.Content(density, w, h, cover,
                 iconFor = { pkg, user -> model.apps.values.firstOrNull { it.component.packageName == pkg && it.user == user }?.icon },
                 // the glass edge bends what is really behind: the settings page when it is open
-                drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer); if (model.settingsOpen) drawLayer(settingsLayer) },
+                drawBackdrop = { drawImage(cover); drawLayer(homeContentLayer); if (model.settingsOpen) drawLayer(settingsLayer) },
                 onAddWallpaper = { model.wallpaperEditorOpen = true },
                 overApp = model.settingsOpen)
             if (nc.open) androidx.activity.compose.BackHandler { nc.back(view.context) }
@@ -1918,7 +1933,7 @@ fun HomeScreen(
             cc.Content(density, w, h,
                 duo = geo.duo, unfolded = geo.unfolded, statusColumnX = w - DUO_STATUS_FROM_RIGHT * density,
                 statusBase = if (model.settingsOpen) Color.Black else Color.White,
-                drawBackdrop = { drawImage(wallpaper); drawLayer(homeContentLayer); if (model.settingsOpen) drawLayer(settingsLayer) })
+                drawBackdrop = { drawImage(cover); drawLayer(homeContentLayer); if (model.settingsOpen) drawLayer(settingsLayer) })
             if (cc.open) androidx.activity.compose.BackHandler { cc.back() }
         }
     }

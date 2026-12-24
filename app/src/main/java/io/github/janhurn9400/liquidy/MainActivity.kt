@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy
 
+import androidx.compose.ui.graphics.asImageBitmap
+import io.github.janhurn9400.liquidy.data.frozen
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.areStatusBarsVisible
 
@@ -256,8 +258,19 @@ class MainActivity : ComponentActivity() {
                 // Not while Android shows our own picture: the copy would be screen-sized and unused. Then it counts as not
                 // tried, so that our image isn't drawn over another wallpaper before its pixels are in.
                 val ownShown = systemOurs && wpSettings.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair
-                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction, ownShown, colorful) {
-                    if (ownShown && !colorful) { systemPixels = null; systemPixelsTried = false; return@LaunchedEffect }
+                // A moving wallpaper can't be copied: glass and blur let it show through ([noPicture] below), and only
+                // what needs an opaque picture gets a still one (ours: the first frame of the video)
+                val live = io.github.janhurn9400.liquidy.glass.SystemWallpaper.isLive && !colorful
+                val video = remember(live, systemWallpaperId) { live && io.github.janhurn9400.liquidy.data.VideoWallpaper.isActive(this@MainActivity) }
+                val videoStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,
+                    video, io.github.janhurn9400.liquidy.data.VideoWallpaper.version, w, h) {
+                    value = if (video) io.github.janhurn9400.liquidy.data.VideoWallpaper.still(this@MainActivity, w, h) else null
+                }
+                val aligned = io.github.janhurn9400.liquidy.glass.GlassAlign.isAligned
+                val noPicture = remember { androidx.compose.ui.graphics.ImageBitmap(1, 1).also { it.prepareToDraw() }.asAndroidBitmap().frozen().asImageBitmap() }
+                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction, ownShown, colorful, video, aligned) {
+                    // our video: its still comes from the file (above), unless the user lined up a picture by hand
+                    if ((ownShown || (video && !aligned)) && !colorful) { systemPixels = null; systemPixelsTried = false; return@LaunchedEffect }
                     systemPixels = if (colorful) null else io.github.janhurn9400.liquidy.glass.SystemWallpaper.read(this@MainActivity, w, h,
                         io.github.janhurn9400.liquidy.glass.GlassAlign.correction)
                     systemPixelsTried = true
@@ -268,16 +281,19 @@ class MainActivity : ComponentActivity() {
                 val shownOurs = remember(wallpaper, w, h, ownShown) {
                     if (ownShown) io.github.janhurn9400.liquidy.glass.WallpaperStore.asShownBySystem(this@MainActivity, wallpaper) else null
                 }
-                val homeWallpaper = when {
+                val stillWallpaper = when {
                     colorful -> wallpaper
+                    video && !aligned -> videoStill ?: wallpaper
                     // "Pair" already is Android's displayed crop → don't crop again
                     shownOurs != null -> shownOurs
                     else -> systemPixels ?: wallpaper
                 }
+                // what glass and blur see
+                val homeWallpaper = if (live && !aligned) noPicture else stillWallpaper
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
-                val drawOwnWallpaper = colorful || (systemPixelsTried && !systemOurs && systemPixels == null)
+                val drawOwnWallpaper = colorful || (!live && systemPixelsTried && !systemOurs && systemPixels == null)
                 // the Notification Center over other apps covers them with this same wallpaper
-                androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.StatusOverlay.homeWallpaper = homeWallpaper }
+                androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.StatusOverlay.homeWallpaper = stillWallpaper }
                 val launchNow: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->
                         // without an icon rect (search, A–Z list): no specific home icon
                         if (bounds.isEmpty) homeModel.launchedIconKey = null
@@ -313,12 +329,17 @@ class MainActivity : ComponentActivity() {
                 }
                 // Adapt labels/pill text to the wallpaper brightness (the editor preview uses the draft)
                 // Brightness of the ACTUALLY displayed image (Android wallpaper), not of our own launcher image
-                LaunchedEffect(homeWallpaper, homeModel.wallpaperEditorOpen) { // also after "Cancel" (the draft had switched)
-                    DesignTokens.wallpaperIsDark = io.github.janhurn9400.liquidy.glass.WallpaperRenderer.luminance(homeWallpaper) < DesignTokens.WALLPAPER_DARK_LUMA
+                LaunchedEffect(stillWallpaper, live, wallpaperColorsVersion, homeModel.wallpaperEditorOpen) { // also after "Cancel" (the draft had switched)
+                    DesignTokens.wallpaperIsDark = if (live && !video) {
+                        // another app's live wallpaper: only what it tells Android about itself (white labels if nothing)
+                        val hints = android.app.WallpaperManager.getInstance(this@MainActivity)
+                            .getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)?.colorHints ?: 0
+                        hints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT == 0
+                    } else io.github.janhurn9400.liquidy.glass.WallpaperRenderer.luminance(stillWallpaper) < DesignTokens.WALLPAPER_DARK_LUMA
                 }
                 // Wallpaper editor: puts frame + controls around the SAME home screen (no rebuild → no flash)
                 val editor = remember(homeModel.wallpaperEditorOpen) {
-                    if (homeModel.wallpaperEditorOpen) io.github.janhurn9400.liquidy.ui.wallpaper.WallpaperEditorState(wpSettings, wallpaper) else null
+                    if (homeModel.wallpaperEditorOpen) io.github.janhurn9400.liquidy.ui.wallpaper.WallpaperEditorState(wpSettings, if (live) stillWallpaper else wallpaper) else null
                 }
                 editor?.let { e ->
                     LaunchedEffect(e.draftBitmap) {
@@ -330,7 +351,8 @@ class MainActivity : ComponentActivity() {
                     // while aligning the glass only the real wallpaper and the alignment pane are visible
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (aligning) 0f else 1f }) {
                     HomeScreen(model = homeModel, pager = pager, wallpaperSource = editor?.draftBitmap ?: homeWallpaper, onLaunch = onLaunch,
-                        drawWallpaper = editor != null || drawOwnWallpaper, wallpaperBlur = { editor?.blurAnim?.value ?: 0f })
+                        drawWallpaper = editor != null || drawOwnWallpaper,
+                        coverWallpaper = editor?.draftBitmap ?: stillWallpaper, wallpaperBlur = { editor?.blurAnim?.value ?: 0f })
                     }
                 }
                 editor?.let { e ->
@@ -338,6 +360,9 @@ class MainActivity : ComponentActivity() {
                         state = e,
                         onDone = { chosen, bitmap ->
                             val s = chosen.copy(userChosen = true)
+                            // a new picture or colour ends a live wallpaper; "Pair" without blur keeps Android's
+                            io.github.janhurn9400.liquidy.glass.WallpaperStore.replaceLive =
+                                s.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair || s.blur
                             // Take over the image immediately (no flash of the old one), copy the photo permanently into app storage
                             wallpaper = bitmap
                             renderedFor = s
@@ -378,7 +403,7 @@ class MainActivity : ComponentActivity() {
                     },
                     hasRemoteAnimation = hasRemoteAnimation,
                     sample = styleSample,
-                    wallpaper = homeWallpaper,
+                    wallpaper = stillWallpaper,
                     onFinish = { io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.markDone(this@MainActivity); showWelcome = false },
                 ) } }
                 // Manual glass alignment (setup / Settings › Appearance): uncorrected copy as the preview's base
@@ -416,7 +441,8 @@ class MainActivity : ComponentActivity() {
 
     /** Identifier of the current Android wallpaper (changes when it's set anywhere). */
     private var systemWallpaperId by androidx.compose.runtime.mutableIntStateOf(-1)
-    private val colorsListener = android.app.WallpaperManager.OnColorsChangedListener { _, _ -> refreshSystemWallpaperId() }
+    private var wallpaperColorsVersion by androidx.compose.runtime.mutableIntStateOf(0)
+    private val colorsListener = android.app.WallpaperManager.OnColorsChangedListener { _, _ -> wallpaperColorsVersion++; refreshSystemWallpaperId() }
 
     /** Read access to the Android wallpaper (check again after returning from settings). */
     private var canReadSystemWallpaper by mutableStateOf(false)
