@@ -31,7 +31,7 @@ Goal: an Android launcher (Kotlin + Compose, minSdk 33) that feels 1:1 like the 
 - **Releases ship the release build** (`./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/app-release.apk`, signed with the debug key so it updates earlier installs). Debug builds run largely interpreted (no AOT) and stutter on real phones — judge performance only on a release build (`adb shell cmd package compile -m speed -f io.github.janhurn9400.liquidy` after install).
   Set as home: `adb shell cmd package set-home-activity io.github.janhurn9400.liquidy/.MainActivity`
 - Debug panel: 3-finger long press (device), key **D** (emulator), or
-  `adb shell am start -n io.github.janhurn9400.liquidy/.MainActivity --ez debug true`.
+  `adb shell am start -n io.github.janhurn9400.liquidy/.MainActivity --ez debug true` (debug builds only).
   "Export" → clipboard + logcat tag `Tuning` (`adb logcat -s Tuning`).
 - Comparison: screenshots in `shots/` (gitignored), measurement scripts in `tools/measure/`, references in `docs/reference/iphone/` (local only, not in the repo).
 
