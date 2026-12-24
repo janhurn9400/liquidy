@@ -603,7 +603,7 @@
     <string name="settings_search_over_footer">Pull down from the middle of the status bar, or from the Dynamic Island, to search in any app.</string>
     <string name="settings_search_ask">Ask</string>
     <string name="settings_search_ask_off">Off</string>
-    <string name="settings_search_ask_footer">Questions you type in search open in this app, already filled in. You send them there yourself.</string>
+    <string name="settings_search_ask_footer">On This Phone answers right here. Other apps open with the question filled in, and you send it there yourself.</string>
     <string name="settings_search_ask_none">No assistant app that accepts text is installed.</string>
     <string name="settings_search_show">Show in Search</string>
     <string name="settings_search_show_footer">Apps you turn off are not found or suggested in search. They stay on the Home Screen and in the App Library.</string>
@@ -686,4 +686,27 @@
     <string name="video_wallpaper_footer">A video wallpaper plays muted and pauses while hidden and in battery saver. Glass turns clear over moving wallpapers.</string>
     <string name="video_wallpaper_on">On</string>
     <string name="video_wallpaper_failed">This file can’t be played as a video.</string>
+    <string name="assistant_on_phone">On This Phone</string>
+    <string name="assistant_thinking">Thinking…</string>
+    <string name="assistant_failed">The assistant could not answer.</string>
+    <string name="assistant_title">Assistant on This Phone</string>
+    <string name="assistant_footer">The model runs on the phone: questions and answers stay on it. It downloads once from huggingface.co, over Wi-Fi only. It can make mistakes. Speaking a question uses the phone\'s speech service.</string>
+    <string name="assistant_unsupported">This phone cannot run the model: it needs a 64-bit processor.</string>
+    <string name="assistant_download">Download %1$s</string>
+    <string name="assistant_downloading">%1$d%% · tap to cancel</string>
+    <string name="assistant_waiting">Waiting for Wi-Fi · tap to cancel</string>
+    <string name="assistant_checking">Checking…</string>
+    <string name="assistant_failed_download">Failed, tap to retry</string>
+    <string name="assistant_no_space">Not enough space</string>
+    <string name="assistant_ready">Downloaded</string>
+    <string name="assistant_in_use">In use</string>
+    <string name="assistant_remove">Remove %1$s</string>
+    <string name="assistant_lookups">Look Things Up</string>
+    <string name="assistant_facts">Wikipedia and Weather</string>
+    <string name="assistant_web_off">No web search</string>
+    <string name="assistant_web_brave">Brave Search (your key)</string>
+    <string name="assistant_web_searx">Your SearXNG server</string>
+    <string name="assistant_key_hint">Brave API key</string>
+    <string name="assistant_url_hint">https://your-server</string>
+    <string name="assistant_lookups_footer">Only the words being looked up leave the phone, to Wikipedia, Open-Meteo, Brave or your server. All of this is off until you turn it on.</string>
 </resources>

@@ -478,7 +478,15 @@ class MainActivity : ComponentActivity() {
     val hasRemoteAnimation: Boolean
         get() = checkSelfPermission("android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // behind other apps and short of memory: give the assistant's model back
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && model?.askOpen != true)
+            io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.drop()
+    }
+
     override fun onResume() {
+        io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.checkDownloads(this)
         super.onResume()
         homeOnTop = true
         io.github.janhurn9400.liquidy.plugins.PluginRepo.onResume(this) // daily plugin update check

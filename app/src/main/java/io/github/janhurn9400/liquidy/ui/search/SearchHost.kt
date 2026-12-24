@@ -23,6 +23,10 @@ interface SearchHost {
     val searchableApps: Collection<AppEntry>
     /** Shown by an activity (which can ask for permissions). */
     val inActivity: Boolean
+    /** Hands the question to the assistant on the phone; false where its answer cannot be shown (over another app). */
+    fun askOnPhone(c: Context, question: String): Boolean = false
+    /** The host is showing "Search or Ask". */
+    val askShown: Boolean get() = false
 }
 
 /** Return key: a question goes to the assistant, otherwise the app that is being typed opens, otherwise the web search. */
@@ -34,7 +38,9 @@ internal fun submitSearch(c: Context, host: SearchHost, onLaunch: (AppEntry, Rec
     val app = host.searchResults(1).firstOrNull()?.takeIf { it.label.startsWith(q.trim(), ignoreCase = true) }
     when {
         app != null -> onLaunch(app, Rect.Zero)
-        assistant != null && AppSearch.isQuestion(q) -> AppSearch.ask(c, assistant, q)
+        // in "Search or Ask" everything that is not an app goes to the assistant on the phone ("set a timer" is no question)
+        AppSearch.isOnPhone(c, assistant) && (host.askShown || AppSearch.isQuestion(q)) && host.askOnPhone(c, q) -> return
+        assistant != null && !AppSearch.isOnPhone(c, assistant) && AppSearch.isQuestion(q) -> AppSearch.ask(c, assistant, q)
         else -> UniversalSearch.searchWeb(c, q)
     }
     host.closeSearch(animated = false)

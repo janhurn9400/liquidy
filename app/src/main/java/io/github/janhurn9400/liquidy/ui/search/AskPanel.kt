@@ -1,6 +1,15 @@
 package io.github.janhurn9400.liquidy.ui.search
 
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,6 +44,11 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import io.github.janhurn9400.liquidy.R
+import io.github.janhurn9400.liquidy.data.assistant.LocalAssistant
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
@@ -59,7 +73,7 @@ private const val PER_ROW = 4
  * Back or Home closes it.
  */
 @Composable
-fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit) {
+fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit, onVoice: (() -> Unit)? = null) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -86,6 +100,9 @@ fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit) {
     ) {
         val full = maxWidth.value - 2 * L.SIDE
         val typing = model.query.isNotBlank()
+        val talking = LocalAssistant.turns.isNotEmpty()
+        val keyboardH = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
+        val answerRoom = (maxHeight - (L.TOP + L.FIELD_H + L.GAP + L.ANSWER_ROOM).dp - keyboardH).coerceAtLeast(L.FIELD_H.dp)
         if (typing) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.askAmount.value.coerceIn(0f, 1f) }
                 .background(Color.Black.copy(alpha = L.RESULTS_DIM)))
@@ -122,14 +139,20 @@ fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit) {
                     )
                 }
                 Spacer(Modifier.width(L.MIC_GAP.dp)) // long typed text stops short of the mic
-                MicGlyph(L.MIC.dp, DesignTokens.searchPlaceholderColor)
+                // only the assistant on the phone listens; otherwise the mic is part of the picture, as before
+                val listens = onVoice != null && AppSearch.isOnPhone(context, AppSearch.current(context))
+                Box(if (listens) Modifier.clickable(none, null) { onVoice?.invoke() } else Modifier) {
+                    MicGlyph(L.MIC.dp, if (listens) Color.White else DesignTokens.searchPlaceholderColor)
+                }
             }
         }
 
         // suggested apps
         val rows = AppSearch.suggestionRows
         val apps = if (rows == 0) emptyList() else model.searchSuggestions(PER_ROW * rows)
-        if (!typing) Column(Modifier.offset(x = L.SIDE.dp, y = (L.TOP + L.FIELD_H + L.GAP).dp).width(full.dp),
+        if (!typing && talking) Conversation(model, answerRoom,
+            Modifier.offset(x = L.SIDE.dp, y = (L.TOP + L.FIELD_H + L.GAP).dp).width(full.dp))
+        if (!typing && !talking) Column(Modifier.offset(x = L.SIDE.dp, y = (L.TOP + L.FIELD_H + L.GAP).dp).width(full.dp),
             verticalArrangement = Arrangement.spacedBy(L.GAP.dp)) {
           if (apps.isNotEmpty()) {
             val lines = apps.chunked(PER_ROW)
@@ -158,6 +181,74 @@ fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit) {
         }
           BeforeSearching(model, Modifier.fillMaxWidth().graphicsLayer { alpha = model.askAmount.value.coerceIn(0f, 1f) },
               maxRows = if (apps.size > PER_ROW) 2 else 4, fill = Color.Black.copy(alpha = L.DARK))
+        }
+    }
+}
+
+/** The assistant's questions and answers, newest at the bottom; below them the installed assistant apps to ask instead. */
+@Composable
+private fun Conversation(model: HomeModel, maxHeight: Dp, modifier: Modifier) {
+    val context = LocalContext.current
+    val none = remember { MutableInteractionSource() }
+    val scroll = rememberScrollState()
+    val turns = LocalAssistant.turns
+    val others = remember { AppSearch.others(context).take(1) }
+    LaunchedEffect(scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
+    Column(modifier.graphicsLayer { alpha = model.askAmount.value.coerceIn(0f, 1f) }, verticalArrangement = Arrangement.spacedBy(L.GAP.dp)) {
+        LiquidGlass(
+            shape = RoundedRectangle(L.CARD_CORNER.dp),
+            thickness = DesignTokens.glassThicknessLarge.value,
+            blur = L.BLUR.dp, whiteTint = 0f, blackTint = L.DARK,
+            modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight - (L.CHIP_H + L.GAP).dp).clickable(none, null) { },
+        ) {
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(L.ANSWER_PAD.dp),
+                verticalArrangement = Arrangement.spacedBy(L.ANSWER_GAP.dp)) {
+                val base = TextStyle(fontFamily = Inter, fontSize = L.ANSWER_SP.sp, color = Color.White)
+                turns.forEach { turn ->
+                    BasicText(turn.question, style = base.copy(fontSize = L.QUESTION_SP.sp, color = DesignTokens.searchPlaceholderColor))
+                    BasicText(
+                        when {
+                            turn.failed -> stringResource(R.string.assistant_failed)
+                            turn.answer.isEmpty() -> stringResource(R.string.assistant_thinking)
+                            else -> turn.answer
+                        }, style = base,
+                    )
+                }
+            }
+        }
+        val last = turns.lastOrNull()?.question
+        if (last != null) others.forEach { a ->
+            LiquidGlass(
+                shape = RoundedRectangle((L.CHIP_H / 2).dp),
+                thickness = DesignTokens.glassThicknessLarge.value,
+                blur = L.BLUR.dp, whiteTint = 0f, blackTint = L.DARK,
+                modifier = Modifier.height(L.CHIP_H.dp).clickable(none, null) { AppSearch.ask(context, a, last); model.closeSearch(animated = false) },
+            ) {
+                BasicText(stringResource(R.string.search_ask, a.label),
+                    Modifier.align(Alignment.Center).padding(horizontal = L.CHIP_PAD.dp),
+                    style = TextStyle(fontFamily = Inter, fontSize = L.QUESTION_SP.sp, color = Color.White))
+            }
+        }
+    }
+}
+
+/**
+ * Speaking a question: Android's speech recognizer shows its own sheet, so Liquidy needs no microphone permission.
+ * Lives with the home screen, so the result still arrives if the panel was closed meanwhile.
+ */
+@Composable
+fun rememberVoiceQuestion(model: HomeModel): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!said.isNullOrBlank()) model.askOnPhone(context, said)
+    }
+    return remember(launcher) {
+        {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            runCatching { launcher.launch(intent) }.onFailure { android.util.Log.w("AskPanel", "speech", it) }
         }
     }
 }

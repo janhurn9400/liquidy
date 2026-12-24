@@ -10,6 +10,8 @@ kyantShapes = "1.2.1" # = transitive Version von backdrop 2.0.1
 
 shizuku = "13.1.5"
 litert = "1.4.0"
+# 0.19.1 is the last one with everything in its own native library: newer ones pull in libLiteRt.so, which clashes with litert
+litertlm = "0.19.1"
 junit = "4.13.2"
 hiddenApiBypass = "6.1"
 
@@ -54,6 +56,9 @@ jdom2 = { group = "org.jdom", name = "jdom2", version.ref = "jdom2" }
 commons-lang3 = { group = "org.apache.commons", name = "commons-lang3", version.ref = "commonsLang3" }
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 httpclient = { group = "org.apache.httpcomponents", name = "httpclient", version.ref = "httpclient" }
+
+# runs the optional on-phone assistant model (Apache-2.0, no Play services)
+litertlm = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 
 # unit tests (app/src/test, plain JVM)
 junit = { group = "junit", name = "junit", version.ref = "junit" }
