@@ -418,6 +418,11 @@ object DesignTokens {
     const val ICON_DEPTH_DROP = 0.022f
     const val ICON_DEPTH_EDGE = 0.55f      // light along the motif's upper edges
     const val ICON_DEPTH_EDGE_W = 0.012f
+    // glass under icons and widgets (the folder's glass plus this) [ESTIMATED]
+    const val GLASS_ICON_DARK = 0.5f       // black on the glass in the Dark style
+    const val GLASS_TINT_WASH = 0.7f       // tint colour over the glass, Tinted Light
+    const val GLASS_MINI_FILL = 0.16f      // tiny icons in folders and library tiles: a flat film instead of glass
+    const val GLASS_WIDGET_BLACK = 0.22f   // widgets: a bit darker and more frosted than icons, so text stays readable
     const val ICON_GLYPH_BOTTOM = 0.82f    // opacity of a one-colour motif at its lower end
     const val ICON_CLEAR_DARK_TINT = 0.22f // Clear icons: less black than the widgets' glass, with a little milk
     const val ICON_CLEAR_DARK_MILK = 0.07f

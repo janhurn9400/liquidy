@@ -242,25 +242,36 @@ fun RemindersSheet(amount: () -> Float, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Circle(size: androidx.compose.ui.unit.Dp, done: Boolean) = Canvas(Modifier.size(size)) {
+private fun Circle(size: androidx.compose.ui.unit.Dp, done: Boolean) {
+    val ink = glyphOnColour()
+    Canvas(Modifier.size(size)) {
     val r = this.size.minDimension / 2
     if (done) {
         drawCircle(ORANGE, r)
         val w = r * 0.22f
-        drawLine(Color.White, Offset(r * 0.55f, r * 1.0f), Offset(r * 0.88f, r * 1.32f), w, StrokeCap.Round)
-        drawLine(Color.White, Offset(r * 0.88f, r * 1.32f), Offset(r * 1.45f, r * 0.7f), w, StrokeCap.Round)
+        drawLine(ink, Offset(r * 0.55f, r * 1.0f), Offset(r * 0.88f, r * 1.32f), w, StrokeCap.Round)
+        drawLine(ink, Offset(r * 0.88f, r * 1.32f), Offset(r * 1.45f, r * 0.7f), w, StrokeCap.Round)
     } else drawCircle(Color(0xFF8E8E93), r - r * 0.1f, style = Stroke(r * 0.16f))
+}
+}
+
+/** A glyph on a coloured disc. Clear and Tinted turn the disc light, so there the glyph is dark. */
+@Composable
+private fun glyphOnColour(): Color = when (WidgetLook.current()) {
+    WidgetLook.Original, WidgetLook.Dark -> Color.White
+    else -> Color(0xFF1C1C1E)
 }
 
 @Composable
 private fun ListGlyph(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(size).clip(RoundedCornerShape(50)).background(ORANGE),
     contentAlignment = Alignment.Center) {
+    val ink = glyphOnColour()
     Canvas(Modifier.size(size * 0.55f)) {
         val s = this.size.width; val w = s * 0.12f
         for (k in 0..2) {
             val y = s * (0.2f + k * 0.3f)
-            drawCircle(Color.White, w * 0.7f, Offset(s * 0.12f, y))
-            drawLine(Color.White, Offset(s * 0.35f, y), Offset(s * 0.95f, y), w, StrokeCap.Round)
+            drawCircle(ink, w * 0.7f, Offset(s * 0.12f, y))
+            drawLine(ink, Offset(s * 0.35f, y), Offset(s * 0.95f, y), w, StrokeCap.Round)
         }
     }
 }

@@ -139,6 +139,7 @@ private fun MiniGrid(apps: List<AppEntry?>) {
                 )
                 .size(mini),
             shape = miniShape,
+            glass = false,
         )
     }
 }
