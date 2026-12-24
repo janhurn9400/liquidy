@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.glass
 
+import io.github.janhurn9400.liquidy.data.frozen
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -82,7 +83,7 @@ object WallpaperStore {
         android.graphics.Canvas(out).drawBitmap(bmp.asAndroidBitmap(),
             android.graphics.Rect(kotlin.math.round(r.left).toInt(), kotlin.math.round(r.top).toInt(), kotlin.math.round(r.right).toInt(), kotlin.math.round(r.bottom).toInt()),
             android.graphics.Rect(0, 0, bmp.width, bmp.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-        return out.asImageBitmap()
+        return out.frozen().asImageBitmap()
     }
 
     /**
@@ -187,7 +188,8 @@ object WallpaperRenderer {
             WallpaperKind.Colour -> solid(toned(s.color, s.tone), w, h)
             WallpaperKind.Gradient -> gradient(toned(s.color, s.tone), w, h)
             WallpaperKind.Photo -> photo(context, s, w, h) ?: Wallpaper.generate(w, h)
-        }
+        // immutable, or the home screen makes a second screen-sized copy of it (gpuCacheable)
+        }.let { it.asAndroidBitmap().frozen().asImageBitmap() }
     }
 
     private fun solid(c: Int, w: Int, h: Int): ImageBitmap {
@@ -377,7 +379,7 @@ object SystemWallpaper {
                 c.scale(correction.zoom, correction.zoom, w / 2f, h / 2f)
             }
             d.draw(c)
-            out.asImageBitmap()
+            out.frozen().asImageBitmap()
         }.onFailure { android.util.Log.w("SystemWallpaper", "not readable", it) }.getOrNull()
     }
 }
