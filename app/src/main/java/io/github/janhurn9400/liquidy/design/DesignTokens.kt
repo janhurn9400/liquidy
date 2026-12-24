@@ -302,11 +302,12 @@ object DesignTokens {
     val ctxText = Color(0xFFFDFAFB)
 
     // ── Delete dialog (T-ALERT) [ESTIMATED] iOS 26/27 alert style ─────────────────────
-    val alertWidth = dpToken("T-ALERT.w", "Dialog width", "Dialog", 300f, 240f, 360f)
+    // width, padding, button height and gap measured on the filmed shake alert (RESEARCH "Shake alert"), ±4 pt
+    val alertWidth = dpToken("T-ALERT.w", "Dialog width", "Dialog", 270f, 240f, 360f)
     val alertCorner = dpToken("T-ALERT.r", "Dialog corner radius", "Dialog", 34f, 10f, 50f)
-    val alertPadding = dpToken("T-ALERT.pad", "Dialog padding", "Dialog", 20f, 8f, 32f)
-    val alertButtonHeight = dpToken("T-ALERT.btnH", "Dialog button height", "Dialog", 48f, 36f, 60f)
-    val alertButtonGap = dpToken("T-ALERT.gap", "Dialog button gap", "Dialog", 8f, 0f, 16f)
+    val alertPadding = dpToken("T-ALERT.pad", "Dialog padding", "Dialog", 14f, 8f, 32f)
+    val alertButtonHeight = dpToken("T-ALERT.btnH", "Dialog button height", "Dialog", 42f, 36f, 60f)
+    val alertButtonGap = dpToken("T-ALERT.gap", "Dialog button gap", "Dialog", 7f, 0f, 16f)
     val alertTitleSize = tunable("T-ALERT.title", "Dialog title size", "Dialog", 17f, 12f, 22f, "sp")
     val alertBodySize = tunable("T-ALERT.body", "Dialog text size", "Dialog", 14f, 10f, 18f, "sp")
     val alertScrim = tunable("T-ALERT.scrim", "Dialog dimming", "Dialog", 0.2f, 0f, 0.6f)
@@ -800,8 +801,8 @@ object NcLayout {
     val clockHMinScale = tunable("T-NC.clockHMin", "Clock handle: lowest height (× normal)", "Notification Center", 0.38f, 0.2f, 1f)
     val clockHMaxScale = tunable("T-NC.clockHMax", "Clock handle: highest height (× normal)", "Notification Center", 1.32f, 1f, 1.8f)
     val clockHandleNarrow = tunable("T-NC.clockNarrow", "Clock handle: width lost at the lowest", "Notification Center", 0.02f, 0f, 0.3f)
-    // Compact clock (iOS 27, Font & Colour › button at the top right): time beside the date in one row, as tall as the date
-    val compactGap = tunable("T-NC.compactGap", "Compact clock: gap date – time", "Notification Center", 8f, 2f, 30f, "pt") // [ESTIMATED]
+    // Compact clock (iOS 27, Font & Colour › button at the top right): time before the date in one row, as tall as the date
+    val compactGap = tunable("T-NC.compactGap", "Compact clock: gap time – date", "Notification Center", 20f, 2f, 30f, "pt") // [MEASURED] filmed phone, ±3
     val editDateTop = tunable("T-NC.editDateTop", "Edit: date cap top", "Notification Center", 74f, 40f, 200f, "pt") // [MEASURED] 21.0 vs 50.0 s
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
     val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 21f, 14f, 30f, "sp")

@@ -85,8 +85,8 @@ internal fun widgetContentEffect(look: WidgetLook): androidx.compose.ui.graphics
  *  - Clear / Tinted: what stands out is drawn in [ink].
  *  A dark symbol on a filled button stays dark in Clear / Tinted: cut out to the glass it would all but vanish over a
  *  bright wallpaper. [reach] (px) is how far to look around a pixel for the fill it sits in.
- * A widget whose edges don't agree on one colour is a picture and is left as it is; so is anything with fine detail,
- * even where its colour is close to the plate's: a wrong guess must not leave an empty box.
+ * The widget's own rim is dropped (it does not follow our corners). A widget whose edges don't agree on one colour is a
+ * picture and is left as it is: a wrong guess must not leave an empty box.
  */
 internal fun widgetStyleEffect(look: WidgetLook, area: FloatArray, ink: Color, reach: Float): androidx.compose.ui.graphics.RenderEffect {
     val sh = android.graphics.RuntimeShader(WIDGET_STYLE_AGSL)
@@ -132,19 +132,20 @@ half4 main(float2 p) {
     if (agreeing < 2.5) return c;
     float3 plate = (float3(s0.rgb) * w.x + float3(s1.rgb) * w.y + float3(s2.rgb) * w.z + float3(s3.rgb) * w.w)
         / (float(s0.a) * w.x + float(s1.a) * w.y + float(s2.a) * w.z + float(s3.a) * w.w + 0.0001);
-    half4 n0 = content.eval(p + float2(2.0, 0.0));
-    half4 n1 = content.eval(p + float2(0.0, 2.0));
-    float detail = max(length(float3(c.rgb - n0.rgb)), length(float3(c.rgb - n1.rgb)));
     float away = length(col - plate);
-    // detail only counts close to the plate's colour, and for a pixel that itself differs a little: it is there so faint
-    // writing is not lost, not to thicken what already shows
-    float faint = detail * 3.0 * smoothstep(0.02, 0.08, away) * (1.0 - step(0.2, away));
+    // the widget's own rim: its corners are not those of our glass, so a border drawn there shows as a second outline.
+    // Anything this close to where the widget ends goes.
+    for (int i = 0; i < 8; i++) {
+        float t = float(i) * 0.785398;
+        if (content.eval(p + reach * 0.45 * float2(cos(t), sin(t))).a < 0.5) return half4(0.0);
+    }
+    // writing close to the plate's colour still has to show, and as solid letters
+    float low = clamp((away - 0.02) / 0.2, 0.0, 1.0);
     if (mode > 0.5) {
         // one ink, so shades carry the picture: the further in brightness from the plate, the stronger. A filled button
         // and the symbol on it then differ, instead of both turning into one white disc.
-        float shade = max(abs(lum(col) - plateL) * 1.2, 0.35 * min(away / 0.35, 1.0));
-        // a pixel with a fill on most sides is a symbol (or its button): there the shades alone count (no faint
-        // edges), and what isn't ink is dark, not glass
+        float shade = clamp(abs(lum(col) - plateL) * 1.2, 0.0, 1.0);
+        // a pixel with a fill on most sides is a symbol (or its button): what isn't ink there is dark, not glass
         float inside = 0.0;
         if (shade < 0.9) {
             for (int i = 0; i < 8; i++) {
@@ -154,11 +155,14 @@ half4 main(float2 p) {
             }
         }
         bool filled = inside > 5.5;
-        k = clamp(filled ? shade : max(shade, faint), 0.0, 1.0) * float(c.a);
+        // grey writing on the bare plate gets a floor. Fills and coloured shapes keep their true shade, so a button
+        // stays even and its symbol stands out
+        float grey = 1.0 - smoothstep(0.1, 0.3, max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b)));
+        k = (filled ? shade : max(shade, 0.75 * low * grey)) * float(c.a);
         float alpha_ = filled ? k + (1.0 - k) * 0.8 * float(c.a) : k;
         return half4(half3(ink) * k, alpha_);
     }
-    k = clamp(max(away / 0.35, faint), 0.0, 1.0) * float(c.a);
+    k = low * float(c.a);
     float3 rgb = col;
     if (plateL > 0.5) {
         float hi = max(col.r, max(col.g, col.b));

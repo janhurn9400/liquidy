@@ -10,6 +10,10 @@ class LayoutHistory<S : Any>(private val content: (S) -> Any) {
     private val redoStack = ArrayDeque<S>()
     private var current: S? = null
 
+    /** The state the next undo leaves (it carries what was done last), and the one the next redo goes to. */
+    val undoing: S? get() = current.takeIf { canUndo }
+    val redoing: S? get() = redoStack.lastOrNull()
+
     val canUndo get() = undoStack.isNotEmpty()
     val canRedo get() = redoStack.isNotEmpty()
 

@@ -105,6 +105,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- "Show on Wake": the Notification Center in front of Android's lock screen -->
+        <activity
+            android:name=".ui.lock.LockScreenActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
+            android:theme="@style/Theme.LockScreen" />
         <!-- Shizuku hands its binder to the app through this provider (shizuku.rikka.app, API 13) -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

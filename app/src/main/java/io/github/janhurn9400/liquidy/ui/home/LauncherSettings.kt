@@ -412,6 +412,18 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     }
                 }
                 Section(null) { LinkRow(stringResource(R.string.settings_notifications)) { openSub(SubPage.Notifications) } }
+                if (io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.NcPlugin.ID))
+                    Section(stringResource(R.string.settings_sec_lock), footer = stringResource(R.string.settings_lock_footer)) {
+                        val service = remember(tick) { io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context) }
+                        val lock = io.github.janhurn9400.liquidy.data.LockScreen
+                        remember(tick) { lock.load(context) }
+                        if (!service) LinkRow(stringResource(R.string.settings_lock_wake), stringResource(R.string.settings_status_over_apps_service)) {
+                            open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        } else {
+                            ToggleRow(stringResource(R.string.settings_lock_wake), lock.enabled) { lock.set(context, it) }
+                            if (lock.enabled) { Divider(); ToggleRow(stringResource(R.string.settings_lock_previews), lock.previews) { lock.setPreviews(context, it) } }
+                        }
+                    }
             }
             Category.HomeScreen -> {
                 if (FoldableStyle.supportsDuo(context)) Section(stringResource(R.string.settings_sec_layout), footer = stringResource(R.string.settings_duo_footer)) {
@@ -1625,22 +1637,18 @@ private fun GlassPreviewCard(modifier: Modifier) {
     val fallback = remember { if (wallpaper == null) io.github.janhurn9400.liquidy.glass.Wallpaper.generateColorful(800, 800) else null }
     val image = wallpaper ?: fallback!!
     val source = rememberLayerBackdrop()
-    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(PREVIEW_CORNER.dp)).background(PREVIEW_DARK)) {
-        // Glass source: image (top ≈ 55 %) + dark text part
-        Column(Modifier.matchParentSize().layerBackdrop(source)) {
-            androidx.compose.foundation.Image(image, null, Modifier.fillMaxWidth().weight(PREVIEW_IMAGE_SHARE),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            Column(Modifier.fillMaxWidth().weight(1f - PREVIEW_IMAGE_SHARE).background(PREVIEW_DARK).padding(horizontal = 18.dp, vertical = 14.dp)) {
-                BasicText(stringResource(R.string.settings_glass_preview_title), maxLines = 1,
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.White))
-                BasicText(stringResource(R.string.settings_glass_preview_sub), maxLines = 1,
-                    style = TextStyle(fontFamily = Inter, fontSize = 22.sp, color = Color.White.copy(alpha = 0.55f)))
-                Spacer(Modifier.height(8.dp))
-                BasicText(stringResource(R.string.settings_glass_preview_body),
-                    style = TextStyle(fontFamily = Inter, fontSize = 17.sp, lineHeight = 22.sp, color = Color.White))
-            }
-        }
-        // Glass over the text: round button (filter) + search field, like in the iOS preview
+    // as on the new system's page: a light card with the text on top and the picture below, the glass lying on the picture
+    Column(modifier.clip(RoundedCornerShape(PREVIEW_CORNER.dp)).background(Color.White).padding(PREVIEW_PAD.dp)) {
+        BasicText(stringResource(R.string.settings_glass_preview_title), Modifier.padding(top = 6.dp), maxLines = 1,
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.Black))
+        BasicText(stringResource(R.string.settings_glass_preview_sub), maxLines = 1,
+            style = TextStyle(fontFamily = Inter, fontSize = 22.sp, color = GREY))
+        BasicText(stringResource(R.string.settings_glass_preview_body), Modifier.padding(top = 8.dp, bottom = 14.dp),
+            style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 20.sp, color = Color(0xFF3C3C43)))
+        Box(Modifier.fillMaxWidth().height(PREVIEW_IMAGE_H.dp).clip(RoundedCornerShape((PREVIEW_CORNER - PREVIEW_PAD).dp))) {
+        androidx.compose.foundation.Image(image, null, Modifier.matchParentSize().layerBackdrop(source),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        // Glass over the picture: round button (filter) + search field
         CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop provides source) {
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = PREVIEW_CONTROLS_BOTTOM.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -1669,6 +1677,7 @@ private fun GlassPreviewCard(modifier: Modifier) {
                 }
             }
         }
+    }
     }
 }
 
@@ -1947,11 +1956,11 @@ private const val HERO_TOP = 46f
 // button/search field 46 pt tall, bottom edge ≈ 44 pt above the card edge
 private const val PREVIEW_MAX_W = 420f
 private const val PREVIEW_CORNER = 26f
-private const val PREVIEW_IMAGE_SHARE = 0.55f
-private const val PREVIEW_CONTROL_H = 46f
-private const val PREVIEW_CONTROLS_BOTTOM = 44f
+private const val PREVIEW_PAD = 14f
+private const val PREVIEW_IMAGE_H = 170f
+private const val PREVIEW_CONTROL_H = 40f
+private const val PREVIEW_CONTROLS_BOTTOM = 14f
 private const val PREVIEW_GLASS_WHITE = 0.1f
-private val PREVIEW_DARK = Color(0xFF252321)
 private const val ROW_H = 52f
 private const val ICON = 29f
 private const val TILE_CORNER = 0.225f // corners of the category tile relative to the edge (iOS settings)
