@@ -828,3 +828,7 @@ search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone
 `ui/widgets/MonthWidget.kt`: month and year in red, the current week on a band, today in a red circle; medium and large
 have arrows, a tap on the title returns to this month. From the original's video (youtube GngAGGNcT7U, ~3:10), sizes
 estimated.
+## Control Center page indicator (2026-12-24)
+Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
+connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].
+Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.
