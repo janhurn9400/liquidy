@@ -89,6 +89,9 @@ object Tweaks {
 
     private fun prefs(c: Context): SharedPreferences = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** The grid is stored with the layout it belongs to: a restored backup must not reflow a 5-column layout into 4. */
+    private fun gridPrefs(c: Context): SharedPreferences = c.getSharedPreferences("layout", Context.MODE_PRIVATE)
+
     fun load(c: Context) {
         val p = prefs(c)
         pageEffect = PageEffect.entries.firstOrNull { it.name == p.getString("pageEffect", null) } ?: PageEffect.None
@@ -99,8 +102,9 @@ object Tweaks {
         iconMore = p.getBoolean("iconMore", false)
         hiddenUnder = p.all.entries.filter { it.key.startsWith("under.") }
             .associate { it.key.removePrefix("under.") to (it.value as? String).orEmpty().split('\n').filter(String::isNotBlank) }
-        gridColumns = p.getInt("gridColumns", DesignTokens.GRID_COLUMNS)
-        gridRows = p.getInt("gridRows", DesignTokens.GRID_ROWS)
+        val grid = gridPrefs(c).takeIf { it.contains("gridColumns") } ?: p // first builds with grids kept it with the tweaks
+        gridColumns = grid.getInt("gridColumns", DesignTokens.GRID_COLUMNS)
+        gridRows = grid.getInt("gridRows", DesignTokens.GRID_ROWS)
         scrollingDock = p.getBoolean("scrollingDock", false)
         clearDock = p.getBoolean("clearDock", false)
         hideLabels = p.getBoolean("hideLabels", false)
@@ -121,7 +125,7 @@ object Tweaks {
     fun setGrid(c: Context, columns: Int, rows: Int) {
         gridColumns = columns
         gridRows = rows
-        prefs(c).edit().putInt("gridColumns", columns).putInt("gridRows", rows).apply()
+        gridPrefs(c).edit().putInt("gridColumns", columns).putInt("gridRows", rows).apply()
     }
     fun setScrollingDock(c: Context, on: Boolean) { scrollingDock = on; put(c, "scrollingDock", on) }
     fun setClearDock(c: Context, on: Boolean) { clearDock = on; put(c, "clearDock", on) }

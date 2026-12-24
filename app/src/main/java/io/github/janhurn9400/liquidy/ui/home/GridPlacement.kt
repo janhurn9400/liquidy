@@ -136,7 +136,7 @@ object GridPlacement {
         val (c, r) = size(key)
         var col = (cell % COLS).coerceIn(0, COLS - 1)
         var row = (cell / COLS).coerceIn(0, ROWS - r)
-        if (c > 1) col = (col / 2 * 2).coerceAtMost(COLS - c)
+        if (c > 1) col = (col / 2 * 2).coerceAtMost((COLS - c) / 2 * 2) // an odd column is none (5-column grid)
         if (r > 1 && rowPairs) row = (row / 2 * 2).coerceAtMost(ROWS - r)
         val target = row * COLS + col
         val cells = place(keys, size)

@@ -2178,7 +2178,8 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
     model.folderRenaming = false
     // Minus badge → "Remove App?" like on the home screen
     if (model.editing) {
-        val badgeKey = onPage.firstOrNull { (i, _) ->
+        val badgeKey = onPage.firstOrNull { (i, key) ->
+            if (isFolder(key)) return@firstOrNull false // a folder inside has no badge: there is no app to remove
             val c = slotTopLeft(i) + Offset(DesignTokens.badgeOffsetX.value * density, DesignTokens.badgeOffsetY.value * density)
             (c - down.position).getDistance() <= (DesignTokens.badgeSize.value / 2 + DesignTokens.badgeHitSlop.value) * density
         }
