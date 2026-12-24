@@ -1212,6 +1212,9 @@ fun HomeScreen(
                     }
             }
         }
+        /** A swipe on an app icon that opens a sheet: up = preview, down = the apps under it (Tweaks). */
+        fun iconSwipe(hit: Hit, up: Boolean): Boolean =
+            hit is Hit.Icon && model.apps[hit.key] != null && if (up) Tweaks.iconPreview else Tweaks.iconMore
         /** Time and place of the last tap on an empty spot, for the double tap. */
         val lastTap = remember { LongArray(1) }
         val lastTapAt = remember { arrayOf(Offset.Zero) }
@@ -1501,7 +1504,10 @@ fun HomeScreen(
                                         Mode.TweakSwipe -> {
                                             val dy = change.position.y - down.position.y
                                             val g = if (acc.y < 0) TweakGesture.SwipeUp else TweakGesture.SwipeDown
-                                            if (dy * sign(acc.y) >= DesignTokens.TWEAK_SWIPE * density) runTweak(Tweaks.action(g))
+                                            if (dy * sign(acc.y) >= DesignTokens.TWEAK_SWIPE * density) {
+                                                if (iconSwipe(hit, acc.y < 0)) { model.haptic(); model.iconSheet = IconSheetRequest((hit as Hit.Icon).key, acc.y < 0) }
+                                                else runTweak(Tweaks.action(g))
+                                            }
                                         }
                                         Mode.DockScroll -> {
                                             val v = -tracker.calculateVelocity().x
@@ -1613,6 +1619,7 @@ fun HomeScreen(
                                                     // Duo unfolded: pulling down on the Today column scrolls (rubber band) instead of opening search [recording 14:57]
                                                     hit is Hit.Today && acc.y > 0 && model.todayScroll.value <= LIB_PULL_TOP && !(geo.duo && geo.unfolded) -> Mode.Vertical
                                                     hit is Hit.Today -> { libScrollStart = model.todayScroll.value; model.todayTouching = true; scope.launch { model.todayScroll.stop() }; Mode.TodayScroll }
+                                                    !model.editing && iconSwipe(hit, acc.y < 0) -> Mode.TweakSwipe
                                                     // a swipe the user gave an action of its own (Tweaks)
                                                     !model.editing && (hit is Hit.Empty || hit is Hit.Icon) &&
                                                         Tweaks.action(if (acc.y < 0) TweakGesture.SwipeUp else TweakGesture.SwipeDown) != TweakAction.Default -> Mode.TweakSwipe
@@ -1894,6 +1901,14 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+
+        model.iconSheet?.let { request ->
+            IconSheet(model, request, onOpen = { app ->
+                val tl = iconScreenTopLeft(request.key) ?: Offset((w - geo.icon) / 2, (h - geo.icon) / 2)
+                model.launchedIconKey = null
+                onLaunch(app, Rect(tl, Size(geo.icon, geo.icon)))
+            }) { model.iconSheet = null }
         }
 
         // ── Search ─────────────────────────────────────────────────────────────────

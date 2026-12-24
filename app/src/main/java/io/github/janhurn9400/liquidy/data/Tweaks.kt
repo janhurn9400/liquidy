@@ -42,6 +42,10 @@ object Tweaks {
         private set
     var endlessPages by mutableStateOf(false)
         private set
+    var iconPreview by mutableStateOf(false)
+        private set
+    var iconMore by mutableStateOf(false)
+        private set
     var scrollingDock by mutableStateOf(false)
         private set
     var clearDock by mutableStateOf(false)
@@ -57,6 +61,16 @@ object Tweaks {
     var carrier by mutableStateOf("")
         private set
 
+    /** Apps kept under an app's icon (icon key → icon keys). */
+    private var hiddenUnder by mutableStateOf(emptyMap<String, List<String>>())
+
+    fun under(key: String): List<String> = hiddenUnder[key].orEmpty()
+
+    fun setUnder(c: Context, key: String, apps: List<String>) {
+        hiddenUnder = hiddenUnder + (key to apps)
+        prefs(c).edit().putString("under.$key", apps.joinToString("\n")).apply()
+    }
+
     private var actions by mutableStateOf(emptyMap<TweakGesture, TweakAction>())
 
     fun action(g: TweakGesture): TweakAction = actions[g] ?: TweakAction.Default
@@ -67,6 +81,10 @@ object Tweaks {
         val p = prefs(c)
         pageEffect = PageEffect.entries.firstOrNull { it.name == p.getString("pageEffect", null) } ?: PageEffect.None
         endlessPages = p.getBoolean("endlessPages", false)
+        iconPreview = p.getBoolean("iconPreview", false)
+        iconMore = p.getBoolean("iconMore", false)
+        hiddenUnder = p.all.entries.filter { it.key.startsWith("under.") }
+            .associate { it.key.removePrefix("under.") to (it.value as? String).orEmpty().split('\n').filter(String::isNotBlank) }
         scrollingDock = p.getBoolean("scrollingDock", false)
         clearDock = p.getBoolean("clearDock", false)
         hideLabels = p.getBoolean("hideLabels", false)
@@ -80,6 +98,8 @@ object Tweaks {
 
     fun setPageEffect(c: Context, e: PageEffect) { pageEffect = e; prefs(c).edit().putString("pageEffect", e.name).apply() }
     fun setEndlessPages(c: Context, on: Boolean) { endlessPages = on; put(c, "endlessPages", on) }
+    fun setIconPreview(c: Context, on: Boolean) { iconPreview = on; put(c, "iconPreview", on) }
+    fun setIconMore(c: Context, on: Boolean) { iconMore = on; put(c, "iconMore", on) }
     fun setScrollingDock(c: Context, on: Boolean) { scrollingDock = on; put(c, "scrollingDock", on) }
     fun setClearDock(c: Context, on: Boolean) { clearDock = on; put(c, "clearDock", on) }
     fun setHideLabels(c: Context, on: Boolean) { hideLabels = on; put(c, "hideLabels", on) }

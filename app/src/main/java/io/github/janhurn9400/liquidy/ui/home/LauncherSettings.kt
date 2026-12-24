@@ -1375,6 +1375,11 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
         Divider()
         LinkRow(stringResource(R.string.tweaks_swipe_down), stringResource(actionName(Tweaks.action(TweakGesture.SwipeDown)))) { openSub(SubPage.SwipeDown) }
     }
+    Section(stringResource(R.string.tweaks_sec_icons), footer = stringResource(R.string.tweaks_icons_footer)) {
+        ToggleRow(stringResource(R.string.tweaks_icon_preview), Tweaks.iconPreview) { Tweaks.setIconPreview(context, it) }
+        Divider()
+        ToggleRow(stringResource(R.string.tweaks_icon_more), Tweaks.iconMore) { Tweaks.setIconMore(context, it) }
+    }
     // the Duo's vertical dock has "More Apps in Dock" under Quirks instead
     Section(stringResource(R.string.settings_sec_dock), footer = if (FoldableStyle.duoStyle) null else stringResource(R.string.tweaks_scroll_dock_footer)) {
         if (!FoldableStyle.duoStyle) {

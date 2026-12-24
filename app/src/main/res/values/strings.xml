@@ -719,4 +719,14 @@
     <string name="tweaks_carrier_footer">Shown in the Control Center instead of your network’s name. Leave empty for the real one.</string>
     <string name="tweaks_endless">Endless Pages</string>
     <string name="tweaks_endless_footer">Swiping past the last page brings you round to the first.</string>
+    <string name="tweaks_sec_icons">Icon Swipes</string>
+    <string name="tweaks_icon_preview">Swipe Up: Preview</string>
+    <string name="tweaks_icon_more">Swipe Down: More Apps</string>
+    <string name="tweaks_icons_footer">Preview shows the app’s notifications and shortcuts. More Apps holds apps you tuck under an icon.</string>
+    <string name="tweaks_preview_access">Allow notification access to see them here</string>
+    <string name="tweaks_preview_none">No notifications</string>
+    <string name="tweaks_preview_shortcuts">Shortcuts</string>
+    <string name="tweaks_preview_open">Open %1$s</string>
+    <string name="tweaks_more_empty">No apps under this icon yet.</string>
+    <string name="tweaks_more_choose">Choose Apps…</string>
 </resources>

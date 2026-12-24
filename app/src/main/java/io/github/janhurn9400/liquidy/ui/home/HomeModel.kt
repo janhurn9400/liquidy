@@ -859,6 +859,12 @@ class HomeModel(
     /** 0 = still, 1 = full jiggle amplitude (M-JIGGLE). */
     val jiggleAmount = Animatable(0f)
     /** Scale of the minus badges and edit buttons (M-BADGE). */
+    /** Tweaks: the sheet of a swiped app icon, null = none. */
+    var iconSheet by mutableStateOf<IconSheetRequest?>(null)
+
+    fun shortcutsOf(app: AppEntry, glyphPx: Int) = repository.shortcuts(app, glyphPx)
+    fun runShortcut(app: AppEntry, shortcut: io.github.janhurn9400.liquidy.data.AppShortcut) = startShortcut(app, shortcut)
+
     /** Scrolling dock (Tweaks): scrolled distance in px. */
     val dockScroll = Animatable(0f)
 

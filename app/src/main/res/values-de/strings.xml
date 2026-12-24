@@ -719,4 +719,14 @@
     <string name="tweaks_carrier_footer">Wird im Kontrollzentrum statt des Netznamens angezeigt. Leer lassen für den echten.</string>
     <string name="tweaks_endless">Endlose Seiten</string>
     <string name="tweaks_endless_footer">Nach der letzten Seite kommt wieder die erste.</string>
+    <string name="tweaks_sec_icons">Wischen auf Symbolen</string>
+    <string name="tweaks_icon_preview">Hoch: Vorschau</string>
+    <string name="tweaks_icon_more">Runter: Weitere Apps</string>
+    <string name="tweaks_icons_footer">Die Vorschau zeigt Mitteilungen und Kurzbefehle der App. „Weitere Apps“ enthält Apps, die du unter ein Symbol legst.</string>
+    <string name="tweaks_preview_access">Mitteilungszugriff erlauben, um sie hier zu sehen</string>
+    <string name="tweaks_preview_none">Keine Mitteilungen</string>
+    <string name="tweaks_preview_shortcuts">Kurzbefehle</string>
+    <string name="tweaks_preview_open">%1$s öffnen</string>
+    <string name="tweaks_more_empty">Noch keine Apps unter diesem Symbol.</string>
+    <string name="tweaks_more_choose">Apps auswählen …</string>
 </resources>
