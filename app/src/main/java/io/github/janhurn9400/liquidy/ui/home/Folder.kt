@@ -272,11 +272,13 @@ fun FolderOverlay(
     // Title: large, bold, white, left-aligned above the panel; fades in with progress
     else Layout(
         content = {
-            BasicText(
-                folder.name,
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = DesignTokens.folderTitleSize.value.sp, color = Color.White),
-                maxLines = 1,
-            )
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                BasicText(
+                    folder.name,
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = DesignTokens.folderTitleSize.value.sp, color = Color.White),
+                    maxLines = 1,
+                )
+            }
         },
         modifier = Modifier.graphicsLayer { alpha = open.progress.value.coerceIn(0f, 1f) },
     ) { m, c ->

@@ -136,7 +136,9 @@ internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, 
                         val tile = tiles.getOrNull(i)
                         if (tile == null) Spacer(Modifier.weight(1f).fillMaxSize())
                         else {
-                            val colours = L.tiles[i % L.tiles.size]
+                            // on glass (Clear, Tinted) coloured tiles turn near white under the style and swallow their white
+                            // labels: a faint pane there instead
+                            val colours = if (LocalWidgetTinted.current) L.glassTile to L.glassTile else L.tiles[i % L.tiles.size]
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(L.corner.dp))
                                 .background(Brush.verticalGradient(listOf(colours.first, colours.second))).widgetTap(tile.open).padding(L.tilePad.dp)) {
                                 tile.icon?.let { Image(it, null, Modifier.size(L.icon.dp).clip(CircleShape)) }

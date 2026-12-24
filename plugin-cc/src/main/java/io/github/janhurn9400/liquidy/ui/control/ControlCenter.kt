@@ -503,6 +503,8 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     var moved = false
+                    var endDy = 0f
+                    var endMs = 0L
                     val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
                     // more than one page: a vertical swipe inside the grid turns pages (rubber band at the ends)
@@ -548,8 +550,10 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                     while (true) {
                         val ev = awaitPointerEvent()
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        c.historical.forEach { tracker.addPosition(it.uptimeMillis, it.position) }
                         tracker.addPosition(c.uptimeMillis, c.position)
                         val dy = c.position.y - down.position.y
+                        endDy = dy / density; endMs = c.uptimeMillis - down.uptimeMillis
                         if (!moved && model.expanded == null && !model.editing && abs(dy) > viewConfiguration.touchSlop) moved = true
                         if (moved) { model.dragOpen(dy / density, screenPt); c.consume() }
                         if (!c.pressed) break
@@ -557,7 +561,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                     // edit mode: tapping an empty spot ends it (like the original)
                     if (!moved) { when { model.editing -> model.exitEdit(); model.expanded != null -> model.collapse(); else -> model.hide() } }
                     else {
-                        val v = tracker.calculateVelocity().y / density
+                        val v = Motion.releaseVelocity(tracker.calculateVelocity().y / density, endDy, endMs)
                         if (v < -Motion.ccFlick.value || model.progress.value < 1f - Motion.ccCommit.value) model.hide(v) else model.show(v)
                     }
                 }
@@ -1096,12 +1100,22 @@ private fun PageDots(model: ControlCenterModel, g: CcGrid, density: Float, alpha
     val h = (n - 1) * pitch + d
     val x = g.left + g.width + CcLayout.PAGE_DOTS_OUT
     val y = g.top + g.pageH / 2 - h / 2
+    // like the original: a heart marks the first page, a note the big player's page, an antenna the connectivity page
+    val store = model.store(LocalContext.current)
+    val items = store.items.toList()
+    val at = io.github.janhurn9400.liquidy.data.CcLayoutStore.pack(items, g.rows)
+    fun pageOf(id: String) = at[id]?.let { it.second / g.rows }
     Box(Modifier.at(PtRect(x - CcLayout.PAGE_DOT_TOUCH / 2 + d / 2, y, CcLayout.PAGE_DOT_TOUCH, h)).graphicsLayer { this.alpha = alpha().coerceIn(0f, 1f) }) {
         for (i in 0 until n) {
-            Box(Modifier.align(Alignment.TopCenter).offset(y = (i * pitch).dp).size(d.dp).clip(CircleShape)
+            val glyph = when (i) { 0 -> Icons.heart; pageOf("media") -> Icons.note; pageOf("connectivity") -> Icons.antenna; else -> null }
+            Box(Modifier.align(Alignment.TopCenter).offset(y = (i * pitch).dp).size(d.dp)
                 .drawBehind {
                     val on = (1f - abs(i - model.page.value)).coerceIn(0f, 1f)
-                    drawCircle(Color.White.copy(alpha = CcLayout.PAGE_DOT_OFF + (1f - CcLayout.PAGE_DOT_OFF) * on))
+                    val ink = Color.White.copy(alpha = CcLayout.PAGE_DOT_OFF + (1f - CcLayout.PAGE_DOT_OFF) * on)
+                    if (glyph == null) drawCircle(ink) else {
+                        val px = CcLayout.PAGE_GLYPH.dp.toPx()
+                        translate((size.width - px) / 2, (size.height - px) / 2) { scale(px / 24f, px / 24f, pivot = Offset.Zero) { drawPath(glyph, ink) } }
+                    }
                 }
                 .pointerInput(i) { detectTapGestures { model.pageTo(i) } })
         }
@@ -1796,6 +1810,9 @@ private object Icons {
     val bell = p("M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z")
     val bellOff = p("M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,11c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68c-0.15,0.03 -0.29,0.08 -0.42,0.12L18,13.68V11zM5.41,3.35L4,4.76l2.81,2.81C6.29,8.57 6,9.73 6,11v5l-2,2v1h14.24l1.74,1.74 1.41,-1.41L5.41,3.35z")
     val speaker = p("M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.850 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z")
+    val heart = p("M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z")
+    val note = p("M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z")
+    val antenna = p("M7.76,16.24C6.67,15.16 6,13.66 6,12s0.67,-3.16 1.76,-4.24l1.42,1.42C8.45,9.9 8,10.9 8,12c0,1.1 0.45,2.1 1.17,2.83zM16.24,16.24C17.33,15.16 18,13.66 18,12s-0.67,-3.16 -1.76,-4.24l-1.42,1.42C15.55,9.9 16,10.9 16,12c0,1.1 -0.45,2.1 -1.17,2.83zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM20,12c0,2.21 -0.9,4.21 -2.35,5.65l1.42,1.42C20.88,17.26 22,14.76 22,12s-1.12,-5.26 -2.93,-7.07l-1.42,1.42C19.1,7.79 20,9.79 20,12zM6.35,6.35L4.93,4.93C3.12,6.74 2,9.24 2,12s1.12,5.26 2.93,7.07l1.42,-1.42C4.9,16.21 4,14.21 4,12s0.9,-4.21 2.35,-5.65z")
     val speakerLow = p("M7,9v6h4l5,5V4l-5,5H7z")
     val sun = p("M12,7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5 5,-2.24 5,-5 -2.24,-5 -5,-5zM2,13h2c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1H2c-0.55,0 -1,0.45 -1,1s0.45,1 1,1zM20,13h2c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1h-2c-0.55,0 -1,0.45 -1,1s0.45,1 1,1zM11,2v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1V2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1zM11,20v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1zM5.99,4.58c-0.39,-0.39 -1.03,-0.39 -1.41,0 -0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0s0.39,-1.03 0,-1.41L5.99,4.58zM18.36,16.95c-0.39,-0.39 -1.03,-0.39 -1.41,0 -0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0 0.39,-0.39 0.39,-1.03 0,-1.41l-1.06,-1.06zM19.42,5.99c0.39,-0.39 0.39,-1.03 0,-1.41 -0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0l1.06,-1.06zM7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41 -0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0l1.06,-1.06z")
     val torch = p("M6,2h12v3H6V2zM6,7v1l2,3v11h8V11l2,-3V7H6zM12,15.5c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z")

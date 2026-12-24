@@ -409,6 +409,7 @@ fun widgetLabel(spec: WidgetSpec): String {
         IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
         IosWidgetTypes.STOCKS -> stringResource(R.string.widget_stocks)
         IosWidgetTypes.NEWS -> stringResource(R.string.widget_news)
+        IosWidgetTypes.MONTH -> stringResource(R.string.widget_month)
         IosWidgetTypes.CONTACTS -> stringResource(R.string.widget_contacts)
         else -> spec.provider?.let { ComponentName.unflattenFromString(it) }?.let { cn ->
             runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(cn.packageName, 0)).toString() }.getOrNull()

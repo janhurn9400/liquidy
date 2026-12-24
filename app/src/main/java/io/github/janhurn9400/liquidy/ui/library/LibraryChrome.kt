@@ -77,7 +77,8 @@ fun LibraryChrome(model: HomeModel, geo: LibraryGeometry, density: Float, pageOf
             }
     ) {
         ScrollEdge(model, geo)
-        LibrarySearchField(model, geo, density)
+        // the field, "App Library" and Cancel have measured places
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize { LibrarySearchField(model, geo, density) }
     }
 }
 

@@ -401,7 +401,7 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
             // categories: a compact left-aligned row of colourful round icons (38.2 s)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("Photos", "Shuffle", "Weather", "Astronomy", "Colour", "Gradient", "Stripes").forEach { label ->
-                    Column(Modifier.width(56.dp).tap {
+                    Column(Modifier.widthIn(min = 56.dp).tap { // a long name ("Astronomy") widens its column instead of breaking
                         when (label) {
                             "Photos" -> photoPick = true
                             "Shuffle" -> shufflePick = true
@@ -415,7 +415,7 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
                         Box(Modifier.size(ADD_NEW_ICON.dp).clip(CircleShape).background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.size((ADD_NEW_ICON * 0.62f).dp)) { drawCategory(label) }
                         }
-                        BasicText(label, Modifier.padding(top = 6.dp), style = text(12f, FontWeight.Normal))
+                        BasicText(label, Modifier.padding(top = 6.dp), style = text(12f, FontWeight.Normal), maxLines = 1, softWrap = false)
                     }
                 }
             }

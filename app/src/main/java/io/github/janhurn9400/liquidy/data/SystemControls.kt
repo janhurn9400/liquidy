@@ -109,7 +109,7 @@ object SystemControls {
         }
         read { nightLight.value = Settings.Secure.getInt(cr, "night_display_activated", 0) != 0 }
         read { autoBrightness.value = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC }
-        read { carrier.value = c.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName.orEmpty() }
+        read { carrier.value = Tweaks.carrier.ifBlank { c.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName.orEmpty() } }
         read { refreshMedia(c) }
         read { watchTorch(c) }
     }

@@ -96,6 +96,8 @@ class HomeGeometry(
     private val phoneLeft get() = DesignTokens.gridSide.value + (widthExtra - columnsExtra) / 2
     private val phoneColPitch get() = DesignTokens.gridColPitch.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
     private val phoneRowPitch get() = DesignTokens.gridRowPitch.value + rowExtra
+    /** The dock's icons spread with the columns on wider phones (they used to stay put and look bunched in the middle). */
+    private val phoneDockPitch get() = DesignTokens.dockIconPitch.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
 
     private val colPitch get() = if (unfolded) openColPitch else if (duo) DUO_COL_PITCH else phoneColPitch
     private val rowPitch get() = if (duo) DUO_ROW_PITCH else phoneRowPitch
@@ -212,10 +214,31 @@ class HomeGeometry(
             val cy = height * DUO_DOCK_CY + px(DUO_DOCK_PITCH) * (index - (count - 1) / 2f)
             return Offset(duoColumnX - icon / 2, cy - icon / 2)
         }
-        val pitch = px(DesignTokens.dockIconPitch.value)
-        val cx = width / 2 + pitch * (index - (count - 1) / 2f)
+        return dockRestPosition(index, count) - Offset(dockScroll(), 0f)
+    }
+
+    /** Scrolling dock (Tweaks): how far it is scrolled, px. Set by HomeScreen. */
+    var dockScroll: () -> Float = { 0f }
+
+    /** [dockPosition] without the scroll. More than [DesignTokens.DOCK_SLOTS] icons start at the first slot and run on. */
+    fun dockRestPosition(index: Int, count: Int): Offset {
+        if (duo) return dockPosition(index, count)
+        val cx = width / 2 + dockPitch * (index - (minOf(count, DesignTokens.DOCK_SLOTS) - 1) / 2f)
         val d = dockRect
         return Offset(cx - icon / 2, d.top + (d.height - icon) / 2)
+    }
+
+    val dockPitch: Float get() = px(phoneDockPitch)
+
+    fun dockMaxScroll(count: Int): Float = if (duo) 0f else (count - DesignTokens.DOCK_SLOTS).coerceAtLeast(0) * dockPitch
+
+    /** 1 for a dock icon in one of the visible slots, fading to 0 as it scrolls past the first or last one. */
+    fun dockVisibility(left: Float): Float {
+        if (duo) return 1f
+        val first = width / 2 - dockPitch * (DesignTokens.DOCK_SLOTS - 1) / 2f - icon / 2
+        val last = first + dockPitch * (DesignTokens.DOCK_SLOTS - 1)
+        val over = maxOf(first - left, left - last, 0f)
+        return (1f - over / (dockPitch * DesignTokens.SCROLL_DOCK_FADE)).coerceIn(0f, 1f)
     }
 
     /** Is [p] in the dock area (drop)? iPhone: below the dock top; Duo: right column. */
@@ -230,9 +253,10 @@ class HomeGeometry(
     }
 
     fun dockIndexAt(x: Float, count: Int): Int {
-        val pitch = px(DesignTokens.dockIconPitch.value)
-        val first = width / 2 - pitch * count / 2f // count+1 slots when inserting
-        return ((x - first) / pitch).toInt().coerceIn(0, count)
+        val pitch = dockPitch
+        // count+1 slots when inserting; a scrolling dock stops growing and counts from its scroll instead
+        val first = width / 2 - pitch * minOf(count, DesignTokens.DOCK_SLOTS) / 2f
+        return ((x + dockScroll() - first) / pitch).toInt().coerceIn(0, count)
     }
 
     // ── Pill ──────────────────────────────────────────────────────────────────

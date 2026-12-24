@@ -193,12 +193,14 @@ private fun CategoryCell(app: AppEntry, shape: ContinuousRoundedShape, labelAlph
         content = {
             io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, Modifier.size(DesignTokens.iconSize.dp)
                 .graphicsLayer { alpha = if (io.github.janhurn9400.liquidy.ui.home.LibraryFlying.key == io.github.janhurn9400.liquidy.ui.home.libraryMenuKey(app.key, io.github.janhurn9400.liquidy.ui.home.CATEGORY_SLOT)) 0f else 1f }, shape = shape)
-            BasicText(
-                app.label,
-                style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = Color.White),
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer { alpha = labelAlpha() },
-            )
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                BasicText(
+                    app.label,
+                    style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = Color.White),
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.graphicsLayer { alpha = labelAlpha() },
+                )
+            }
         },
     ) { ms, _ ->
         val iconP = ms[0].measure(Constraints())

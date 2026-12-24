@@ -190,7 +190,10 @@ internal fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Bo
     // over another app there is no activity to ask from: the hint only shows on the home screen
     val contactPerm = if (model.inActivity) androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { contactsTick++ } else null
-    val assistant = remember { io.github.janhurn9400.liquidy.data.AppSearch.current(context) }
+    val assistant = remember {
+        io.github.janhurn9400.liquidy.data.AppSearch.current(context)
+            ?.takeUnless { !model.inActivity && io.github.janhurn9400.liquidy.data.AppSearch.isOnPhone(context, it) }
+    }
     val asks = assistant != null && calc == null && io.github.janhurn9400.liquidy.data.AppSearch.isQuestion(q)
     val glyphPx = with(LocalDensity.current) { SHORTCUT_GLYPH.dp.roundToPx() }
     val shortcutIndex by androidx.compose.runtime.produceState(emptyList<Triple<AppEntry, String, android.content.pm.ShortcutInfo>>(), model.searchableApps) {
@@ -252,7 +255,11 @@ internal fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Bo
     ) {
         val askRow: @Composable () -> Unit = {
             assistant?.let { a ->
-                AskRow(a, q) { io.github.janhurn9400.liquidy.data.AppSearch.ask(context, a, q); model.closeSearch(animated = false) }
+                AskRow(a, q) {
+                    if (!io.github.janhurn9400.liquidy.data.AppSearch.isOnPhone(context, a)) {
+                        io.github.janhurn9400.liquidy.data.AppSearch.ask(context, a, q); model.closeSearch(animated = false)
+                    } else model.askOnPhone(context, q)
+                }
             }
         }
         if (asks) askRow() // a question: asking comes first
@@ -357,11 +364,13 @@ internal fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
             shape = ContinuousRoundedShape(DesignTokens.iconCorner.dp),
         )
         Spacer(Modifier.height(DesignTokens.searchLabelGap.dp))
-        BasicText(
-            app.label,
-            style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = Color.White, textAlign = TextAlign.Center),
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            BasicText(
+                app.label,
+                style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = Color.White, textAlign = TextAlign.Center),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

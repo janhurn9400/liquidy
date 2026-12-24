@@ -121,6 +121,9 @@ class PowerButtonService : AccessibilityService() {
         /** The running service (overlays of plugins are added through it), null when it is off. */
         val running: android.accessibilityservice.AccessibilityService? get() = instance
 
+        /** A system action of a gesture (Tweaks); false when the service is off. */
+        fun perform(action: Int): Boolean = instance?.performGlobalAction(action) == true
+
         /** true when the service is on and opened the menu. */
         fun showPowerMenu(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) == true
 

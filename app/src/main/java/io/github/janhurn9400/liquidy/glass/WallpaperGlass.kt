@@ -104,10 +104,8 @@ fun WallpaperGlass(
         // 1 · shadow outside the shape: a blurred ROUNDED RECT — Skia draws that analytically on the GPU. A blurred free
         // path was rasterised on the CPU and uploaded again whenever the size changed (folder panel: every frame)
         // (not under clear glass: there the real wallpaper shows through and the shadow would be visible inside)
-        // live wallpaper: refract its still only if it lines up (aligned by hand, or a ROM whose zoom we know)
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        val modelKnown = remember(ctx) { GlassAlign.cropModelKnown(ctx) }
-        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned && !modelKnown
+        // live wallpaper: it moves, so glass stays clear over it unless the user lined up a still picture by hand
+        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned
         if (!clear) Spacer(Modifier.matchParentSize().drawBehind { drawGlassShadow(shape, thickness) })
         // 2 · glass fill: the only part that follows the position (reads [FastGlassState.coords] while drawing)
         Spacer(
@@ -193,6 +191,7 @@ private class FastGlassState {
         fill.setFloatUniform("refractionHeight", height.coerceAtLeast(1f))
         fill.setFloatUniform("refractionAmount", -amount) // Kyant passes it negated (samples inwards)
         fill.setFloatUniform("depthEffect", if (DesignTokens.glassDepth.value > 0.5f) 1f else 0f)
+        fill.setFloatUniform("smear", DesignTokens.glassSmear.value)
     }
 
     /**
@@ -325,6 +324,7 @@ uniform float4 cornerRadii;
 uniform float refractionHeight;
 uniform float refractionAmount;
 uniform float depthEffect;
+uniform float smear;         // sideways softening of the refracted edge (× displacement)
 uniform float saturation;
 uniform float lensOn;
 uniform float4 tints;        // black, white, veil alpha, veil grey
@@ -361,7 +361,15 @@ half4 lensed(float2 coord) {
     float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));
-    return content(coord + d * grad);
+    float2 q = coord + d * grad;
+    float spread = abs(d) * smear;
+    if (spread < 1.0) return content(q);
+    // the lens stretches a thin ring of the picture across the whole edge zone, which shows as hard streaks on a detailed
+    // wallpaper. Real glass diffuses: average a few samples along the edge, more the further the light is bent.
+    float2 side = float2(-grad.y, grad.x) * (spread / 6.0);
+    half4 sum = content(q) + content(q + side) + content(q - side) + content(q + 2.0 * side) + content(q - 2.0 * side)
+        + content(q + 3.0 * side) + content(q - 3.0 * side);
+    return sum / 7.0;
 }
 float gaussCdf(float x) { return 1.0 / (1.0 + exp(-1.702 * x)); } // logistic ≈ Gaussian CDF (AGSL has no tanh/erf)
 half4 main(float2 coord) {

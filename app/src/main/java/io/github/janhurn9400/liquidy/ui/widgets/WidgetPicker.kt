@@ -105,6 +105,7 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit) {
         // The size carousel offers the same sizes as the resize handle on the home screen (HomeModel.widgetSizes)
         val ios = listOf(
             Triple(R.string.widget_calendar, R.string.widget_calendar_desc, IosWidgetTypes.CALENDAR),
+            Triple(R.string.widget_month, R.string.widget_month_desc, IosWidgetTypes.MONTH),
             Triple(R.string.widget_clock, R.string.widget_clock_desc, IosWidgetTypes.CLOCK),
             Triple(R.string.widget_batteries, R.string.widget_batteries_desc, IosWidgetTypes.BATTERY),
             Triple(R.string.widget_weather, R.string.widget_weather_desc, IosWidgetTypes.WEATHER),

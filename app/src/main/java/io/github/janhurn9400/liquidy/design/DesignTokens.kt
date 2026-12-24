@@ -61,6 +61,10 @@ object DesignTokens {
     val dockCorner = dpToken("T-DOCK-R", "Dock corner radius", "Dock", 38.33f, 0f, 60f)
     val dockIconPitch = dpToken("T-DOCK-ICONS.pitch", "Dock icon pitch", "Dock", 88.22f, 64f, 110f)
     const val DOCK_SLOTS = 4
+    /** T-TWEAK-DOCK: an icon of the scrolling dock is gone this far (share of the pitch) past the first / last slot. */
+    const val SCROLL_DOCK_FADE = 0.6f
+    /** T-TWEAK-SWIPE: how far (dp) a finger travels before a swipe with its own action runs it. */
+    const val TWEAK_SWIPE = 48f
 
     // ── Liquid Glass (T-GLASS*) — blur/tint [ESTIMATED], edge behaviour [MEASURED] qualitatively ──
     val glassBlur = dpToken("T-GLASS.blur", "Glass blur radius", "Glass", 0.6f, 0f, 40f) // [MEASURED] recording7 (cat): blades of grass in the dock almost sharp → 0.6 dp (was 1.5)
@@ -69,6 +73,7 @@ object DesignTokens {
     val glassRefractionAmount = tunable("T-GLASS.amount", "Refraction amount (× height)", "Glass", 1.05f, 0f, 6f, "×") // 3 → 1.05: user's iPhone comparison 10-18 (App Library field, Liquid Glass 100 %) — iPhone refracts far less, applies everywhere
     val glassRefractionCornerShare = tunable("T-GLASS.cornerShare", "Refraction zone max. share of corner radius", "Glass", 0.8f, 0.2f, 1f)
     val glassDepth = tunable("T-GLASS.depth", "Depth effect (0/1)", "Glass", 1f, 0f, 1f)
+    val glassSmear = tunable("T-GLASS.smear", "Edge softening (× displacement)", "Glass", 1.5f, 0f, 3f, "×") // [ESTIMATED] removes the streaks on the user's Pixel (detailed wallpaper)
     val glassSaturation = tunable("T-GLASS.saturation", "Saturation boost", "Glass", 1.2f, 0.5f, 2.5f, "×") // [MEASURED] recording7: saturation in the dock ≈ 1.28× outside (was 1.5 → too orange)
     val glassLightAngle = tunable("T-GLASS.lightAngle", "Light direction", "Glass", 90f, 0f, 180f, "°") // 90° = top/bottom bright [MEASURED]
     val glassLightFalloff = tunable("T-GLASS.lightFalloff", "Light falloff", "Glass", 1f, 0f, 4f)
@@ -368,7 +373,6 @@ object DesignTokens {
     )
 
     // ── Clear and Tinted Dark, icons and widgets (T-CLEAR / T-TINT-DARK) [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
-    const val CLEAR_LIGHT_TINT = 0.22f
     const val CLEAR_DARK_TINT = 0.35f
     const val TINT_DARK_BG_V = 0.38f
     const val TINT_DARK_BG_S = 1.15f
@@ -376,7 +380,6 @@ object DesignTokens {
     const val TINT_GLASS_TOP = 0.8f    // a bit more transparent at the top (gloss)
     const val TINT_GLASS_BOTTOM = 0.93f
     const val CLEAR_WIDGET_GAIN = 1.5f // [ESTIMATED]
-    const val WIDGET_STYLE_BLUR = 24f // glass behind Clear and Tinted Dark widgets [ESTIMATED]
 
     // ── Tinted icon style, Light variant (T-TINT) [MEASURED] user iPhone 10-16 (iOS 27, hue 315, saturation slider at max):
     // icons AND widgets get the same opaque plate hsv(h, 0.69, 0.54 → 0.51 top to bottom); icon glyphs almost white with
@@ -392,6 +395,8 @@ object DesignTokens {
     // folder background snapshot: the open folder's icon is cut out (padding and label height as shares of the icon)
     const val FOLDER_SNAP_PAD = 0.2f
     const val FOLDER_SNAP_LABEL = 0.5f
+    /** Blur radius (dp) at which the blurred still over a live wallpaper is fully there [ESTIMATED]. */
+    const val LIVE_BLUR_FADE = 8f
     const val WALLPAPER_DARK_DIM = 0.3f
     /** Customise › large icons: icon scale (labels hidden, the icon grows into their space) [ESTIMATED]. */
     const val LARGE_ICON_SCALE = 1.2f
@@ -426,10 +431,7 @@ object DesignTokens {
     const val GLASS_PLATE_WASH_DARK = 0.5f // … and in the Dark style
     const val GLASS_TINT_WASH = 0.7f       // tint colour over the glass, Tinted Light
     const val GLASS_MINI_FILL = 0.16f      // tiny icons in folders and library tiles: a flat film instead of glass
-    const val GLASS_WIDGET_BLACK = 0.22f   // widgets: a bit darker and more frosted than icons, so text stays readable
     const val ICON_GLYPH_BOTTOM = 0.82f    // opacity of a one-colour motif at its lower end
-    const val ICON_CLEAR_DARK_TINT = 0.22f // Clear icons: less black than the widgets' glass, with a little milk
-    const val ICON_CLEAR_DARK_MILK = 0.07f
 
     // ── Object rim (T-OBJ-RIM): light edge of icons and widgets [MEASURED] user iPhone 10-18 (2.29 px/pt): plate 43 → edge
     // 102 (white α ≈ 0.28) on the top/bottom hairline, then +14/+9/+5 inwards (glow α ≈ 0.07); sides almost none
@@ -587,6 +589,7 @@ object CcLayout {
     const val PAGE_DOTS_OUT = 14f
     const val PAGE_DOT_TOUCH = 28f
     const val PAGE_DOT_OFF = 0.35f
+    const val PAGE_GLYPH = 13f // heart / note / antenna in place of a dot [MEASURED] review video 6:28, filmed phone, ±2
     const val EDIT_SLOT_ALPHA = 0.12f
     // an empty slot under the module being resized fades out only late: from this share of it covered until fully
     // covered (user 11-26 on the original: "fade out, quite at the end") [ESTIMATED]
@@ -884,6 +887,14 @@ object AskLayout {
     const val RESULTS_DIM = 0.82f  // [ESTIMATED] behind the results while typing
     /** The top-edge pull opens it when it starts within this share of the width around the middle. */
     const val ZONE_SHARE = 0.34f
+    // The on-phone assistant's answers [ESTIMATED]
+    const val ANSWER_SP = 17f
+    const val QUESTION_SP = 14f
+    const val ANSWER_PAD = 20f
+    const val ANSWER_GAP = 12f
+    const val CHIP_H = 40f
+    const val CHIP_PAD = 18f
+    const val ANSWER_ROOM = 24f   // kept free under the answers, above the keyboard
 }
 
 object IslandLayout {
@@ -987,6 +998,7 @@ object ShortcutsWidgetLayout {
     val background = Color(0xFF1C1C1E)
     val tiles = listOf(Color(0xFFFF6B6B) to Color(0xFFE5484D), Color(0xFF5AA9FF) to Color(0xFF2F7CF6), Color(0xFF4CD4A8) to Color(0xFF1FA67A),
         Color(0xFFFFB340) to Color(0xFFF08A00), Color(0xFFB98CFF) to Color(0xFF8A55E6), Color(0xFFFF85B8) to Color(0xFFE2508C))
+    val glassTile = Color.White.copy(alpha = 0.16f)   // tiles in the Clear and Tinted icon styles
     const val pad = 11f
     const val gap = 8f
     const val corner = 16f

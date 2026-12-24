@@ -21,6 +21,19 @@ object Motion {
     /** M-RUBBER for a finger travel [x] over a dimension [d] (same unit): (x·d·c)/(d + c·x). */
     fun rubberBand(x: Float, d: Float): Float { val c = rubberBandC.value; return (x * d * c) / (d + c * x) }
 
+    // M-FLICK — a swipe up shorter than this (ms) and at least this long (pt) also counts by its average speed: a quick
+    // flick can end before the velocity tracker has enough samples and then reads as 0. [ESTIMATED]
+    val flickWindow = tunable("M-FLICK.window", "Short swipe counts by its average", "Motion", 250f, 50f, 600f, "ms")
+    val flickMin = tunable("M-FLICK.min", "Shortest flick", "Motion", 24f, 8f, 80f, "pt")
+
+    /** Speed (pt/s, positive = down) to judge a swipe that moved [dyPt] in [millis], the tracker having read [tracked]. */
+    fun releaseVelocity(tracked: Float, dyPt: Float, millis: Long): Float {
+        if (millis <= 0L || millis > flickWindow.value || kotlin.math.abs(dyPt) < flickMin.value) return tracked
+        val average = dyPt * 1000f / millis
+        // a tracker pointing the other way saw the finger turn back: believe it
+        return if (tracked * average >= 0f && kotlin.math.abs(average) > kotlin.math.abs(tracked)) average else tracked
+    }
+
     // M-PUSH — navigation push like the original's Settings app [MEASURED] user's iPhone recording 2026-11-26
     // (Settings › General, 1.83–2.22 s): the new page slides in from the right, very fast at first with a long soft
     // tail (≈ 55 % after 50 ms, 90 % after 150 ms, at rest after ≈ 330 ms — an exponential ease-out; user: felt too fast,
@@ -546,4 +559,14 @@ object Motion {
     val bannerIn = iosSpring("M-BANNER.in", "Banner – back into place after a drag", response = 0.5f, dampingFraction = 0.82f) // [ESTIMATED]
     val bannerOut = iosSpring("M-BANNER.out", "Banner – goes up", response = 0.35f, dampingFraction = 1f)
     val bannerStay = tunable("M-BANNER.stay", "Banner – stays", "Notifications", 5000f, 1000f, 15000f, "ms")
+
+    // M-TWEAK-PAGE — page effects (Settings › Tweaks), per page of swipe distance [ESTIMATED, no original to measure]
+    const val TWEAK_CUBE_DEG = 90f
+    const val TWEAK_BARREL_DEG = 70f
+    const val TWEAK_BARREL_SHRINK = 0.22f
+    const val TWEAK_STACK_SHRINK = 0.3f
+    const val TWEAK_SPIN_DEG = 30f
+    const val TWEAK_CAMERA = 14f
+    /** M-TWEAK-DOCK: how much of its release speed (s of travel) the scrolling dock carries before it snaps to an icon. */
+    const val TWEAK_DOCK_FLING = 0.15f
 }

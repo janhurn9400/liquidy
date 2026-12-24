@@ -280,6 +280,7 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
 | ID | Value | Status |
 |---|---|---|
 | M-PUSH | Settings › General: the new page slides in from the right, exponential ease-out (≈ 55 % after 50 ms, 80 % after 100 ms, 90 % after 150 ms, at rest ≈ 330 ms); the old page does not fade — it moves ≈ ⅓ left and dims slightly; the new page casts a soft edge shadow. Back = reverse. Used by the setup pages, the switch guides and the Settings category and subpages. The user found the measured 330 ms too fast (the screen recording likely drops early frames) → 500 ms, ease 4.5 | [MEASURED] 1.83–2.22 s, then adjusted by the user (dim and shadow strength [ESTIMATED]) |
+| M-FLICK | Swipe up that closes Control Center / Notification Center: a swipe of at most 250 ms and at least 24 pt also counts by its average speed, because a very short flick can read as 0 in the velocity tracker (M-CC.flick / M-NC.flick still decide). | [ESTIMATED] |
 
 ### Control Center resize and pages — user's iPhone recording 2026-11-26 (17-41-57)
 
@@ -811,9 +812,60 @@ padding; the lone title is in the regular weight, about 30 pt below the card's t
 the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
 the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
 
+## Search engine choice (2026-12-24, not yet tried on a phone)
+
+Settings › Search: Google (default), Yahoo, Bing, DuckDuckGo, Ecosia, the original's list as remembered (not checked
+against a source). Web rows and, when switched on, suggestions go only to the chosen engine; Yahoo has no suggestions.
+
 A countdown that has just been started opens the island by itself for ≈ 3.5 s (pause and X on the left, time on the right),
 then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±1 s.
 
 ## Liquid Glass settings preview (2026-12-24)
 From the review video at 27:28: a light card with title, subtitle and text on top and the picture below, the round button and
 search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone, ±4 pt.
+
+## Month calendar widget (2026-12-24, not yet tried on a phone)
+
+`ui/widgets/MonthWidget.kt`: month and year in red, the current week on a band, today in a red circle; medium and large
+have arrows, a tap on the title returns to this month. From the original's video (youtube GngAGGNcT7U, ~3:10), sizes
+estimated.
+## Control Center page indicator (2026-12-24)
+Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
+connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].
+Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.
+
+## Look and feel pass on the user's Pixel (2026-12-24)
+- Glass over a detailed wallpaper showed hard streaks around every edge (dock, search pill, icons): the lens stretches a thin
+  ring of the picture across the edge zone. The fast wallpaper glass now averages 7 samples along the edge there
+  (`T-GLASS.smear`, [ESTIMATED]; checked by computing the lens on the phone's screenshot, not yet on the phone).
+- On phones wider than 402 pt the grid columns spread but the dock icons did not. The dock pitch now grows by the same
+  amount (review video 2:46: dock icons stand nearly under the grid columns) [MEASURED] filmed phone.
+
+## Opening an app and swiping home on the user's Pixel (screen recordings, 2026-12-24)
+- Without the Animation Module the window faded in from the middle of the screen (thumbnail scale-up). It now uses the plain
+  scale-up from the icon's rect. Not yet checked on the phone.
+- Swiping home, the system's icon surface showed the app's plain icon on a white plate, which then jumped to the glass icon.
+  Icons drawn on glass now get no surface: the window shrinks onto the real icon. Not yet checked on the phone.
+- Also seen, not changed: the Home Screen's icons are missing for the first part of the swipe home (only wallpaper) and fade in
+  near the end. The recording does not show whether the launcher or the system causes this.
+## Assistant on the phone (2026-12-24)
+
+Not measured from the original: this is Liquidy's own stand-in for the system assistant. Layout values in `AskLayout` are [ESTIMATED].
+
+- Model: Gemma 4 E2B (2.6 GB) or E4B (3.5 GB), Apache-2.0, from huggingface.co/litert-community, pinned to a revision and checked against its SHA-256. Downloaded by Android's download manager over Wi-Fi only.
+- Runtime: LiteRT-LM 0.19.1, GPU first, processor as fallback. Loaded for the first question, dropped one minute after the panel closes.
+- Tools: open an app (not locked, hidden or excluded ones), timer, alarm; with the switches on also Wikipedia, Open-Meteo weather and a web search (Brave with the user's key, or the user's SearXNG over https).
+- Text from the internet can try to give the model orders, so after a lookup no action runs for that question.
+- Other assistant apps only take text; they return no answer, so they are offered as a button that hands the question over.
+- Not yet tried on a phone: loading the model, speed, memory use and whether it picks the right tool.
+
+## Tweaks (Settings › Tweaks, data/Tweaks)
+
+Not part of the original: customizations iPhone jailbreaks were known for, all off by default. Own code and artwork, no root.
+
+- Page effects (M-TWEAK-PAGE, `ui/home/PageEffects.kt`): Barrel, Cube, Cube Inside, Stack, Spin, Flip. Angles [ESTIMATED].
+- Scrolling dock (normal style): up to 8 apps, four visible (T-TWEAK-DOCK), snaps to an icon (M-TWEAK-DOCK). Icons stored
+  in the layout as usual; turning it off moves the extra ones to the home screen.
+- Gestures: double tap on an empty spot, swipe up, swipe down (T-TWEAK-SWIPE). Lock screen, screenshot and recent apps
+  go through the accessibility service.
+- Theme: hide names / badges / search pill, clear dock, own carrier name (Control Center).
