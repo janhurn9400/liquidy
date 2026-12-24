@@ -37,8 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -70,7 +73,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Notification banners like the original's instead of Android's own: a glass card drops in from the top, stays 5 s, tap =
+ * Notification banners like the original's instead of Android's own: a glass card zooms out from the left at the top, stays 5 s, tap =
  * open, swipe up = away. Android's pop-ups must be off for that or both would show: its global switch
  * `heads_up_notifications_enabled` (sound and vibration stay), which only works with the secure-settings permission, root
  * or Shizuku — without it banners can't be turned on. Turning banners off puts the switch back.
@@ -192,19 +195,31 @@ object Banners {
         val n = item ?: return
         val scope = rememberCoroutineScope()
         val y = remember { Animatable(OUT) } // px from its place; starts above the screen
+        val appear = remember { Animatable(0f) } // 0 = small and blurred at the left end, 1 = in place
         var h by remember { mutableStateOf(0) }
         fun out() = -(h + (view?.let { (it.layoutParams as? WindowManager.LayoutParams)?.y } ?: 0)).toFloat() - 20f * d
         suspend fun leave(v: Float = 0f) { y.animateTo(out(), Motion.bannerOut.spec(), v); hide() }
         LaunchedEffect(n.key, n.time, n.text) {
             androidx.compose.runtime.withFrameNanos { }
-            if (y.value == OUT) y.snapTo(out())
+            if (y.value == OUT) y.snapTo(0f)
+            // on its own scope: touching the card cancels this effect, the arrival must still finish
+            scope.launch { appear.animateTo(1f, Motion.bannerAppear.spec()) }
             y.animateTo(0f, Motion.bannerIn.spec())
             delay(Motion.bannerStay.value.toLong())
             leave()
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Card(n, Modifier.widthIn(max = NcLayout.maxWidth.value.dp).onSizeChanged { h = it.height }
-                .graphicsLayer { translationY = y.value; alpha = if (y.value == OUT) 0f else 1f }
+                .graphicsLayer {
+                    val p = appear.value
+                    val s = L.BANNER_FROM + (1f - L.BANNER_FROM) * p
+                    scaleX = s; scaleY = s
+                    transformOrigin = TransformOrigin(L.BANNER_PIVOT_X, 0.5f)
+                    translationY = y.value
+                    alpha = if (y.value == OUT) 0f else (p * 2f).coerceIn(0f, 1f)
+                    val blur = (1f - p) * L.BANNER_BLUR * density
+                    renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
+                }
                 .pointerInput(n.key) {
                     awaitEachGesture {
                         val down = awaitFirstDown(); down.consume()

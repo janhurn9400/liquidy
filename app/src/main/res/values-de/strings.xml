@@ -661,4 +661,12 @@
     <string name="widget_contacts_desc">Deine Favoriten.</string>
     <string name="widget_contacts_empty">Markiere Kontakte als Favoriten</string>
     <string name="widget_contacts_permission">Tippen, um Zugriff auf Kontakte zu erlauben</string>
+    <string name="undo_move_title">Bewegen widerrufen</string>
+    <string name="redo_move_title">Bewegen wiederholen</string>
+    <string name="undo">Widerrufen</string>
+    <string name="cc_timer_start">Timer starten</string>
+    <string name="settings_search_before">Vor dem Suchen</string>
+    <string name="settings_search_four">4 Apps vorschlagen</string>
+    <string name="settings_search_eight">8 Apps vorschlagen</string>
+    <string name="settings_search_none">Nichts vorschlagen</string>
 </resources>

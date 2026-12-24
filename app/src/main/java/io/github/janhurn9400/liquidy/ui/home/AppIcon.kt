@@ -39,6 +39,7 @@ import io.github.janhurn9400.liquidy.data.AppEntry
 import io.github.janhurn9400.liquidy.design.ContinuousRoundedShape
 import io.github.janhurn9400.liquidy.design.DesignTokens
 import io.github.janhurn9400.liquidy.glass.GlassSurface
+import io.github.janhurn9400.liquidy.glass.iconGlass
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
 import kotlin.math.PI
@@ -109,12 +110,13 @@ fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.
             val outline = shape.createOutline(size, layoutDirection, this)
             onDrawBehind {
                 drawOutline(outline, brush)
+                with(io.github.janhurn9400.liquidy.glass.IconGlass) { drawSheen() }
                 val d = pressDark(); if (d > 0f) drawOutline(outline, androidx.compose.ui.graphics.Color.Black.copy(alpha = d))
             }
         })
         return
     }
-    val m = if (shape != null) modifier.clip(shape) else modifier
+    val m = (if (shape != null) modifier.clip(shape) else modifier).iconGlass()
     if (wp == null) Image(bitmap = app.icon, contentDescription = app.label, modifier = m)
     else StyledIcon(app, wp, m)
 }
@@ -140,16 +142,19 @@ fun StyledIcon(
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
     when (style) {
         io.github.janhurn9400.liquidy.design.IconStyle.Dark -> Box(modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(DARK_TOP, DARK_BOTTOM)))) {
+            Image(layers.shadow, null, Modifier.matchParentSize())
             Image(layers.glyph, app.label, Modifier.matchParentSize())
         }
         io.github.janhurn9400.liquidy.design.IconStyle.Clear -> io.github.janhurn9400.liquidy.glass.GlassSurface(
             wallpaper = wallpaper,
             shape = androidx.compose.ui.graphics.RectangleShape, // the cell already clips to the squircle
             modifier = modifier,
-            tint = if (dark) io.github.janhurn9400.liquidy.design.DesignTokens.CLEAR_DARK_TINT else 0f,
-            whiteTint = if (dark) 0f else io.github.janhurn9400.liquidy.design.DesignTokens.CLEAR_LIGHT_TINT,
+            tint = if (dark) io.github.janhurn9400.liquidy.design.DesignTokens.ICON_CLEAR_DARK_TINT else 0f,
+            whiteTint = if (dark) io.github.janhurn9400.liquidy.design.DesignTokens.ICON_CLEAR_DARK_MILK else io.github.janhurn9400.liquidy.design.DesignTokens.CLEAR_LIGHT_TINT,
+            rim = false, // the icon draws its own glass edge
         ) {
-            Image(layers.mono, app.label, Modifier.matchParentSize(),
+            Image(layers.shadow, null, Modifier.matchParentSize())
+            Image(layers.monoGlass, app.label, Modifier.matchParentSize(),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(if (dark) CLEAR_GLYPH_DARK else CLEAR_GLYPH_LIGHT))
         }
         else -> if (!dark) { // Tinted, Light: opaque plate + light glyph (iOS 27, T-TINT, measured 10-16)
@@ -159,6 +164,7 @@ fun StyledIcon(
                     androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(ia.duotone(ia.tintPlate(), ia.tintGlyph(),
                         io.github.janhurn9400.liquidy.design.DesignTokens.TINT_ICON_GAIN, io.github.janhurn9400.liquidy.design.DesignTokens.TINT_ICON_FLOOR)))
                 }
+                Image(layers.shadow, null, Modifier.matchParentSize())
                 Image(layers.glyph, app.label, Modifier.matchParentSize(), colorFilter = filter)
             }
         } else { // Tinted, Dark
@@ -169,18 +175,19 @@ fun StyledIcon(
                 wallpaper = wallpaper,
                 shape = androidx.compose.ui.graphics.RectangleShape,
                 modifier = modifier,
-                tint = 0f, whiteTint = 0f,
+                tint = 0f, whiteTint = 0f, rim = false,
             ) {
                 Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = io.github.janhurn9400.liquidy.design.DesignTokens.TINT_GLASS_TOP), bg.copy(alpha = io.github.janhurn9400.liquidy.design.DesignTokens.TINT_GLASS_BOTTOM)))))
-                Image(layers.mono, app.label, Modifier.matchParentSize(), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(fg))
+                Image(layers.shadow, null, Modifier.matchParentSize())
+                Image(layers.monoGlass, app.label, Modifier.matchParentSize(), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(fg))
             }
         }
     }
 }
 
 // Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
-private val DARK_TOP = Color(0xFF3A3A3C)
-private val DARK_BOTTOM = Color(0xFF1C1C1E)
+private val DARK_TOP = Color(0xFF262628)
+private val DARK_BOTTOM = Color(0xFF101012)
 private val CLEAR_GLYPH_LIGHT = Color(0xF2FFFFFF)
 private val CLEAR_GLYPH_DARK = Color(0xD9FFFFFF)
 
@@ -220,7 +227,7 @@ fun IconCell(
                     .then(if (clipIcon) Modifier.clip(shape) else Modifier)
                     .drawWithContent {
                         drawContent()
-                        if (clipIcon) io.github.janhurn9400.liquidy.glass.drawObjectRim(this, shape)
+                        if (clipIcon) with(io.github.janhurn9400.liquidy.glass.IconGlass) { drawSheen() }
                         val a = pressAlpha()
                         if (a > 0f) {
                             val outline = shape.createOutline(size, layoutDirection, this)

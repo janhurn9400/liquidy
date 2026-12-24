@@ -162,9 +162,17 @@ fun LockAppAlert(appName: String, onLock: () -> Unit, onHide: () -> Unit, onCanc
         AlertButton(stringResource(R.string.lock_hide), DesignTokens.alertText, false, onHide)
     }
 
+/** Shaken while editing: take the last move back, or do it again. */
+@Composable
+fun UndoMoveAlert(canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onCancel: () -> Unit) =
+    StackedAlert(stringResource(if (canUndo) R.string.undo_move_title else R.string.redo_move_title), null, onCancel) {
+        if (canUndo) AlertButton(stringResource(R.string.undo), DesignTokens.alertText, false, onUndo)
+        if (canRedo) AlertButton(stringResource(R.string.redo_move_title), DesignTokens.alertText, false, onRedo)
+    }
+
 /** Alert with capsules one below the other; Cancel is always the last. */
 @Composable
-private fun StackedAlert(title: String, message: String, onCancel: () -> Unit, buttons: @Composable () -> Unit) {
+private fun StackedAlert(title: String, message: String?, onCancel: () -> Unit, buttons: @Composable () -> Unit) {
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, Motion.alert.spec()) }
     val noRipple = remember { MutableInteractionSource() }
@@ -202,7 +210,7 @@ private fun StackedAlert(title: String, message: String, onCancel: () -> Unit, b
                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.alertTitleSize.value.sp,
                         color = DesignTokens.alertText, textAlign = TextAlign.Center),
                 )
-                BasicText(
+                if (message != null) BasicText(
                     message,
                     style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertBodySize.value.sp,
                         color = DesignTokens.alertSecondaryText, textAlign = TextAlign.Center),

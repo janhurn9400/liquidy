@@ -61,6 +61,7 @@ import io.github.janhurn9400.liquidy.design.IconAppearance
 import io.github.janhurn9400.liquidy.design.IconStyle
 import io.github.janhurn9400.liquidy.design.IconVariant
 import io.github.janhurn9400.liquidy.glass.LiquidGlass
+import io.github.janhurn9400.liquidy.glass.iconGlass
 import io.github.janhurn9400.liquidy.glass.glassRect
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
@@ -137,7 +138,7 @@ fun CustomiseSheet(model: HomeModel, sample: AppEntry?, wallpaper: ImageBitmap, 
                             save()
                         }
                 ) {
-                    if (sample != null) StyledIcon(sample, wallpaper, Modifier.fillMaxSize(), style = st,
+                    if (sample != null) StyledIcon(sample, wallpaper, Modifier.fillMaxSize().iconGlass(), style = st,
                         dark = if (st == IconStyle.Dark) true else IconAppearance.dark)
                 }
                 val label = stringResource(when (st) { IconStyle.Default -> R.string.style_default; IconStyle.Dark -> R.string.style_dark; IconStyle.Clear -> R.string.style_clear; IconStyle.Tinted -> R.string.style_tinted })

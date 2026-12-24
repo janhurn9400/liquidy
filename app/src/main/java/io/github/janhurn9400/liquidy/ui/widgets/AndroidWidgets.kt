@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import io.github.janhurn9400.liquidy.glass.widgetGlass
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
@@ -222,7 +223,7 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
             widgetStyleEffect(look, floatArrayOf(a.left.toFloat(), a.top.toFloat(), a.right.toFloat(), a.bottom.toFloat()), ink)
         }
     }
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.widgetGlass(), contentAlignment = Alignment.Center) {
         val slotW = constraints.maxWidth / density
         val slotH = constraints.maxHeight / density
         val rh = info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
