@@ -153,6 +153,8 @@ class MainActivity : ComponentActivity() {
                     when {
                         // Launcher settings behave like an app → the home gesture/button closes them (instead of an ×)
                         homeModel.settingsOpen -> homeModel.closeSettings()
+                        io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen ->
+                            io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen = false
                         homeModel.control?.open == true -> homeModel.control?.hide()
                         homeModel.notifications?.open == true -> homeModel.notifications?.hide()
                         homeModel.searchOpen || homeModel.askOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
