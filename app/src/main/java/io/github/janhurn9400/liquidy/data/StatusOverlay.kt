@@ -448,8 +448,6 @@ object StatusOverlay {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downY = ev.rawY; pulling = false
                     blockExpand(true)
-                    // what lies behind, for the tiles' glass, before anything of ours moves in
-                    if (ccView == null) { ccShot = null; ScreenBackdrop.capture(s) { ccShot = it } }
                     tracker?.recycle(); tracker = android.view.VelocityTracker.obtain().also { it.addMovement(ev) }
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
@@ -622,6 +620,8 @@ object StatusOverlay {
         dlg
     }.getOrNull()
 
+    private var ccTicket = 0
+    private var ncTicket = 0
     private var ccShot by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
 
     private fun openCc(s: AccessibilityService, tap: Boolean) {
@@ -657,6 +657,11 @@ object StatusOverlay {
                 val x1 = if (i == L.BLUR_STEPS) bounds.width() else start + (feather * i / L.BLUR_STEPS).roundToInt()
                 blurWindow(s, x0, x1 - x0)
             }
+        }
+        // what lies behind, for the tiles' glass: asked for before our window is added, kept in memory until it closes
+        if (!unfolded) {
+            val ticket = ++ccTicket
+            ScreenBackdrop.capture(s) { if (ticket == ccTicket) ccShot = it }
         }
         val o = OverlayOwner().also { ccOwner = it; it.start() }
         val v = ComposeView(s).apply {
@@ -728,7 +733,7 @@ object StatusOverlay {
     // ── Notification Center over apps ────────────────────────────────────────────────────────────────────
     // A pull from the top left opens the Notification Center over the app in front, like the original. The glass edge
     // of its sheet refracts what lies behind: Liquidy can't read the app's pixels live, so the service takes ONE
-    // screenshot when the finger lands (ScreenBackdrop) — while the sheet is pulled the app behind practically never
+    // screenshot when the pull starts (ScreenBackdrop) — while the sheet is pulled the app behind practically never
     // moves. Without a shot (secure window) the edge bends nothing but still dims and tints.
     // Only the pulled sheet shows the app; arrived, it shows the home wallpaper ([homeWallpaper]).
     private var ncTouch: android.view.View? = null
@@ -760,9 +765,6 @@ object StatusOverlay {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downY = ev.rawY; pulling = false
                     blockExpand(true)
-                    // what lies behind, before anything of ours moves in
-                    ncShot = null
-                    ScreenBackdrop.capture(s) { ncShot = it }
                     tracker?.recycle(); tracker = android.view.VelocityTracker.obtain().also { it.addMovement(ev) }
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
@@ -819,6 +821,9 @@ object StatusOverlay {
         val d = s.resources.displayMetrics.density
         val w = bounds.width().toFloat(); val h = bounds.height().toFloat()
         val icons = HashMap<String, androidx.compose.ui.graphics.ImageBitmap?>()
+        // what lies behind: asked for only now that the pull is real, before our window is added
+        val ticket = ++ncTicket
+        ScreenBackdrop.capture(s) { if (ticket == ncTicket) ncShot = it }
         val o = OverlayOwner().also { ncOwner = it; it.start() }
         val v = ComposeView(s).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
@@ -899,7 +904,7 @@ object StatusOverlay {
     private fun closeNc() {
         val v = ncView ?: return
         val owner = ncOwner
-        ncView = null; ncModel = null; ncOwner = null; ncPending = null; ncShot = null
+        ncView = null; ncModel = null; ncOwner = null; ncPending = null; ncShot = null; ncTicket++
         runCatching { host?.getSystemService(WindowManager::class.java)?.removeView(v) }
         owner?.stop()
         blockExpand(false)
@@ -919,7 +924,8 @@ object StatusOverlay {
     private fun closeCc() {
         val v = ccView ?: return
         val owner = ccOwner; val blur = blurWindows
-        ccView = null; ccModel = null; ccOwner = null; blurWindows = emptyList(); pendingRelease = null; ccShot = null
+        ccView = null; ccModel = null; ccOwner = null; blurWindows = emptyList(); pendingRelease = null; ccShot = null; ccTicket++
+        io.github.janhurn9400.liquidy.glass.GlassStill.release()
         // the floating symbols are already back (alpha, see floatingAlpha) — the panel can go
         floatingAlpha = 1f
         runCatching { host?.getSystemService(WindowManager::class.java)?.removeView(v) }

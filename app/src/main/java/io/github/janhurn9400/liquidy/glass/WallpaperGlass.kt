@@ -152,6 +152,15 @@ class GlassStill private constructor(internal val full: ImageBitmap, internal va
                 bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false).asImageBitmap()
             return GlassStill(readable, WallpaperRenderer.softBlur(readable, blurPx, fullSize = false))
         }
+
+        /** Lets go of the pictures the shared shader still holds (they can be a snapshot of another app). */
+        fun release() {
+            SharedGlassShaders.inputs = null
+            val blank = BitmapShader(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888),
+                Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            SharedGlassShaders.fill.setInputShader("wall", blank)
+            SharedGlassShaders.fill.setInputShader("soft", blank)
+        }
     }
 }
 

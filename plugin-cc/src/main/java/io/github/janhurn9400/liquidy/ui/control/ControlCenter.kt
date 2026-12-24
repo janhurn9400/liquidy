@@ -501,7 +501,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
     val stillDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val visible = model.visible
     androidx.compose.runtime.LaunchedEffect(visible, drawBackdrop != null) {
-        if (!visible || drawBackdrop == null) { still = null; return@LaunchedEffect }
+        if (!visible || drawBackdrop == null) { still = null; GlassStill.release(); return@LaunchedEffect }
         still = runCatching {
             stillLayer.record(stillDensity, stillDirection, androidx.compose.ui.unit.IntSize(screenW.toInt(), screenH.toInt())) { drawBackdrop() }
             GlassStill.of(stillLayer.toImageBitmap(), DesignTokens.ccBlur.value * density)
