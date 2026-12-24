@@ -781,4 +781,11 @@
     <string name="settings_previews_unlocked">Vorschauen: Wenn entsperrt</string>
     <string name="settings_previews_never">Vorschauen: Nie</string>
     <string name="settings_search_on_home">Suche auf dem Homescreen zeigen</string>
+    <string name="settings_sec_lock_access">Im Sperrzustand Zugriff erlauben</string>
+    <string name="settings_lock_access_footer">Ohne Bildschirmsperre ist alles erreichbar. Ist die Mitteilungszentrale aus, wird nur gezeigt, was während der Sperre ankommt.</string>
+    <string name="settings_access_today">Heute-Ansicht und Suche</string>
+    <string name="settings_access_nc">Mitteilungszentrale</string>
+    <string name="settings_access_cc">Kontrollzentrum</string>
+    <string name="settings_access_widgets">Widgets</string>
+    <string name="settings_access_live">Live-Aktivitäten</string>
 </resources>

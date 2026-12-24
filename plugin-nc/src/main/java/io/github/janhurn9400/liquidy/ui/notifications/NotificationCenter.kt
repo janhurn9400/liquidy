@@ -751,7 +751,7 @@ fun NotificationCenter(
             // the subject of the photo, exactly where the wallpaper has it, over the clock and under everything else
             subject?.let { cut -> SpatialSubject(cut, model.open, density, { -(p() - 1f) * sheetH }, sheetCover) }
             // under the clock the widgets scroll away with it; at the bottom they stay put
-            if (!model.editing) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
+            if (!model.editing && LockScreen.allows(LockScreen.Access.Widgets)) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalCardsOverLive provides !model.covered) {
                     NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt, clockStretchPx)
@@ -940,9 +940,13 @@ private fun NotificationList(
     val view = androidx.compose.ui.platform.LocalView.current
     val all = NotificationStore.items
     val redact = LockScreen.redact
-    val items = if (!LockScreen.restricted) all else remember(all, redact) { NotificationStore.forLockScreen(context, all) }
+    val earlier = LockScreen.allows(LockScreen.Access.NotificationCenter)
+    val items = if (!LockScreen.restricted) all else remember(all, redact, earlier, LockScreen.lockedSince) {
+        NotificationStore.forLockScreen(context, if (earlier) all else NotificationStore.since(all, LockScreen.lockedSince))
+    }
     // Now Playing and other Live Activities stand above the notifications (locked without previews: music and timers only)
-    val live = LiveActivities.onLockScreen.filter { !redact || it.kind == LiveActivities.Kind.Music || it.kind == LiveActivities.Kind.Timer }
+    val live = if (!LockScreen.allows(LockScreen.Access.LiveActivities)) emptyList()
+        else LiveActivities.onLockScreen.filter { !redact || it.kind == LiveActivities.Kind.Music || it.kind == LiveActivities.Kind.Timer }
     val nothing = items.isEmpty() && live.isEmpty()
     val stacks = remember(items) { items.groupBy { it.stackKey } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()

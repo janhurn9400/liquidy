@@ -109,6 +109,8 @@ class LockScreenActivity : ComponentActivity() {
     }
 
     private fun lock() {
+        // still up from before (screen off and on again): what was new stays new
+        if (!LockScreen.restricted) LockScreen.lockedSince = System.currentTimeMillis()
         LockScreen.secure = keyguard.isDeviceSecure
         LockScreen.restricted = true
     }

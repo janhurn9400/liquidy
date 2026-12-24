@@ -109,6 +109,9 @@ object NotificationStore {
         return if (LockScreen.redact) shown.map { veiled(c, it) } else shown
     }
 
+    /** Without "Notification Center" while locked: only what has arrived since the lock screen came up. */
+    fun since(all: List<Item>, time: Long): List<Item> = all.filter { it.postTime >= time }
+
     /** From a locked app (or on the lock screen without previews): that there is something, not what. */
     private fun veiled(c: Context, i: Item) = Item(i.key, i.pkg, i.user, i.appLabel, i.stackKey, title = i.appLabel,
         text = c.getString(io.github.janhurn9400.liquidy.R.string.lock_notification), picture = null, largeIcon = null, appIcon = i.appIcon,

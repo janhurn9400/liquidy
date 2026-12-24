@@ -781,4 +781,11 @@
     <string name="settings_previews_unlocked">Show Previews: When Unlocked</string>
     <string name="settings_previews_never">Show Previews: Never</string>
     <string name="settings_search_on_home">Show Search on Home Screen</string>
+    <string name="settings_sec_lock_access">Allow Access When Locked</string>
+    <string name="settings_lock_access_footer">Without a screen lock everything is reachable. With Notification Center off, only what arrives while locked is shown.</string>
+    <string name="settings_access_today">Today View and Search</string>
+    <string name="settings_access_nc">Notification Center</string>
+    <string name="settings_access_cc">Control Center</string>
+    <string name="settings_access_widgets">Widgets</string>
+    <string name="settings_access_live">Live Activities</string>
 </resources>
