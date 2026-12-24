@@ -121,6 +121,7 @@ fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit) {
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
                 }
+                Spacer(Modifier.width(L.MIC_GAP.dp)) // long typed text stops short of the mic
                 MicGlyph(L.MIC.dp, DesignTokens.searchPlaceholderColor)
             }
         }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.unit.dp
@@ -27,53 +26,74 @@ internal enum class WidgetLook {
     }
 }
 
-/** The colour that widget content is drawn in on the glass plate of Clear and Tinted Dark. */
-internal fun widgetInk(look: WidgetLook): Color =
-    if (look == WidgetLook.TintedDark) IconAppearance.tint(1f, DesignTokens.TINT_DARK_FG_S) else Color.White
-
-/** The plate behind Clear and Tinted Dark widgets: the same glass as the icons of that style. */
-@Composable
-internal fun WidgetGlassPlate(look: WidgetLook, modifier: Modifier) {
-    val dark = IconAppearance.dark
-    val tintedDark = look == WidgetLook.TintedDark
-    if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current != null) {
-        io.github.janhurn9400.liquidy.glass.LiquidGlass(
-            shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.widgetCorner.dp), modifier = modifier,
-            blur = DesignTokens.WIDGET_STYLE_BLUR.dp, onWallpaper = true, rimAlpha = 0f, // the widget draws its own edge
-            blackTint = if (!tintedDark && dark) DesignTokens.CLEAR_DARK_TINT else 0f,
-            whiteTint = if (!tintedDark && !dark) DesignTokens.CLEAR_LIGHT_TINT else 0f,
-        ) {
-            if (tintedDark) {
-                val bg = IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    listOf(bg.copy(alpha = DesignTokens.TINT_GLASS_TOP), bg.copy(alpha = DesignTokens.TINT_GLASS_BOTTOM)))))
-            }
-        }
-    } else Box(modifier.background(if (tintedDark) IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S) else Color(0xFF2C2C2E)))
+/** The colour that widget content is drawn in where the widget's own colours are dropped. */
+internal fun widgetInk(look: WidgetLook): Color = when (look) {
+    WidgetLook.TintedDark -> IconAppearance.tint(1f, DesignTokens.TINT_DARK_FG_S)
+    WidgetLook.TintedLight -> IconAppearance.tintGlyph()
+    else -> Color.White
 }
 
-/** Colour matrix for our own widgets' content: black → [low], white → [high], alpha unchanged. */
-internal fun widgetContentEffect(look: WidgetLook): androidx.compose.ui.graphics.RenderEffect {
-    val m = if (look == WidgetLook.Clear) android.graphics.ColorMatrix().apply {
-        setSaturation(0f) // then brighter, so coloured text (the calendar's red weekday) still reads on the glass
-        postConcat(android.graphics.ColorMatrix().apply { setScale(DesignTokens.CLEAR_WIDGET_GAIN, DesignTokens.CLEAR_WIDGET_GAIN, DesignTokens.CLEAR_WIDGET_GAIN, 1f) })
+/**
+ * The background of every widget: the folder's glass, a bit darker and frosted so text stays readable, adjusted per
+ * style like the icons'. Draws nothing where there is no wallpaper (StandBy is black).
+ */
+@Composable
+internal fun WidgetGlassPlate(look: WidgetLook, modifier: Modifier) {
+    if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current == null) return
+    val extra = when (look) {
+        WidgetLook.Dark -> DesignTokens.GLASS_ICON_DARK
+        WidgetLook.Clear -> if (IconAppearance.dark) DesignTokens.ICON_CLEAR_DARK_TINT else 0f
+        else -> DesignTokens.GLASS_WIDGET_BLACK
     }
-    else android.graphics.ColorMatrix(IconAppearance.duotone(
-        IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S), widgetInk(look), DesignTokens.TINT_WIDGET_GAIN))
+    val shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.widgetCorner.dp)
+    Box(modifier) {
+        io.github.janhurn9400.liquidy.glass.LiquidGlass(
+            shape = shape, modifier = Modifier.fillMaxSize(), blur = DesignTokens.WIDGET_STYLE_BLUR.dp, onWallpaper = true,
+            rimAlpha = 0f, // the widget draws its own edge
+            blackTint = extra,
+            whiteTint = if (look == WidgetLook.Clear && !IconAppearance.dark) DesignTokens.CLEAR_LIGHT_TINT else DesignTokens.glassWhiteTint.value,
+        )
+        val wash = when (look) {
+            WidgetLook.TintedDark -> IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S).copy(alpha = DesignTokens.TINT_GLASS_BOTTOM)
+            WidgetLook.TintedLight -> IconAppearance.tintPlate().copy(alpha = DesignTokens.GLASS_TINT_WASH)
+            else -> null
+        }
+        if (wash != null) Box(Modifier.fillMaxSize().background(wash, shape))
+    }
+}
+
+/** Colour matrix for our own widgets' content; null where they keep their colours. */
+internal fun widgetContentEffect(look: WidgetLook): androidx.compose.ui.graphics.RenderEffect? {
+    val m = when (look) {
+        WidgetLook.Original, WidgetLook.Dark -> return null
+        WidgetLook.Clear -> android.graphics.ColorMatrix().apply {
+            setSaturation(0f) // then brighter, so coloured text (the calendar's red weekday) still reads on the glass
+            postConcat(android.graphics.ColorMatrix().apply { setScale(DesignTokens.CLEAR_WIDGET_GAIN, DesignTokens.CLEAR_WIDGET_GAIN, DesignTokens.CLEAR_WIDGET_GAIN, 1f) })
+        }
+        WidgetLook.TintedDark -> android.graphics.ColorMatrix(IconAppearance.duotone(
+            IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S), widgetInk(look), DesignTokens.TINT_WIDGET_GAIN))
+        WidgetLook.TintedLight -> android.graphics.ColorMatrix(IconAppearance.duotone(
+            IconAppearance.tintPlate(), widgetInk(look), DesignTokens.TINT_WIDGET_GAIN))
+    }
     return android.graphics.RenderEffect.createColorFilterEffect(android.graphics.ColorMatrixColorFilter(m)).asComposeRenderEffect()
 }
 
 /**
- * Restyles a widget whose colours we don't control (Android widgets; our own light ones in Dark). The plate colour is
- * read from the picture itself, just inside [area] (left, top, right, bottom in the layer's pixels):
- *  - Dark: a light plate turns dark and grey text on it light; colours stay. Dark widgets are left as they are.
- *  - Clear / Tinted Dark: the plate disappears (our glass lies behind) and what stands out from it is drawn in [ink].
+ * Takes the plate out of a widget whose drawing we don't control (Android widgets), so our glass shows behind it. The
+ * plate colour is read just inside [area] (left, top, right, bottom in the layer's pixels):
+ *  - Default / Dark: what stands out from the plate keeps its colours; grey writing from a light plate turns light.
+ *  - Clear / Tinted: what stands out is drawn in [ink].
+ *  A dark symbol on a filled button stays dark in Clear / Tinted: cut out to the glass it would all but vanish over a
+ *  bright wallpaper. [reach] (px) is how far to look around a pixel for the fill it sits in.
+ * A widget whose edges don't agree on one colour is a picture and is left as it is; so is anything with fine detail,
+ * even where its colour is close to the plate's: a wrong guess must not leave an empty box.
  */
-internal fun widgetStyleEffect(look: WidgetLook, area: FloatArray, ink: Color): androidx.compose.ui.graphics.RenderEffect {
+internal fun widgetStyleEffect(look: WidgetLook, area: FloatArray, ink: Color, reach: Float): androidx.compose.ui.graphics.RenderEffect {
     val sh = android.graphics.RuntimeShader(WIDGET_STYLE_AGSL)
     sh.setFloatUniform("area", area[0], area[1], area[2], area[3])
     sh.setFloatUniform("ink", ink.red, ink.green, ink.blue)
-    sh.setFloatUniform("mode", if (look == WidgetLook.Dark) 0f else 1f)
+    sh.setFloatUniform("reach", reach)
+    sh.setFloatUniform("mode", if (look == WidgetLook.Original || look == WidgetLook.Dark) 0f else 1f)
     return android.graphics.RenderEffect.createRuntimeShaderEffect(sh, "content").asComposeRenderEffect()
 }
 
@@ -82,6 +102,7 @@ uniform shader content;
 uniform float4 area;
 uniform float3 ink;
 uniform float mode;
+uniform float reach;
 float lum(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }
 half4 main(float2 p) {
     half4 c = content.eval(p);
@@ -95,28 +116,56 @@ half4 main(float2 p) {
     float4 v = float4(lum(float3(s0.rgb)), lum(float3(s1.rgb)), lum(float3(s2.rgb)), lum(float3(s3.rgb)));
     float lo4 = min(min(v.x, v.y), min(v.z, v.w));
     float hi4 = max(max(v.x, v.y), max(v.z, v.w));
-    half4 sum = s0 + s1 + s2 + s3;
-    float alpha = float(sum.a) * 0.25;
     float plateL = (v.x + v.y + v.z + v.w - lo4 - hi4) * 0.5;
+    float alpha = float(s0.a + s1.a + s2.a + s3.a) * 0.25;
     float3 col = float3(c.rgb) / float(c.a);
-    if (mode < 0.5) {
-        if (alpha < 0.5 || plateL < 0.5) return c;
+    float k;
+    if (alpha < 0.5) {
+        // no plate: the widget is see-through already
+        if (mode < 0.5) return c;
+        k = float(c.a) * (0.45 + 0.55 * lum(col));
+        return half4(half3(ink) * k, k);
+    }
+    // how many samples are near the plate brightness; fewer than three means a picture
+    float4 w = step(abs(v - plateL), float4(0.12));
+    float agreeing = w.x + w.y + w.z + w.w;
+    if (agreeing < 2.5) return c;
+    float3 plate = (float3(s0.rgb) * w.x + float3(s1.rgb) * w.y + float3(s2.rgb) * w.z + float3(s3.rgb) * w.w)
+        / (float(s0.a) * w.x + float(s1.a) * w.y + float(s2.a) * w.z + float(s3.a) * w.w + 0.0001);
+    half4 n0 = content.eval(p + float2(2.0, 0.0));
+    half4 n1 = content.eval(p + float2(0.0, 2.0));
+    float detail = max(length(float3(c.rgb - n0.rgb)), length(float3(c.rgb - n1.rgb)));
+    float away = length(col - plate);
+    // detail only counts close to the plate's colour, and for a pixel that itself differs a little: it is there so faint
+    // writing is not lost, not to thicken what already shows
+    float faint = detail * 3.0 * smoothstep(0.02, 0.08, away) * (1.0 - step(0.2, away));
+    if (mode > 0.5) {
+        // one ink, so shades carry the picture: the further in brightness from the plate, the stronger. A filled button
+        // and the symbol on it then differ, instead of both turning into one white disc.
+        float shade = max(abs(lum(col) - plateL) * 1.2, 0.35 * min(away / 0.35, 1.0));
+        // a pixel with a fill on most sides is a symbol (or its button): there the shades alone count (no faint
+        // edges), and what isn't ink is dark, not glass
+        float inside = 0.0;
+        if (shade < 0.9) {
+            for (int i = 0; i < 8; i++) {
+                float t = float(i) * 0.785398;
+                half4 n = content.eval(p + reach * float2(cos(t), sin(t)));
+                if (n.a > 0.5) inside += step(0.3, abs(lum(float3(n.rgb) / float(n.a)) - plateL) * 1.2);
+            }
+        }
+        bool filled = inside > 5.5;
+        k = clamp(filled ? shade : max(shade, faint), 0.0, 1.0) * float(c.a);
+        float alpha_ = filled ? k + (1.0 - k) * 0.8 * float(c.a) : k;
+        return half4(half3(ink) * k, alpha_);
+    }
+    k = clamp(max(away / 0.35, faint), 0.0, 1.0) * float(c.a);
+    float3 rgb = col;
+    if (plateL > 0.5) {
         float hi = max(col.r, max(col.g, col.b));
         float lo = min(col.r, min(col.g, col.b));
-        float3 inverted = clamp(col + 1.0 - hi - lo, 0.0, 1.0) * 0.89 + 0.11;
-        float3 rgb = mix(inverted, col, smoothstep(0.15, 0.4, hi - lo));
-        return half4(half3(rgb) * c.a, c.a);
+        float3 inverted = clamp(col + 1.0 - hi - lo, 0.0, 1.0);
+        rgb = mix(inverted, col, smoothstep(0.15, 0.4, hi - lo));
     }
-    float k;
-    if (alpha >= 0.5) {
-        // distance from the plate: each sample near the plate brightness counts, the odd one out does not
-        float4 w = max(float4(0.0), 1.0 - abs(v - plateL) * 8.0) + 0.001;
-        float3 plate = (float3(s0.rgb) * w.x + float3(s1.rgb) * w.y + float3(s2.rgb) * w.z + float3(s3.rgb) * w.w)
-            / (float(s0.a) * w.x + float(s1.a) * w.y + float(s2.a) * w.z + float(s3.a) * w.w + 0.0001);
-        k = clamp(length(col - plate) / 0.6, 0.0, 1.0) * float(c.a);
-    } else {
-        k = float(c.a) * (0.45 + 0.55 * lum(col));
-    }
-    return half4(half3(ink) * k, k);
+    return half4(half3(rgb) * k, k);
 }
 """

@@ -418,6 +418,14 @@ object DesignTokens {
     const val ICON_DEPTH_DROP = 0.022f
     const val ICON_DEPTH_EDGE = 0.55f      // light along the motif's upper edges
     const val ICON_DEPTH_EDGE_W = 0.012f
+    // glass under icons and widgets (the folder's glass plus this) [ESTIMATED]
+    const val GLASS_ICON_DARK = 0.5f       // black on the glass in the Dark style
+    const val WIDGET_BUTTON_REACH = 13f    // dp from a symbol's pixel to the fill of the button around it
+    const val GLASS_PLATE_WASH = 0.82f     // an icon with a white symbol: its plate colour over the glass …
+    const val GLASS_PLATE_WASH_DARK = 0.5f // … and in the Dark style
+    const val GLASS_TINT_WASH = 0.7f       // tint colour over the glass, Tinted Light
+    const val GLASS_MINI_FILL = 0.16f      // tiny icons in folders and library tiles: a flat film instead of glass
+    const val GLASS_WIDGET_BLACK = 0.22f   // widgets: a bit darker and more frosted than icons, so text stays readable
     const val ICON_GLYPH_BOTTOM = 0.82f    // opacity of a one-colour motif at its lower end
     const val ICON_CLEAR_DARK_TINT = 0.22f // Clear icons: less black than the widgets' glass, with a little milk
     const val ICON_CLEAR_DARK_MILK = 0.07f
@@ -862,6 +870,7 @@ object AskLayout {
     const val FIELD_INSET = 34f
     const val FIELD_TEXT_SP = 20f
     const val MIC = 22f
+    const val MIC_GAP = 12f        // [ESTIMATED] between the typed text and the mic
     const val FROM_W = 126f        // it grows out of the island's size
     const val FROM_H = 37f
     const val GAP = 15f

@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
             }
             // Compute the style layers (Dark/Clear/Tinted) only when needed
             LaunchedEffect(apps, io.github.janhurn9400.liquidy.design.IconAppearance.style) {
-                if (io.github.janhurn9400.liquidy.design.IconAppearance.style != io.github.janhurn9400.liquidy.design.IconStyle.Default) apps?.let { repository.ensureLayers(it) }
+                apps?.let { repository.ensureLayers(it) } // the symbols: every style draws them on glass
             }
             LaunchedEffect(Unit) { snapshotFlow { DebugOptions.demoPages.value }.collect { homeModel.checkDemoPages() } }
             // Home button: end edit mode, otherwise go to the first page (like iOS)
@@ -583,7 +583,9 @@ class MainActivity : ComponentActivity() {
 
     /** adb shell am start -n io.github.janhurn9400.liquidy/.MainActivity --ez debug true */
     private fun handleDebugIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra("debug", false) == true) DebugState.visible = true
+        // any app can send these, so only debug builds listen (on other builds: three-finger long press for the panel)
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (debuggable && intent?.getBooleanExtra("debug", false) == true) DebugState.visible = true
         // adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME --ez welcome true
         // Test (debug build only): adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME --es testwp /sdcard/x.png [--es crop l,t,r,b]
         if (intent?.getBooleanExtra("teststack", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -667,7 +669,7 @@ class MainActivity : ComponentActivity() {
                 }.onFailure { android.util.Log.w("IosHome", "Test wallpaper: $it") }
             }.start()
         }
-        if (intent?.getBooleanExtra("welcome", false) == true) {
+        if (debuggable && intent?.getBooleanExtra("welcome", false) == true) {
             getSharedPreferences("welcome", MODE_PRIVATE).edit().putBoolean("done", false).commit()
             intent.removeExtra("welcome"); recreate()
         }

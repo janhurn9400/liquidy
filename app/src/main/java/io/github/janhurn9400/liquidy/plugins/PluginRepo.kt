@@ -136,8 +136,9 @@ object PluginRepo {
         if (missing.isNotEmpty()) { Log.i(TAG, "wanted but not loaded: $missing → fetching"); check(c, force = true) }
     }
 
-    /** Launcher came to the front: at most once a day. */
+    /** Launcher came to the front: at most once a day, and only for someone who uses plugins. */
     fun onResume(c: Context) {
+        if (wanted(c).isEmpty()) return // no plugin chosen: nothing to update, so GitHub is not contacted
         val now = System.currentTimeMillis()
         if (now - prefs(c).getLong(KEY_LAST, 0L) >= DAY_MS && now - lastAttempt >= RETRY_MS) check(c, force = true)
     }

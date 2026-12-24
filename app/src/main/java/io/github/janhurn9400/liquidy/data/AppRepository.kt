@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,11 +63,23 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
     val apps: StateFlow<List<AppEntry>?> = _apps
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String?, user: UserHandle?) = reload()
-        override fun onPackageAdded(packageName: String?, user: UserHandle?) = reload()
-        override fun onPackageChanged(packageName: String?, user: UserHandle?) = reload()
-        override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
-        override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = reload()
+        override fun onPackageRemoved(packageName: String?, user: UserHandle?) = changed(listOfNotNull(packageName))
+        override fun onPackageAdded(packageName: String?, user: UserHandle?) = changed(listOfNotNull(packageName))
+        override fun onPackageChanged(packageName: String?, user: UserHandle?) = changed(listOfNotNull(packageName))
+        override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = changed(packageNames.orEmpty().asList())
+        override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) = changed(packageNames.orEmpty().asList())
+    }
+
+    /** Rendered icons by app key: a package event then only draws the icons of that package again. */
+    private val icons = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
+    private var loading: Job? = null
+
+    /** Main thread (LauncherApps callback). */
+    private fun changed(packages: List<String>) {
+        fun of(key: String) = packages.any { key.startsWith("$it/") }
+        icons.keys.removeAll(::of)
+        IconLayerCache.map.keys.filter(::of).forEach { IconLayerCache.map.remove(it) } // else an updated app keeps its old styled icon
+        load(EVENT_SETTLE_MS)
     }
 
     fun start() {
@@ -76,28 +91,40 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
 
     fun stop() = launcherApps.unregisterCallback(callback)
 
+    /** Everything from scratch, icons included (start, another icon pack or icon choice). */
     fun reload() {
-        scope.launch {
+        icons.clear()
+        load(0)
+    }
+
+    /** Only the newest load publishes: an older, slower one must not overwrite it. Call on the main thread. */
+    private fun load(delayMs: Long) {
+        loading?.cancel()
+        loading = scope.launch {
+            delay(delayMs) // an app update sends several events in a row
             val own = context.packageName
             val apps = userManager.userProfiles.flatMap { user ->
                 launcherApps.getActivityList(null, user)
                     .filter { it.componentName.packageName != own }
                     .map { info ->
+                        ensureActive()
+                        val key = info.componentName.flattenToShortString() + "#" + userManager.getSerialNumberForUser(user)
                         AppEntry(
-                            key = info.componentName.flattenToShortString() + "#" + userManager.getSerialNumberForUser(user),
+                            key = key,
                             label = info.label.toString(),
                             component = info.componentName,
                             user = user,
-                            icon = info.getIcon(0).let { orig ->
+                            icon = icons[key] ?: info.getIcon(0).let { orig ->
                                 val pack = runCatching { IconPacks.icon(context, info.componentName, orig, iconSizePx) }.getOrNull()
                                 IconRenderer.render(pack ?: orig, iconSizePx, fullBleed = pack != null)
-                            },
+                            }.also { ensureActive(); icons[key] = it },
                             category = info.applicationInfo.category,
                             installTime = runCatching { context.packageManager.getPackageInfo(info.componentName.packageName, 0).firstInstallTime }.getOrDefault(0L),
                         )
                     }
             }
             val collator = Collator.getInstance()
+            ensureActive()
             _apps.value = apps.sortedWith { a, b -> collator.compare(a.label, b.label) }.also { latest = it }
         }
     }
@@ -170,12 +197,12 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
             val layers = cached ?: runCatching {
                 val orig = info.getIcon(0)
                 val pack = IconPacks.icon(context, info.componentName, orig, px)
-                IconRenderer.layers(pack ?: orig, px, fullBleed = pack != null).also { l ->
-                    runCatching {
-                        gf.outputStream().use { l.glyph.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                        mf.outputStream().use { l.mono.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                    }
+                val (glyph, mono) = IconRenderer.layers(pack ?: orig, px, fullBleed = pack != null)
+                runCatching {
+                    gf.outputStream().use { glyph.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                    mf.outputStream().use { mono.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
                 }
+                IconLayers(glyph, mono)
             }.getOrNull() ?: continue
             kotlinx.coroutines.withContext(Dispatchers.Main) { IconLayerCache.map[app.key] = layers }
         }
@@ -235,6 +262,7 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
         var latest by androidx.compose.runtime.mutableStateOf<List<AppEntry>?>(null)
             private set
         const val MAX_SHORTCUTS = 4
+        private const val EVENT_SETTLE_MS = 200L
         /** MainActivity renders icons at 1.5× size (for enlarging); style layers are fine at display size. */
         const val ICON_OVERSAMPLE = 1.5f
     } // Launcher3: at most 4 shortcuts in the popup

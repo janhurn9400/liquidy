@@ -90,17 +90,18 @@ val LocalWallpaper = androidx.compose.runtime.staticCompositionLocalOf<ImageBitm
 
 /**
  * App icon in the chosen style wherever no wallpaper is passed down (folders, App Library, search).
- * [shape]: the squircle — the default style FILLS it with the icon image instead of clipping (a clip path is
+ * [shape]: the squircle — a plain picture (no symbol computed yet) FILLS it instead of being clipped (a clip path is
  * rasterised into a CPU mask and uploaded every frame while the icon scales, e.g. opening an App Library category:
  * ≈ 10 % of the RenderThread on LineageOS; a convex path filled with an image shader is drawn by the GPU directly).
  * [pressDark]: darkening while held, inside the shape.
+ * [glass]: false for the tiny icons inside folders and library tiles, which sit on glass already.
  */
 @Composable
-fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape? = null, pressDark: () -> Float = { 0f }) {
+fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape? = null, pressDark: () -> Float = { 0f },
+    glass: Boolean = true) {
     val wp = LocalWallpaper.current
-    val default = wp == null || io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key] == null ||
-        io.github.janhurn9400.liquidy.design.IconAppearance.effective == io.github.janhurn9400.liquidy.design.IconStyle.Default
-    if (shape != null && default) {
+    val plain = wp == null || io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key] == null
+    if (shape != null && plain) {
         androidx.compose.foundation.layout.Spacer(modifier.drawWithCache {
             val bmp = app.icon.asAndroidBitmap()
             val shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply {
@@ -118,13 +119,13 @@ fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.
     }
     val m = (if (shape != null) modifier.clip(shape) else modifier).iconGlass()
     if (wp == null) Image(bitmap = app.icon, contentDescription = app.label, modifier = m)
-    else StyledIcon(app, wp, m)
+    else StyledIcon(app, wp, m, glass = glass)
 }
 
 /**
- * Icon in the chosen iOS style (IconAppearance, recording7):
- *  Default = original · Dark = colourful motif on a dark gradient · Clear = monochrome motif on glass ·
- *  Tinted = tinted motif on a tinted ground. Light/dark variant depending on the setting.
+ * Icon in the chosen iOS style (IconAppearance, recording7): the app's symbol on the same Liquid Glass as the folders.
+ *  Default = symbol in its own colours (a white one on glass in its old plate colour) · Dark = the same on darker glass · Clear = one-colour symbol ·
+ *  Tinted = tinted symbol, the glass washed in the tint. Light/dark variant depending on the setting.
  */
 @Composable
 fun StyledIcon(
@@ -133,61 +134,121 @@ fun StyledIcon(
     modifier: Modifier,
     style: io.github.janhurn9400.liquidy.design.IconStyle = io.github.janhurn9400.liquidy.design.IconAppearance.effective,
     dark: Boolean = io.github.janhurn9400.liquidy.design.IconAppearance.dark,
+    glass: Boolean = true,
 ) {
     val layers = io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key]
-    if (layers == null || style == io.github.janhurn9400.liquidy.design.IconStyle.Default) {
+    if (layers == null) {
         Image(bitmap = app.icon, contentDescription = app.label, modifier = modifier)
         return
     }
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
-    when (style) {
-        io.github.janhurn9400.liquidy.design.IconStyle.Dark -> Box(modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(DARK_TOP, DARK_BOTTOM)))) {
-            Image(layers.shadow, null, Modifier.matchParentSize())
-            Image(layers.glyph, app.label, Modifier.matchParentSize())
+    val tokens = io.github.janhurn9400.liquidy.design.DesignTokens
+    Box(modifier) {
+        // the plate: the folder's glass, adjusted per style
+        val black: Float
+        val white: Float
+        val wash: androidx.compose.ui.graphics.Brush?
+        when (style) {
+            io.github.janhurn9400.liquidy.design.IconStyle.Default -> { black = tokens.glassTint.value; white = tokens.glassWhiteTint.value; wash = null }
+            io.github.janhurn9400.liquidy.design.IconStyle.Dark -> { black = tokens.GLASS_ICON_DARK; white = 0f; wash = null }
+            io.github.janhurn9400.liquidy.design.IconStyle.Clear -> {
+                black = if (dark) tokens.ICON_CLEAR_DARK_TINT else tokens.glassTint.value
+                white = if (dark) tokens.glassWhiteTint.value else tokens.CLEAR_LIGHT_TINT
+                wash = null
+            }
+            else -> {
+                black = tokens.glassTint.value; white = 0f
+                wash = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    if (dark) ia.tint(tokens.TINT_DARK_BG_V, tokens.TINT_DARK_BG_S).let { listOf(it.copy(alpha = tokens.TINT_GLASS_TOP), it.copy(alpha = tokens.TINT_GLASS_BOTTOM)) }
+                    else listOf(ia.tintPlate(top = true).copy(alpha = tokens.GLASS_TINT_WASH), ia.tintPlate(top = false).copy(alpha = tokens.GLASS_TINT_WASH)))
+            }
         }
-        io.github.janhurn9400.liquidy.design.IconStyle.Clear -> io.github.janhurn9400.liquidy.glass.GlassSurface(
-            wallpaper = wallpaper,
-            shape = androidx.compose.ui.graphics.RectangleShape, // the cell already clips to the squircle
-            modifier = modifier,
-            tint = if (dark) io.github.janhurn9400.liquidy.design.DesignTokens.ICON_CLEAR_DARK_TINT else 0f,
-            whiteTint = if (dark) io.github.janhurn9400.liquidy.design.DesignTokens.ICON_CLEAR_DARK_MILK else io.github.janhurn9400.liquidy.design.DesignTokens.CLEAR_LIGHT_TINT,
-            rim = false, // the icon draws its own glass edge
-        ) {
-            Image(layers.shadow, null, Modifier.matchParentSize())
-            Image(layers.monoGlass, app.label, Modifier.matchParentSize(),
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(if (dark) CLEAR_GLYPH_DARK else CLEAR_GLYPH_LIGHT))
-        }
-        else -> if (!dark) { // Tinted, Light: opaque plate + light glyph (iOS 27, T-TINT, measured 10-16)
-            Box(modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ia.tintPlate(top = true), ia.tintPlate(top = false))))) {
+        IconPlate(wallpaper, glass, black, white, Modifier.matchParentSize())
+        // a white symbol would lose its app: the glass takes the colour of the plate it came from
+        val colouredGlass = if (style == io.github.janhurn9400.liquidy.design.IconStyle.Default || style == io.github.janhurn9400.liquidy.design.IconStyle.Dark)
+            remember(layers) { plateColour(app.icon, layers.glyph) } else null
+        if (colouredGlass != null) Box(Modifier.matchParentSize().background(colouredGlass.copy(
+            alpha = if (style == io.github.janhurn9400.liquidy.design.IconStyle.Dark) tokens.GLASS_PLATE_WASH_DARK else tokens.GLASS_PLATE_WASH)))
+        if (wash != null) Box(Modifier.matchParentSize().background(wash))
+        // the symbol, floating above it
+        Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
+        val filter: androidx.compose.ui.graphics.ColorFilter?
+        var symbol = layers.glyph
+        when (style) {
+            // the symbol's own colours
+            io.github.janhurn9400.liquidy.design.IconStyle.Default, io.github.janhurn9400.liquidy.design.IconStyle.Dark -> filter = null
+            io.github.janhurn9400.liquidy.design.IconStyle.Clear -> {
+                symbol = layers.monoGlass
+                filter = androidx.compose.ui.graphics.ColorFilter.tint(if (dark) CLEAR_GLYPH_DARK else CLEAR_GLYPH_LIGHT)
+            }
+            else -> if (dark) {
+                symbol = layers.monoGlass
+                filter = androidx.compose.ui.graphics.ColorFilter.tint(ia.tint(1f, tokens.TINT_DARK_FG_S))
+            } else {
                 // the coloured motif mapped by brightness (not the flat silhouette): inner details stay visible like on iOS
-                val filter = androidx.compose.runtime.remember(ia.hue, ia.saturation) {
-                    androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(ia.duotone(ia.tintPlate(), ia.tintGlyph(),
-                        io.github.janhurn9400.liquidy.design.DesignTokens.TINT_ICON_GAIN, io.github.janhurn9400.liquidy.design.DesignTokens.TINT_ICON_FLOOR)))
+                filter = remember(ia.hue, ia.saturation) {
+                    androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(
+                        ia.duotone(ia.tintPlate(), ia.tintGlyph(), tokens.TINT_ICON_GAIN, tokens.TINT_ICON_FLOOR)))
                 }
-                Image(layers.shadow, null, Modifier.matchParentSize())
-                Image(layers.glyph, app.label, Modifier.matchParentSize(), colorFilter = filter)
-            }
-        } else { // Tinted, Dark
-            val bg = ia.tint(io.github.janhurn9400.liquidy.design.DesignTokens.TINT_DARK_BG_V, io.github.janhurn9400.liquidy.design.DesignTokens.TINT_DARK_BG_S)
-            val fg = ia.tint(1f, io.github.janhurn9400.liquidy.design.DesignTokens.TINT_DARK_FG_S)
-            // tinted glass: the wallpaper shines through slightly (recording7 24.5 s)
-            io.github.janhurn9400.liquidy.glass.GlassSurface(
-                wallpaper = wallpaper,
-                shape = androidx.compose.ui.graphics.RectangleShape,
-                modifier = modifier,
-                tint = 0f, whiteTint = 0f, rim = false,
-            ) {
-                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = io.github.janhurn9400.liquidy.design.DesignTokens.TINT_GLASS_TOP), bg.copy(alpha = io.github.janhurn9400.liquidy.design.DesignTokens.TINT_GLASS_BOTTOM)))))
-                Image(layers.shadow, null, Modifier.matchParentSize())
-                Image(layers.monoGlass, app.label, Modifier.matchParentSize(), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(fg))
             }
         }
+        Image(symbol, app.label, Modifier.matchParentSize(), colorFilter = filter)
     }
 }
 
+/** The glass under an icon's symbol: exactly the folder's (same lens, light and tint), looking at the wallpaper. */
+@Composable
+private fun IconPlate(wallpaper: ImageBitmap, glass: Boolean, black: Float, white: Float, modifier: Modifier) {
+    if (!glass) {
+        Box(modifier.background(Color.White.copy(alpha = DesignTokens.GLASS_MINI_FILL)).background(Color.Black.copy(alpha = black)))
+        return
+    }
+    val wb = io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur.current
+    val backdrop = remember(wallpaper, wb) { io.github.janhurn9400.liquidy.glass.WallpaperBackdrop(wallpaper, wb.blurred, wb.amount) }
+    androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop provides backdrop) {
+        io.github.janhurn9400.liquidy.glass.LiquidGlass(
+            shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.iconCorner.dp),
+            modifier = modifier, blackTint = black, whiteTint = white,
+        )
+    }
+}
+
+/**
+ * The plate colour of [icon] if its [symbol] is (almost) all white and the plate is a real colour; null otherwise.
+ * A few samples only.
+ */
+private fun plateColourForWhiteSymbol(icon: ImageBitmap, symbol: ImageBitmap): Color? {
+    val s = symbol.asAndroidBitmap()
+    var seen = 0
+    var white = 0
+    for (y in 0 until SAMPLES) for (x in 0 until SAMPLES) {
+        val p = s.getPixel(x * (s.width - 1) / (SAMPLES - 1), y * (s.height - 1) / (SAMPLES - 1))
+        if ((p ushr 24) < 128) continue
+        seen++
+        if (minOf((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF) > 215) white++
+    }
+    // nothing there, or the "symbol" is the whole picture
+    if (seen == 0 || seen > SAMPLES * SAMPLES * 0.8f || white < seen * 0.85f) return null
+    val b = icon.asAndroidBitmap()
+    val at = listOf(0.5f to 0.08f, 0.08f to 0.5f, 0.92f to 0.5f, 0.5f to 0.92f)
+        .map { (x, y) -> b.getPixel((x * (b.width - 1)).toInt(), (y * (b.height - 1)).toInt()) }
+    val hsv = FloatArray(3)
+    android.graphics.Color.RGBToHSV(at.sumOf { (it shr 16) and 0xFF } / at.size, at.sumOf { (it shr 8) and 0xFF } / at.size,
+        at.sumOf { it and 0xFF } / at.size, hsv)
+    if (hsv[1] < 0.35f || hsv[2] < 0.3f) return null
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
+
+private const val SAMPLES = 24
+
+/** [plateColourForWhiteSymbol] once per symbol, not again each time a page or list brings the icon back. Main thread. */
+private val plateColours = java.util.WeakHashMap<ImageBitmap, Color?>()
+
+private fun plateColour(icon: ImageBitmap, symbol: ImageBitmap): Color? =
+    if (plateColours.containsKey(symbol)) plateColours[symbol] else plateColourForWhiteSymbol(icon, symbol).also { plateColours[symbol] = it }
+
 // Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
-private val DARK_TOP = Color(0xFF262628)
-private val DARK_BOTTOM = Color(0xFF101012)
+private val SHADOW_BLACK = androidx.compose.ui.graphics.ColorFilter.tint(Color.Black) // the shadow bitmap is alpha only
 private val CLEAR_GLYPH_LIGHT = Color(0xF2FFFFFF)
 private val CLEAR_GLYPH_DARK = Color(0xD9FFFFFF)
 
