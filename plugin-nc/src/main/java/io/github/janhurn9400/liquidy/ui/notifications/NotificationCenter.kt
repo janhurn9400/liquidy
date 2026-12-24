@@ -742,11 +742,13 @@ fun NotificationCenter(
                 drawRoundRect(Color.White, Offset((size.width - bw) / 2, size.height - (NcLayout.barBottom.value + NcLayout.barH.value) * density),
                     Size(bw, bh), CornerRadius(bh / 2))
             }
-            if (model.editing) {
-                EditChrome(model, clockBottomPt, widgetsTopPt, otherWidgetSlotPt = if (low) widgetsHighPt else widgetsLowPt,
-                    lowSlotPt = widgetsLowPt)
-                // above the edit chrome (its full-screen gestures took the touches): drag between the two places
-                LockWidgetRow(model, widgetsTopPt, otherSlotPt = if (low) widgetsHighPt else widgetsLowPt)
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                if (model.editing) {
+                    EditChrome(model, clockBottomPt, widgetsTopPt, otherWidgetSlotPt = if (low) widgetsHighPt else widgetsLowPt,
+                        lowSlotPt = widgetsLowPt)
+                    // above the edit chrome (its full-screen gestures took the touches): drag between the two places
+                    LockWidgetRow(model, widgetsTopPt, otherSlotPt = if (low) widgetsHighPt else widgetsLowPt)
+                }
             }
         }
     }
@@ -781,26 +783,29 @@ fun NotificationCenter(
                 else if (model.gallery.targetValue > 0f) { if (model.onAddNewCard) model.openAddNew() else model.exitGallery() }
             }
         })
-    if (g() > 0f) GalleryNeighbours(model, density, screenW, screenH, galleryPitch, homeWall)
-    // Customise / + rims take the colour of the card above them — blended between the cards while swiping
-    val faceTints = remember(style.faces, style.current, lockWall) {
-        style.faces.mapIndexed { i, f ->
-            if (i == style.current) LockWallpapers.bottomTint(lockWall ?: homeWall)
-            else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H, f.extend) ?: homeWall)
-        } + listOf<Color?>(null) // the ADD NEW card
+    // the gallery and editors have measured places: their text stays at the drawn size
+    io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+        if (g() > 0f) GalleryNeighbours(model, density, screenW, screenH, galleryPitch, homeWall)
+        // Customise / + rims take the colour of the card above them — blended between the cards while swiping
+        val faceTints = remember(style.faces, style.current, lockWall) {
+            style.faces.mapIndexed { i, f ->
+                if (i == style.current) LockWallpapers.bottomTint(lockWall ?: homeWall)
+                else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H, f.extend) ?: homeWall)
+            } + listOf<Color?>(null) // the ADD NEW card
+        }
+        val rimTint = {
+            val pos = (style.current + model.galleryPage.value).coerceIn(0f, (faceTints.size - 1).toFloat())
+            val i = pos.toInt(); val t = pos - i
+            val a = faceTints.getOrNull(i) ?: Color.White; val b = faceTints.getOrNull(i + 1) ?: Color.White
+            androidx.compose.ui.graphics.lerp(a, b, t)
+        }
+        if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = rimTint,
+            onAdd = { model.openAddNew() })
+        AddNewSheet(model, onPick = { model.hide(unlock = false); onAddWallpaper() })
+        if (model.editing && model.sheet == null) NewFaceChrome(model)
+        PairDialog(model, lockWall ?: homeWall, homeWall, onCustomiseHome = { model.hide(unlock = false); onAddWallpaper() })
+        LockSheets(model)
     }
-    val rimTint = {
-        val pos = (style.current + model.galleryPage.value).coerceIn(0f, (faceTints.size - 1).toFloat())
-        val i = pos.toInt(); val t = pos - i
-        val a = faceTints.getOrNull(i) ?: Color.White; val b = faceTints.getOrNull(i + 1) ?: Color.White
-        androidx.compose.ui.graphics.lerp(a, b, t)
-    }
-    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = rimTint,
-        onAdd = { model.openAddNew() })
-    AddNewSheet(model, onPick = { model.hide(unlock = false); onAddWallpaper() })
-    if (model.editing && model.sheet == null) NewFaceChrome(model)
-    PairDialog(model, lockWall ?: homeWall, homeWall, onCustomiseHome = { model.hide(unlock = false); onAddWallpaper() })
-    LockSheets(model)
     }
     }
 }

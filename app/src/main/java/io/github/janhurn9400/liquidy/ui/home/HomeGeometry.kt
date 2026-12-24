@@ -96,6 +96,8 @@ class HomeGeometry(
     private val phoneLeft get() = DesignTokens.gridSide.value + (widthExtra - columnsExtra) / 2
     private val phoneColPitch get() = DesignTokens.gridColPitch.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
     private val phoneRowPitch get() = DesignTokens.gridRowPitch.value + rowExtra
+    /** The dock's icons spread with the columns on wider phones (they used to stay put and look bunched in the middle). */
+    private val phoneDockPitch get() = DesignTokens.dockIconPitch.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
 
     private val colPitch get() = if (unfolded) openColPitch else if (duo) DUO_COL_PITCH else phoneColPitch
     private val rowPitch get() = if (duo) DUO_ROW_PITCH else phoneRowPitch
@@ -226,7 +228,7 @@ class HomeGeometry(
         return Offset(cx - icon / 2, d.top + (d.height - icon) / 2)
     }
 
-    val dockPitch: Float get() = px(DesignTokens.dockIconPitch.value)
+    val dockPitch: Float get() = px(phoneDockPitch)
 
     fun dockMaxScroll(count: Int): Float = if (duo) 0f else (count - DesignTokens.DOCK_SLOTS).coerceAtLeast(0) * dockPitch
 

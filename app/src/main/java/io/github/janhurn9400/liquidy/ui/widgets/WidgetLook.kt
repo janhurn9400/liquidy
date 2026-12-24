@@ -34,24 +34,20 @@ internal fun widgetInk(look: WidgetLook): Color = when (look) {
 }
 
 /**
- * The background of every widget: the folder's glass, a bit darker and frosted so text stays readable, adjusted per
+ * The background of every widget: the folder's glass, as clear as the folders, adjusted per
  * style like the icons'. Draws nothing where there is no wallpaper (StandBy is black).
  */
 @Composable
 internal fun WidgetGlassPlate(look: WidgetLook, modifier: Modifier) {
     if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current == null) return
-    val extra = when (look) {
-        WidgetLook.Dark -> DesignTokens.GLASS_ICON_DARK
-        WidgetLook.Clear -> if (IconAppearance.dark) DesignTokens.ICON_CLEAR_DARK_TINT else 0f
-        else -> DesignTokens.GLASS_WIDGET_BLACK
-    }
+    // the folder's glass (same blur and tint); only the Dark style is darker
+    val black = if (look == WidgetLook.Dark) DesignTokens.GLASS_ICON_DARK else DesignTokens.glassTint.value
     val shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.widgetCorner.dp)
     Box(modifier) {
         io.github.janhurn9400.liquidy.glass.LiquidGlass(
-            shape = shape, modifier = Modifier.fillMaxSize(), blur = DesignTokens.WIDGET_STYLE_BLUR.dp, onWallpaper = true,
+            shape = shape, modifier = Modifier.fillMaxSize(), onWallpaper = true,
             rimAlpha = 0f, // the widget draws its own edge
-            blackTint = extra,
-            whiteTint = if (look == WidgetLook.Clear && !IconAppearance.dark) DesignTokens.CLEAR_LIGHT_TINT else DesignTokens.glassWhiteTint.value,
+            blackTint = black,
         )
         val wash = when (look) {
             WidgetLook.TintedDark -> IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S).copy(alpha = DesignTokens.TINT_GLASS_BOTTOM)
@@ -130,6 +126,9 @@ half4 main(float2 p) {
     float4 w = step(abs(v - plateL), float4(0.12));
     float agreeing = w.x + w.y + w.z + w.w;
     if (agreeing < 2.5) return c;
+    // average only the samples that match closely, so that one landing on a button doesn't shift the colour
+    float4 close_ = step(abs(v - plateL), float4(0.03));
+    if (close_.x + close_.y + close_.z + close_.w > 1.5) w = close_;
     float3 plate = (float3(s0.rgb) * w.x + float3(s1.rgb) * w.y + float3(s2.rgb) * w.z + float3(s3.rgb) * w.w)
         / (float(s0.a) * w.x + float(s1.a) * w.y + float(s2.a) * w.z + float(s3.a) * w.w + 0.0001);
     float away = length(col - plate);
@@ -140,11 +139,15 @@ half4 main(float2 p) {
         if (content.eval(p + reach * 0.45 * float2(cos(t), sin(t))).a < 0.5) return half4(0.0);
     }
     // writing close to the plate's colour still has to show, and as solid letters
-    float low = clamp((away - 0.02) / 0.2, 0.0, 1.0);
+    // a few levels off the plate is still the plate (anti-aliasing, faint fills that would show as outlines)
+    if (away < 0.035) return half4(0.0);
+    float low = clamp((away - 0.035) / 0.185, 0.0, 1.0);
     if (mode > 0.5) {
         // one ink, so shades carry the picture: the further in brightness from the plate, the stronger. A filled button
         // and the symbol on it then differ, instead of both turning into one white disc.
-        float shade = clamp(abs(lum(col) - plateL) * 1.2, 0.0, 1.0);
+        // colour counts as ink too, or a coloured logo comes out fainter than its own soft edges and looks hollow
+        float colour = smoothstep(0.1, 0.3, max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b)));
+        float shade = clamp(max(abs(lum(col) - plateL) * 1.2, 0.75 * low * colour), 0.0, 1.0);
         // a pixel with a fill on most sides is a symbol (or its button): what isn't ink there is dark, not glass
         float inside = 0.0;
         if (shade < 0.9) {
@@ -155,10 +158,8 @@ half4 main(float2 p) {
             }
         }
         bool filled = inside > 5.5;
-        // grey writing on the bare plate gets a floor. Fills and coloured shapes keep their true shade, so a button
-        // stays even and its symbol stands out
-        float grey = 1.0 - smoothstep(0.1, 0.3, max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b)));
-        k = (filled ? shade : max(shade, 0.75 * low * grey)) * float(c.a);
+        // writing on the bare plate gets a floor. A filled button keeps its true shade, so its symbol stands out
+        k = (filled ? shade : max(shade, 0.75 * low)) * float(c.a);
         float alpha_ = filled ? k + (1.0 - k) * 0.8 * float(c.a) : k;
         return half4(half3(ink) * k, alpha_);
     }

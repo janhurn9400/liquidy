@@ -133,7 +133,7 @@
     <string name="settings_status_over_apps_service">Dienst einschalten</string>
     <string name="settings_status_over_apps_footer">Die Statussymbole schweben oben rechts über anderen Apps, wie auf dem Homescreen; zieh sie nach unten, um auch dort das Kontrollzentrum zu öffnen. Empfohlen mit Root (Magisk): Nur dann schalten seine Schalter direkt ein und aus – ohne öffnen die meisten die Einstellungen von Android. Androids eigene Statussymbole auszublenden braucht Root oder Shizuku.</string>
     <string name="settings_panels_over_apps">Kontrollzentrum über Apps</string>
-    <string name="settings_panels_over_apps_footer">Zieh in jeder App von oben rechts nach unten für das Kontrollzentrum und von oben links für die Mitteilungszentrale. Empfohlen mit Root (Magisk) oder Shizuku: Ohne beides öffnen die meisten Schalter die Einstellungen von Android, und Androids eigenes Panel kann kurz hinter unserem erscheinen. Im Querformat öffnen sich die Panels von Android.</string>
+    <string name="settings_panels_over_apps_footer">Zieh auf dem Home-Bildschirm und in jeder App von oben rechts nach unten für das Kontrollzentrum und von oben links für die Mitteilungszentrale. Empfohlen mit Root (Magisk) oder Shizuku: Ohne beides öffnen die meisten Schalter die Einstellungen von Android, und Androids eigenes Panel kann kurz hinter unserem erscheinen. Im Querformat öffnen sich die Panels von Android.</string>
     <string name="settings_panels_open_in">In Apps öffnen</string>
     <string name="settings_panels_open_in_footer">Schalte eine App aus, um dort die Panels von Android zu bekommen.</string>
     <string name="settings_muted">Stummgeschaltete Mitteilungen</string>

@@ -73,6 +73,7 @@ object DesignTokens {
     val glassRefractionAmount = tunable("T-GLASS.amount", "Refraction amount (× height)", "Glass", 1.05f, 0f, 6f, "×") // 3 → 1.05: user's iPhone comparison 10-18 (App Library field, Liquid Glass 100 %) — iPhone refracts far less, applies everywhere
     val glassRefractionCornerShare = tunable("T-GLASS.cornerShare", "Refraction zone max. share of corner radius", "Glass", 0.8f, 0.2f, 1f)
     val glassDepth = tunable("T-GLASS.depth", "Depth effect (0/1)", "Glass", 1f, 0f, 1f)
+    val glassSmear = tunable("T-GLASS.smear", "Edge softening (× displacement)", "Glass", 1.5f, 0f, 3f, "×") // [ESTIMATED] removes the streaks on the user's Pixel (detailed wallpaper)
     val glassSaturation = tunable("T-GLASS.saturation", "Saturation boost", "Glass", 1.2f, 0.5f, 2.5f, "×") // [MEASURED] recording7: saturation in the dock ≈ 1.28× outside (was 1.5 → too orange)
     val glassLightAngle = tunable("T-GLASS.lightAngle", "Light direction", "Glass", 90f, 0f, 180f, "°") // 90° = top/bottom bright [MEASURED]
     val glassLightFalloff = tunable("T-GLASS.lightFalloff", "Light falloff", "Glass", 1f, 0f, 4f)
@@ -372,7 +373,6 @@ object DesignTokens {
     )
 
     // ── Clear and Tinted Dark, icons and widgets (T-CLEAR / T-TINT-DARK) [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
-    const val CLEAR_LIGHT_TINT = 0.22f
     const val CLEAR_DARK_TINT = 0.35f
     const val TINT_DARK_BG_V = 0.38f
     const val TINT_DARK_BG_S = 1.15f
@@ -380,7 +380,6 @@ object DesignTokens {
     const val TINT_GLASS_TOP = 0.8f    // a bit more transparent at the top (gloss)
     const val TINT_GLASS_BOTTOM = 0.93f
     const val CLEAR_WIDGET_GAIN = 1.5f // [ESTIMATED]
-    const val WIDGET_STYLE_BLUR = 24f // glass behind Clear and Tinted Dark widgets [ESTIMATED]
 
     // ── Tinted icon style, Light variant (T-TINT) [MEASURED] user iPhone 10-16 (iOS 27, hue 315, saturation slider at max):
     // icons AND widgets get the same opaque plate hsv(h, 0.69, 0.54 → 0.51 top to bottom); icon glyphs almost white with
@@ -430,10 +429,7 @@ object DesignTokens {
     const val GLASS_PLATE_WASH_DARK = 0.5f // … and in the Dark style
     const val GLASS_TINT_WASH = 0.7f       // tint colour over the glass, Tinted Light
     const val GLASS_MINI_FILL = 0.16f      // tiny icons in folders and library tiles: a flat film instead of glass
-    const val GLASS_WIDGET_BLACK = 0.22f   // widgets: a bit darker and more frosted than icons, so text stays readable
     const val ICON_GLYPH_BOTTOM = 0.82f    // opacity of a one-colour motif at its lower end
-    const val ICON_CLEAR_DARK_TINT = 0.22f // Clear icons: less black than the widgets' glass, with a little milk
-    const val ICON_CLEAR_DARK_MILK = 0.07f
 
     // ── Object rim (T-OBJ-RIM): light edge of icons and widgets [MEASURED] user iPhone 10-18 (2.29 px/pt): plate 43 → edge
     // 102 (white α ≈ 0.28) on the top/bottom hairline, then +14/+9/+5 inwards (glow α ≈ 0.07); sides almost none

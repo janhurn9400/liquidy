@@ -89,11 +89,13 @@ fun WidgetCell(
                     else WithWallpaperGlass(wallpaper) { IosWidget(spec.type, spec.cols, spec.rows, Modifier.fillMaxSize(), spec.config) }
                 }
             }
-            if (showLabel) BasicText(
-                label,
-                style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = DesignTokens.labelColor, shadow = DesignTokens.labelShadow),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            if (showLabel) io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                BasicText(
+                    label,
+                    style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = DesignTokens.labelColor, shadow = DesignTokens.labelShadow),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (showBadge) MinusBadge(wallpaper, Modifier.graphicsLayer { val s = badgeScale(); scaleX = s; scaleY = s })
             // at the screen edge: exclude the handle from the Android back gesture (otherwise the system intercepts the drag)
             if (showBadge) ResizeHandle(Modifier.systemGestureExclusion().graphicsLayer { alpha = badgeScale().coerceIn(0f, 1f) })
