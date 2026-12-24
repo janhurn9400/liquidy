@@ -103,7 +103,10 @@ object DesignTokens {
     val glassWhiteTint = tunable("T-GLASS.white", "Glass brightening", "Glass", 0.0f, 0f, 0.5f)
     val glassRimWidth = dpToken("T-GLASS.rim", "Rim width", "Glass", 1.33f, 0f, 3f) // [MEASURED] recording7: soft transition ≈ 10 px instead of a line
     val glassRimHighlight = tunable("T-GLASS.rimLight", "Light rim top/bottom – opacity", "Glass", 0.38f, 0f, 1f) // user: line too hard; iOS has no hard line
-    val glassRimShadow = tunable("T-GLASS.rimDark", "Dark side rim – opacity", "Glass", 0.12f, 0f, 1f) // iOS: no dark band below the light edge
+    // iOS 27 draws a dark hairline on the very edge, all around, stronger at the sides than at top/bottom (RESEARCH "Glass edge")
+    val glassEdgeWidth = dpToken("T-GLASS.edge", "Dark edge width", "Glass", 0.5f, 0f, 2f) // [MEASURED] ≈ 1 px on the official picture
+    val glassRimShadow = tunable("T-GLASS.rimDark", "Dark edge at the sides – opacity", "Glass", 0.38f, 0f, 1f) // [MEASURED] 0.35–0.53
+    val glassEdgeTop = tunable("T-GLASS.rimDarkTop", "Dark edge top/bottom – opacity", "Glass", 0.15f, 0f, 1f) // [MEASURED] 0.13–0.22
 
     // ── Icon feedback (T-PRESS) [MEASURED]: 57 % brightness ≙ black α 0.43 ───────
     val pressDarkAlpha = tunable("T-PRESS.alpha", "Dimming on tap", "Icon", 0.43f, 0f, 1f)
