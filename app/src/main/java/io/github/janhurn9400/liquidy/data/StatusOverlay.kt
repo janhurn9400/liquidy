@@ -165,6 +165,7 @@ object StatusOverlay {
     private fun keyguardLocked(c: Context) = c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
     private val lockReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, i: android.content.Intent) {
+            if (i.action == android.content.Intent.ACTION_SCREEN_OFF) host?.let { LockScreen.onScreenOff(it) }
             markLocked(when (i.action) {
                 android.content.Intent.ACTION_SCREEN_OFF -> true
                 android.content.Intent.ACTION_USER_PRESENT -> false

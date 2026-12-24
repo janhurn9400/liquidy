@@ -96,6 +96,7 @@ class PowerButtonService : AccessibilityService() {
             val wanted = app.getSharedPreferences("status_overlay", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 app.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 app.getSharedPreferences("banners", Context.MODE_PRIVATE).getBoolean("on", false) ||
+                app.getSharedPreferences("lockscreen", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.VolPlugin.ID)
             if (!wanted || enabled(app)) return
             fun switchOn() {

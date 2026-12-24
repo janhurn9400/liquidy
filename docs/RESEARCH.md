@@ -796,6 +796,15 @@ battery use the same shapes.
 Before Searching (video 9:35 to 10:05) also has "Suggest App Shortcuts" and "Show Recent Searches", both off on the new
 phone. Built in `ui/search/BeforeSearching.kt`; where the rows sit is [ESTIMATED], the video does not show them switched on.
 
+## Lock screen on wake (2026-12-24, not yet tried on a phone)
+
+Settings › Appearance "Show on Wake" (off by default, needs the accessibility service and the Notification Center). At
+screen off the service starts `ui/lock/LockScreenActivity` (showWhenLocked), which shows the Notification Center already
+down. Android keeps the lock: swipe up = `requestDismissKeyguard`. While locked (`data/LockScreen`): no card actions,
+replies or editing; opening anything asks to unlock first; the camera is Android's secure camera; only the flashlight
+switches. Without "Show Previews While Locked" (default) notifications show only their app, calendar / reminders / notes /
+screen time widgets only their name; VISIBILITY_SECRET notifications never show. Skipped during calls.
+
 ## Shake alert (2026-12-24, not yet tried on a phone)
 Video 4:19 to 4:23, a filmed phone (±4 pt): card ≈ 270 pt wide, capsules ≈ 42 pt high with 7 pt between them, 14 pt side
 padding; the lone title is in the regular weight, about 30 pt below the card's top. [MEASURED] These are the `T-ALERT` sizes, so

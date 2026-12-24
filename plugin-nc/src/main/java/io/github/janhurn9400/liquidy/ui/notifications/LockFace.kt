@@ -625,6 +625,11 @@ fun LockWidget(id: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LockWidgetContent(id: String) {
+    // locked without previews: personal widgets only say what they are
+    if (io.github.janhurn9400.liquidy.data.LockScreen.redact && id in PERSONAL_WIDGETS) {
+        BasicText(LockWidgets.type(id)?.label.orEmpty(), Modifier.padding(horizontal = 6.dp), style = label(12f, FontWeight.SemiBold), maxLines = 2)
+        return
+    }
     when (id) {
         "battery" -> BatteryRing()
         "weather" -> WeatherSmall()
@@ -784,6 +789,7 @@ private fun DayOfMonth() {
 
 private fun label(sp: Float, w: FontWeight) = TextStyle(fontFamily = Inter, fontWeight = w, fontSize = sp.sp, color = Color.White)
 private const val WIDGET_FILL = 0.14f
+private val PERSONAL_WIDGETS = setOf("calendar", "reminders", "notes", "screenTime")
 
 // ── Controls at the bottom ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -794,6 +800,9 @@ object LockControls {
     private fun open(c: Context, i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
     /** run() returns true when it opened something (→ the Notification Center steps aside). */
+    /** The camera over the lock screen: only new photos, nothing from the library (Android's secure camera). */
+    fun secureCamera(c: Context) { open(c, Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE)) }
+
     val all: List<LockControl> by lazy { listOf(
         LockControl("torch", "Flashlight", null, { SystemControls.torch.value }) { SystemControls.toggleTorch(it); false },
         LockControl("camera", "Camera", null, { false }) { open(it, Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },

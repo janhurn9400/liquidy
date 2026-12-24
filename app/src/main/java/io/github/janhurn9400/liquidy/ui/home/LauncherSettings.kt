@@ -412,6 +412,18 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     }
                 }
                 Section(null) { LinkRow(stringResource(R.string.settings_notifications)) { openSub(SubPage.Notifications) } }
+                if (io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.NcPlugin.ID))
+                    Section(stringResource(R.string.settings_sec_lock), footer = stringResource(R.string.settings_lock_footer)) {
+                        val service = remember(tick) { io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context) }
+                        val lock = io.github.janhurn9400.liquidy.data.LockScreen
+                        remember(tick) { lock.load(context) }
+                        if (!service) LinkRow(stringResource(R.string.settings_lock_wake), stringResource(R.string.settings_status_over_apps_service)) {
+                            open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        } else {
+                            ToggleRow(stringResource(R.string.settings_lock_wake), lock.enabled) { lock.set(context, it) }
+                            if (lock.enabled) { Divider(); ToggleRow(stringResource(R.string.settings_lock_previews), lock.previews) { lock.setPreviews(context, it) } }
+                        }
+                    }
             }
             Category.HomeScreen -> {
                 if (FoldableStyle.supportsDuo(context)) Section(stringResource(R.string.settings_sec_layout), footer = stringResource(R.string.settings_duo_footer)) {
