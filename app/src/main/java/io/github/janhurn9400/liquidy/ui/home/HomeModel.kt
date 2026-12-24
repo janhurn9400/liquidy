@@ -339,7 +339,7 @@ class HomeModel(
         }
         widgets = widgets.filterKeys { it in keepToday }
         val T = io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes
-        val cols = DesignTokens.GRID_COLUMNS
+        val cols = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns
         fun page(vararg items: Pair<String?, Int>) = GridPlacement.canonical(items.mapNotNull { (k, c) -> k?.let { it to c } }, ::sizeOf)
         // Page 1: weather wide, below it calendar + clock, at the bottom the everyday apps
         val p1 = page(
@@ -1140,6 +1140,33 @@ class HomeModel(
         save()
     }
 
+    /**
+     * Another grid (Tweaks): everything keeps its row and column where the new grid has them; what no longer fits moves
+     * behind the page's last item and from there on to the next page.
+     */
+    fun regrid(columns: Int, rows: Int) {
+        val tweaks = io.github.janhurn9400.liquidy.data.Tweaks
+        val from = tweaks.gridColumns
+        // where everything is, in the old grid
+        val placed = (pages + hiddenPages.map { it.items }).map { page -> page to GridPlacement.place(page, ::sizeOf) }
+        tweaks.setGrid(repository.context, columns, rows)
+        val moved = placed.map { (page, cells) ->
+            val kept = ArrayList<Pair<String, Int>>()
+            val over = ArrayList<String>()
+            page.forEachIndexed { i, key ->
+                if (GridPlacement.isGap(key)) return@forEachIndexed
+                val (w, h) = sizeOf(key)
+                val col = cells[i] % from
+                val row = cells[i] / from
+                if (cells[i] >= 0 && col + w <= columns && row + h <= rows) kept += key to row * columns + col else over += key
+            }
+            GridPlacement.canonical(kept.sortedBy { it.second }, ::sizeOf) + over
+        }
+        hiddenPages = hiddenPages.mapIndexed { i, p -> p.copy(items = moved[pages.size + i]) }
+        pages = GridPlacement.flow(moved.take(pages.size), ::sizeOf)
+        save()
+    }
+
     /** The icon or widget just dragged, for the next [save]. */
     private var droppedKey: String? = null
 
@@ -1349,7 +1376,7 @@ class HomeModel(
         }
         val local = center - Offset(pagerOffsetPx, 0f)
         // free placement: target is the cell under the icon (widget: top-left cell), no longer a list position
-        val targetCell = geo.slotAt(local, Int.MAX_VALUE).coerceIn(0, DesignTokens.GRID_COLUMNS * DesignTokens.GRID_ROWS - 1)
+        val targetCell = geo.slotAt(local, Int.MAX_VALUE).coerceIn(0, PER_PAGE - 1)
         return DropTarget.Page(page, targetCell)
     }
 
@@ -2360,7 +2387,7 @@ class HomeModel(
     fun isSystemApp(key: String) = apps[key]?.let { repository.isSystemApp(it) } ?: true
 
     companion object {
-        const val PER_PAGE = DesignTokens.GRID_COLUMNS * DesignTokens.GRID_ROWS
+        val PER_PAGE get() = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns * io.github.janhurn9400.liquidy.data.Tweaks.gridRows
         const val DOCK_MAX = DesignTokens.DOCK_SLOTS
         const val RECENTS_MAX = 8
         const val SMART_ROTATE_DELAY_MS = 700L

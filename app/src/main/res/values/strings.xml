@@ -729,4 +729,6 @@
     <string name="tweaks_preview_open">Open %1$s</string>
     <string name="tweaks_more_empty">No apps under this icon yet.</string>
     <string name="tweaks_more_choose">Choose Apps…</string>
+    <string name="tweaks_sec_grid">Grid</string>
+    <string name="tweaks_grid_footer">Columns × rows. Icons stay where they are; what no longer fits moves to the next page.</string>
 </resources>

@@ -729,4 +729,6 @@
     <string name="tweaks_preview_open">%1$s öffnen</string>
     <string name="tweaks_more_empty">Noch keine Apps unter diesem Symbol.</string>
     <string name="tweaks_more_choose">Apps auswählen …</string>
+    <string name="tweaks_sec_grid">Raster</string>
+    <string name="tweaks_grid_footer">Spalten × Zeilen. Symbole bleiben an ihrem Platz; was nicht mehr passt, wandert auf die nächste Seite.</string>
 </resources>

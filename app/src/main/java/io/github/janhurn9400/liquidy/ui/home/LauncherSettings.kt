@@ -1368,6 +1368,14 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
     if (!FoldableStyle.duoStyle) Section(null, footer = stringResource(R.string.tweaks_endless_footer)) {
         ToggleRow(stringResource(R.string.tweaks_endless), Tweaks.endlessPages) { Tweaks.setEndlessPages(context, it) }
     }
+    // the Duo's two-page layout has its own measured grid
+    if (!FoldableStyle.supportsDuo(context)) Section(stringResource(R.string.tweaks_sec_grid), footer = stringResource(R.string.tweaks_grid_footer)) {
+        Tweaks.GRIDS.forEachIndexed { i, (columns, rows) ->
+            if (i > 0) Divider()
+            val selected = Tweaks.gridColumns == columns && Tweaks.gridRows == rows
+            CheckRow("$columns × $rows", selected) { if (!selected) model.regrid(columns, rows) }
+        }
+    }
     Section(stringResource(R.string.tweaks_sec_gestures), footer = stringResource(R.string.tweaks_gestures_footer)) {
         LinkRow(stringResource(R.string.tweaks_double_tap), stringResource(actionName(Tweaks.action(TweakGesture.DoubleTap)))) { openSub(SubPage.DoubleTap) }
         Divider()

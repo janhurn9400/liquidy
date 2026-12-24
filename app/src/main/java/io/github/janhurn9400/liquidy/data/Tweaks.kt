@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.janhurn9400.liquidy.design.DesignTokens
 
 /** How a home screen page looks while it is swiped away or in (the jailbreak classics, "Barrel" and friends). */
 enum class PageEffect { None, Barrel, CubeOut, CubeIn, Stack, Spin, Flip }
@@ -46,6 +47,13 @@ object Tweaks {
         private set
     var iconMore by mutableStateOf(false)
         private set
+    /** Home screen grid (normal style). Changing it goes through HomeModel.regrid, which moves the icons along. */
+    var gridColumns by mutableStateOf(DesignTokens.GRID_COLUMNS)
+        private set
+    var gridRows by mutableStateOf(DesignTokens.GRID_ROWS)
+        private set
+    val GRIDS = listOf(4 to 6, 4 to 7, 5 to 6, 5 to 7)
+
     var scrollingDock by mutableStateOf(false)
         private set
     var clearDock by mutableStateOf(false)
@@ -85,6 +93,8 @@ object Tweaks {
         iconMore = p.getBoolean("iconMore", false)
         hiddenUnder = p.all.entries.filter { it.key.startsWith("under.") }
             .associate { it.key.removePrefix("under.") to (it.value as? String).orEmpty().split('\n').filter(String::isNotBlank) }
+        gridColumns = p.getInt("gridColumns", DesignTokens.GRID_COLUMNS)
+        gridRows = p.getInt("gridRows", DesignTokens.GRID_ROWS)
         scrollingDock = p.getBoolean("scrollingDock", false)
         clearDock = p.getBoolean("clearDock", false)
         hideLabels = p.getBoolean("hideLabels", false)
@@ -100,6 +110,11 @@ object Tweaks {
     fun setEndlessPages(c: Context, on: Boolean) { endlessPages = on; put(c, "endlessPages", on) }
     fun setIconPreview(c: Context, on: Boolean) { iconPreview = on; put(c, "iconPreview", on) }
     fun setIconMore(c: Context, on: Boolean) { iconMore = on; put(c, "iconMore", on) }
+    fun setGrid(c: Context, columns: Int, rows: Int) {
+        gridColumns = columns
+        gridRows = rows
+        prefs(c).edit().putInt("gridColumns", columns).putInt("gridRows", rows).apply()
+    }
     fun setScrollingDock(c: Context, on: Boolean) { scrollingDock = on; put(c, "scrollingDock", on) }
     fun setClearDock(c: Context, on: Boolean) { clearDock = on; put(c, "clearDock", on) }
     fun setHideLabels(c: Context, on: Boolean) { hideLabels = on; put(c, "hideLabels", on) }
