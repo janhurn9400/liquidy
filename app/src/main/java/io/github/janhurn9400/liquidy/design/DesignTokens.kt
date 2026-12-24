@@ -136,8 +136,6 @@ object DesignTokens {
     // dimmed [MEASURED] simulator unfolded 2026-11-26 (a hard clip, then a crossfade, both showed a visible seam)
     val ccDuoBlurFeather = dpToken("T-CC.duoBlurFeather", "Duo: blur ramp width", "Control Center", 125f, 0f, 300f)
     val ccDim = tunable("T-CC.dim", "Background dim", "Control Center", 0.28f, 0f, 0.8f) // [ESTIMATED] visually
-    // over a light app or wallpaper the dim grows until what lies behind is at most this bright, so white stays readable
-    val ccMaxBackground = tunable("T-CC.maxBack", "Brightest background", "Control Center", 0.4f, 0.1f, 1f) // [ESTIMATED]
     val ccFill = tunable("T-CC.fill", "Module glass white", "Control Center", 0.11f, 0f, 0.5f) // [ESTIMATED] visually
     val ccEdgeZone = dpToken("T-CC.edge", "Pull zone from the top", "Control Center", 44f, 16f, 120f) // [ESTIMATED]
     val editButtonWidth = dpToken("T-EDIT-BTN.w", "Edit button width", "Editing", 66.67f, 40f, 100f)

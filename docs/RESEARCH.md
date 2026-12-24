@@ -900,3 +900,15 @@ give no picture and keep the flat fill. Checked in a render; not yet on a phone.
 Over a light app the Control Center turned pale grey. The dim now grows until what lies behind is at most
 `T-CC.maxBack` bright ([ESTIMATED]). The lock screen buttons and the notification list's header buttons use the
 cards' glass instead of a faint fill with an edge.
+
+## Two documented gestures (2026-12-24)
+iPhone User Guide: "Use and customize Control Center" (swipe through the icons on the right edge to jump between groups)
+and "Perform quick actions" (touch and hold an app too long before choosing and all apps begin to jiggle;
+`M-CTXMENU.toEdit` delay [ESTIMATED]). Both added.
+
+## Matching what is documented (2026-12-24)
+Rule from the user: copy only what the original does. Removed: the extra Control Center dim over light pictures (no
+source; white text is now hard to read over white, to be captured). Added: the little circle under the page icons while
+editing starts a new group (iPhone User Guide, "Use and customize Control Center"); a touched tile's glow reaches its
+neighbours (WWDC25 session 219; reach and strength [ESTIMATED]); swiping across the Dynamic Island moves between
+activities (User Guide, "Dynamic Island"). A third island bubble is not drawn: no source shows its place.
