@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
             }
             // Compute the style layers (Dark/Clear/Tinted) only when needed
             LaunchedEffect(apps, io.github.janhurn9400.liquidy.design.IconAppearance.style) {
-                if (io.github.janhurn9400.liquidy.design.IconAppearance.style != io.github.janhurn9400.liquidy.design.IconStyle.Default) apps?.let { repository.ensureLayers(it) }
+                apps?.let { repository.ensureLayers(it) } // the symbols: every style draws them on glass
             }
             LaunchedEffect(Unit) { snapshotFlow { DebugOptions.demoPages.value }.collect { homeModel.checkDemoPages() } }
             // Home button: end edit mode, otherwise go to the first page (like iOS)

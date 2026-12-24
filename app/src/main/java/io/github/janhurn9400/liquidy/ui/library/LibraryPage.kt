@@ -247,7 +247,7 @@ private fun LibraryTile(model: io.github.janhurn9400.liquidy.ui.home.HomeModel, 
                             val o = geo.miniTopLeft(m)
                             io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, Modifier
                                 .offset { IntOffset(o.x.roundToInt(), o.y.roundToInt()) }
-                                .size(Dp(geo.mini / density)), shape = miniShape)
+                                .size(Dp(geo.mini / density)), shape = miniShape, glass = false)
                         }
                     }
                 }

@@ -143,53 +143,17 @@ fun IosWidget(type: String, cols: Int, rows: Int = 2, modifier: Modifier = Modif
 @Composable
 private fun StyledIosWidget(type: String, cols: Int, rows: Int, modifier: Modifier, config: String?) {
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
-    // photos keep their real colours (a tint would falsify them); everything else gets the plate like the icons
-    val look = if (type == IosWidgetTypes.PHOTOS) WidgetLook.Original else WidgetLook.current()
-    when (look) {
-        WidgetLook.Original -> { IosWidgetContent(type, cols, rows, modifier, config); return }
-        WidgetLook.Dark -> {
-            // most of our widgets are dark already; the shader only turns the ones with a light plate
-            val sizeState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-            val size = sizeState.value
-            val dim = if (size.width == 0) null else androidx.compose.runtime.remember(size) {
-                widgetStyleEffect(look, floatArrayOf(0f, 0f, size.width.toFloat(), size.height.toFloat()), Color.White)
-            }
-            IosWidgetContent(type, cols, rows, modifier.onSizeChanged { sizeState.value = it }.graphicsLayer { renderEffect = dim }, config)
-            return
-        }
-        WidgetLook.Clear, WidgetLook.TintedDark -> {
-            // glass plate untouched, only the content on it is greyed (Clear) or mapped into the tint (Tinted Dark)
-            val content = androidx.compose.runtime.remember(look, ia.hue, ia.saturation) { widgetContentEffect(look) }
-            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetTinted provides true) {
-                Box(modifier) {
-                    WidgetGlassPlate(look, Modifier.fillMaxSize())
-                    IosWidgetContent(type, cols, rows, Modifier.fillMaxSize().graphicsLayer { renderEffect = content }, config)
-                }
-            }
-            return
-        }
-        WidgetLook.TintedLight -> Unit
-    }
-    val plate = ia.tintPlate(); val glyph = ia.tintGlyph()
-    val effect = androidx.compose.runtime.remember(plate, glyph) { tintEffect(plate, glyph) }
-    // Tinted widgets are translucent like on iOS (the user's video 10-18: the wallpaper stripes show through the plate):
-    // their own background is replaced by dark glass over the wallpaper, and the whole result is mapped into the tint
+    // photos are the widget: nothing behind them, and a tint would falsify them
+    if (type == IosWidgetTypes.PHOTOS) { IosWidgetContent(type, cols, rows, modifier, config); return }
+    val look = WidgetLook.current()
+    val content = androidx.compose.runtime.remember(look, ia.hue, ia.saturation) { widgetContentEffect(look) }
+    // the folder's glass as the background; the widget drops its own and draws light on top
     androidx.compose.runtime.CompositionLocalProvider(LocalWidgetTinted provides true) {
-        Box(modifier.graphicsLayer { renderEffect = effect }) {
-            if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current != null) io.github.janhurn9400.liquidy.glass.LiquidGlass(
-                shape = io.github.janhurn9400.liquidy.glass.glassRect(io.github.janhurn9400.liquidy.design.DesignTokens.widgetCorner.dp),
-                modifier = Modifier.fillMaxSize(), blur = WIDGET_GLASS_BLUR.dp, blackTint = TINTED_GLASS_DARK, whiteTint = 0f, refraction = false, onWallpaper = true,
-            ) else Box(Modifier.fillMaxSize().background(Color.Black))
-            IosWidgetContent(type, cols, rows, Modifier.fillMaxSize(), config)
+        Box(modifier) {
+            WidgetGlassPlate(look, Modifier.fillMaxSize())
+            IosWidgetContent(type, cols, rows, Modifier.fillMaxSize().graphicsLayer { renderEffect = content }, config)
         }
     }
-}
-
-/** Brightness → plate…glyph (black = plate, light content = glyph colour), see [IconAppearance.duotone]. */
-private fun tintEffect(plate: Color, glyph: Color): androidx.compose.ui.graphics.RenderEffect {
-    val m = android.graphics.ColorMatrix(io.github.janhurn9400.liquidy.design.IconAppearance.duotone(plate, glyph,
-        io.github.janhurn9400.liquidy.design.DesignTokens.TINT_WIDGET_GAIN))
-    return android.graphics.RenderEffect.createColorFilterEffect(android.graphics.ColorMatrixColorFilter(m)).asComposeRenderEffect()
 }
 
 @Composable
@@ -436,12 +400,6 @@ private fun BatteryWidget(modifier: Modifier) {
     var level by remember { mutableStateOf(batteryLevel(context)) }
     LaunchedWhileStarted { while (true) { level = batteryLevel(context); delay(60_000) } }
     Box(modifier, contentAlignment = Alignment.Center) {
-        // Tinted glass like iOS "Batteries" (recording8 12.5 s: inside ≈ 35 % of the background brightness, colour stays)
-        if (LocalWidgetTinted.current) Unit // tinted: the glass behind comes from IosWidget
-        else if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current != null) io.github.janhurn9400.liquidy.glass.LiquidGlass(
-            shape = io.github.janhurn9400.liquidy.glass.glassRect(io.github.janhurn9400.liquidy.design.DesignTokens.widgetCorner.dp),
-            modifier = Modifier.fillMaxSize(), blur = WIDGET_GLASS_BLUR.dp, blackTint = WIDGET_GLASS_DARK, whiteTint = 0f, onWallpaper = true,
-        ) else Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E)))
         Canvas(Modifier.fillMaxSize().padding(BATTERY_PAD.dp)) {
             val sw = size.minDimension * 0.09f
             val r = size.minDimension / 2 - sw / 2
@@ -513,6 +471,3 @@ private val CLOCK_SECOND = Color(0xFFFF9F0A)
 private const val CLOCK_DAY_FROM = 6     // iOS: light dial from 6 h …
 private const val CLOCK_NIGHT_FROM = 18  // … dark from 18 h (local time of the city) [ESTIMATED]
 private const val BATTERY_PAD = 30f
-private const val WIDGET_GLASS_BLUR = 24f
-private const val TINTED_GLASS_DARK = 0.55f // tinted widgets: glass over the wallpaper, darkened so text stays legible [ESTIMATED]
-private const val WIDGET_GLASS_DARK = 0.22f // Duo [reference 10_today/01_home]: translucent glass, not opaque
