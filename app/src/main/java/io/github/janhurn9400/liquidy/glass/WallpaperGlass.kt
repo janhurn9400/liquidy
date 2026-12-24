@@ -117,10 +117,12 @@ fun WallpaperGlass(
                 // this, that invalidation re-recorded the WHOLE parent layer (home page: all icons, labels, widgets) on
                 // the main thread every frame, e.g. while pulling down search
                 .graphicsLayer()
-                .drawBehind {
-                    val c = glass.coords ?: return@drawBehind
-                    if (!c.isAttached) return@drawBehind
+                .drawWithCache {
+                    // the outline is a path: built per size, not on every frame a page or list moves
                     val outline = shape.createOutline(size, layoutDirection, this)
+                    onDrawBehind {
+                    val c = glass.coords ?: return@onDrawBehind
+                    if (!c.isAttached) return@onDrawBehind
                     val shader = glass.shader(wallpaper, frosted ?: wallpaper, soft, softAmount())
                     glass.setUniforms(this, c, shape, thickness, tinted, refraction)
                     // live wallpaper: no readable pixels → clear glass (real wallpaper shows through; tint + rim only)
@@ -128,6 +130,7 @@ fun WallpaperGlass(
                     // tints and the light rim are computed in the same shader (one draw, no masks, no layers)
                     glass.setSurface(this, black, whiteTint, veil, grey, if (refraction) rimAlpha ?: DesignTokens.glassRimHighlight.value else 0f)
                     drawOutline(outline, ShaderBrush(shader))
+                    }
                 }
         )
         content()
