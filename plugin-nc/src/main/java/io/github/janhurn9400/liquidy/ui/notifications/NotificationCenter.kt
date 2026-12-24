@@ -1656,7 +1656,7 @@ private fun BottomButtons(model: NotificationCenterModel, density: Float) {
         val x = (NcLayout.buttonX.value - NcLayout.button.value / 2).dp
         val y = (NcLayout.buttonY.value - NcLayout.button.value / 2).dp
         listOf("left" to style.left, "right" to style.right).forEach { (side, id) ->
-            val c = LockControls.byId(id) ?: return@forEach
+            val c = LockControls.byId(context, id) ?: return@forEach
             val align = if (side == "left") Alignment.BottomStart else Alignment.BottomEnd
             val pad = if (side == "left") Modifier.padding(start = x, bottom = y) else Modifier.padding(end = x, bottom = y)
             if (id == "none" && !model.editing) return@forEach

@@ -721,6 +721,9 @@
     <string name="tweaks_endless_footer">Swiping past the last page brings you round to the first.</string>
     <string name="tweaks_sec_icons">Icon Swipes</string>
     <string name="tweaks_icon_preview">Swipe Up: Preview</string>
+    <string name="tweaks_sec_lock">Lock Screen</string>
+    <string name="tweaks_lock_apps">Apps on the Buttons</string>
+    <string name="tweaks_lock_apps_footer">Lets the two bottom buttons of the lock screen open any app: edit the lock screen and tap a button. Opening one asks you to unlock first.</string>
     <string name="tweaks_sec_folders">Folders</string>
     <string name="tweaks_nested">Folders in Folders</string>
     <string name="tweaks_nested_footer">Hold one folder over another to put it inside. A folder that has folders in it can’t go inside another.</string>

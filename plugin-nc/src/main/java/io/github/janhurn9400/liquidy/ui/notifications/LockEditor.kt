@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import kotlin.math.roundToInt
@@ -692,9 +693,13 @@ private fun AddWidgets(model: NotificationCenterModel) {
 @Composable
 private fun ChooseControl(model: NotificationCenterModel) {
     val side = model.sheet
+    val context = LocalContext.current
+    val apps = remember {
+        if (io.github.janhurn9400.liquidy.data.Tweaks.lockApps) io.github.janhurn9400.liquidy.data.LockApps.all(context).map(LockControls::app) else emptyList()
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        LockControls.all.chunked(4).forEach { row ->
+        (LockControls.all + apps).chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 row.forEach { c ->
                     Column(Modifier.width(84.dp).tap {

@@ -1388,6 +1388,9 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
         Divider()
         ToggleRow(stringResource(R.string.tweaks_icon_more), Tweaks.iconMore) { Tweaks.setIconMore(context, it) }
     }
+    Section(stringResource(R.string.tweaks_sec_lock), footer = stringResource(R.string.tweaks_lock_apps_footer)) {
+        ToggleRow(stringResource(R.string.tweaks_lock_apps), Tweaks.lockApps) { Tweaks.setLockApps(context, it) }
+    }
     Section(stringResource(R.string.tweaks_sec_folders), footer = stringResource(R.string.tweaks_nested_footer)) {
         ToggleRow(stringResource(R.string.tweaks_nested), Tweaks.nestedFolders) { Tweaks.setNestedFolders(context, it) }
     }
