@@ -531,11 +531,15 @@ fun HomeScreen(
                 if (model.editing && duoDotsCapsule(geo, pager.position.value, density).inflate(6f * density).contains(p)) return Hit.PageDots
                 if (duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p)) return Hit.Pill
             }
+            // Edit / Done are drawn above everything, so they are asked before the Today view and the App Library: a tap
+            // on them there counted as "empty spot" and ended edit mode
+            if (model.editing) {
+                // The capsules are only 27 pt tall → a generous touch zone around them like iOS (≥ 44 pt), else fingers land below
+                if (geo.editButtonHitRect(left = false).contains(p)) return Hit.EditDone
+                if (geo.editButtonHitRect(left = true).contains(p)) return Hit.EditCustomize
+            }
             if (pager.position.value < 0f && p.x < -pager.position.value * geo.sideStride) {
                 if (model.editing) {
-                    // Edit / Done lie above the Today view too — else a tap on them counted as "empty spot" and ended edit mode
-                    if (!geo.duo && geo.editButtonHitRect(left = false).contains(p)) return Hit.EditDone
-                    if (!geo.duo && geo.editButtonHitRect(left = true).contains(p)) return Hit.EditCustomize
                     val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
                     // Resize handle bottom right (before the badge), like on the home screen
                     TodayLayout.place(model.today, model::sizeOf, geo, density).firstOrNull { (_, r) ->
@@ -558,11 +562,6 @@ fun HomeScreen(
                 }
                 // Duo: left of the open App Library is the blurred page — nothing may be tapped there (user 10-15)
                 if (geo.duo && libraryOnScreen && duoLibAmount() > LIB_COVERS_AT && p.x < libOffset) return Hit.Covered
-            }
-            if (model.editing) {
-                // The capsules are only 27 pt tall → a generous touch zone around them like iOS (≥ 44 pt), else fingers land below
-                if (geo.editButtonHitRect(left = false).contains(p)) return Hit.EditDone
-                if (geo.editButtonHitRect(left = true).contains(p)) return Hit.EditCustomize
             }
             // Duo: magnifier is in the right column → check before icons/App Library (otherwise a cell covers it)
             if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p)) return Hit.Pill
