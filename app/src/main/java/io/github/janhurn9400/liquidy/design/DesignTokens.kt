@@ -996,6 +996,7 @@ object ShortcutsWidgetLayout {
     val background = Color(0xFF1C1C1E)
     val tiles = listOf(Color(0xFFFF6B6B) to Color(0xFFE5484D), Color(0xFF5AA9FF) to Color(0xFF2F7CF6), Color(0xFF4CD4A8) to Color(0xFF1FA67A),
         Color(0xFFFFB340) to Color(0xFFF08A00), Color(0xFFB98CFF) to Color(0xFF8A55E6), Color(0xFFFF85B8) to Color(0xFFE2508C))
+    val glassTile = Color.White.copy(alpha = 0.16f)   // tiles in the Clear and Tinted icon styles
     const val pad = 11f
     const val gap = 8f
     const val corner = 16f
