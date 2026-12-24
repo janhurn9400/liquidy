@@ -1294,298 +1294,307 @@ fun HomeScreen(
                             }
                         }
 
-                        while (true) {
-                            val waitForLongPress = mode == Mode.Pending && !longPressDone && !wasAnimating
-                            val event = if (waitForLongPress) {
-                                val libApp = hit is Hit.Library && hit.hit is io.github.janhurn9400.liquidy.ui.library.LibraryHit.App
-                                val hold = if ((hit is Hit.Icon || libApp) && !model.editing) Motion.ctxDelay.value else Motion.longPress.value
-                                val remaining = hold.toLong() - (System.nanoTime() - t0) / 1_000_000
-                                withTimeoutOrNull(remaining.coerceAtLeast(1)) { awaitPointerEvent() }
-                            } else awaitPointerEvent()
-                            if (event == null) {
-                                longPressDone = true
-                                io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.cancel() // hold → launcher menu, no click in the widget
-                                when {
-                                    hit is Hit.Icon && model.editing -> beginIconDrag(hit, down.position)
-                                    hit is Hit.Icon -> {
-                                        pressJob?.cancel()
-                                        model.openContextMenu(hit.key, hit.iconTopLeft, density,
-                                            model.widgets[hit.key]?.let { geo.widgetRect(hit.iconTopLeft, it.cols, it.rows) },
-                                            iconScale = if (hit.key in model.display.dock) geo.dockIconScale else 1f)
-                                        mode = Mode.Menu
-                                    }
-                                    hit is Hit.Empty && !model.editing -> { model.enterEdit(); mode = Mode.Consumed }
-                                    hit is Hit.Today -> {
-                                        val tw = todayWidgetAt(down.position)
-                                        when {
-                                            tw == null -> { model.enterEdit(); mode = Mode.Consumed } // empty spot → edit
-                                            model.editing -> { model.beginTodayDrag(tw.first); mode = Mode.TodayDrag } // jiggling → drag
-                                            else -> { // context menu with size bar (like home screen)
-                                                model.openContextMenu(tw.first, tw.second.topLeft - geo.widgetOffset, density, tw.second)
-                                                mode = Mode.Menu
-                                            }
+                        // a touch can stop a page spring and then turn into something else (a vertical pull, or the system
+                        // takes the gesture away): whatever happens, the pages must not stay resting between two of them
+                        try {
+                            while (true) {
+                                val waitForLongPress = mode == Mode.Pending && !longPressDone && !wasAnimating
+                                val event = if (waitForLongPress) {
+                                    val libApp = hit is Hit.Library && hit.hit is io.github.janhurn9400.liquidy.ui.library.LibraryHit.App
+                                    val hold = if ((hit is Hit.Icon || libApp) && !model.editing) Motion.ctxDelay.value else Motion.longPress.value
+                                    val remaining = hold.toLong() - (System.nanoTime() - t0) / 1_000_000
+                                    withTimeoutOrNull(remaining.coerceAtLeast(1)) { awaitPointerEvent() }
+                                } else awaitPointerEvent()
+                                if (event == null) {
+                                    longPressDone = true
+                                    io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.cancel() // hold → launcher menu, no click in the widget
+                                    when {
+                                        hit is Hit.Icon && model.editing -> beginIconDrag(hit, down.position)
+                                        hit is Hit.Icon -> {
+                                            pressJob?.cancel()
+                                            model.openContextMenu(hit.key, hit.iconTopLeft, density,
+                                                model.widgets[hit.key]?.let { geo.widgetRect(hit.iconTopLeft, it.cols, it.rows) },
+                                                iconScale = if (hit.key in model.display.dock) geo.dockIconScale else 1f)
+                                            mode = Mode.Menu
                                         }
-                                    }
-                                    // App Library: long-press an app → menu (delete, info, shortcuts); dragging brings it to the home screen
-                                    hit is Hit.Library && hit.hit is io.github.janhurn9400.liquidy.ui.library.LibraryHit.App && !model.editing -> {
-                                        val a = hit.hit as io.github.janhurn9400.liquidy.ui.library.LibraryHit.App
-                                        // own menu key: otherwise the same icon on the home screen disappears while the menu is open
-                                        // library icons are smaller than grid icons → lifted icon starts/ends at the real size and place
-                                        val k = a.screenRect.width / geo.icon
-                                        model.openContextMenu(libraryMenuKey(a.app.key, a.slot), a.screenRect.center - Offset(geo.icon / 2, geo.icon / 2), density,
-                                            fromLibrary = true, iconScale = k)
-                                        mode = Mode.Menu
-                                    }
-                                    hit is Hit.Library -> Unit
-                                }
-                                continue
-                            }
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (hit is Hit.Pill) {
-                                // the glass follows the finger instead of starting a page swipe; a release still on the glass taps it
-                                GlassTouch.drag(change.position - down.position)
-                                if (change.pressed) { change.consume(); continue }
-                                GlassTouch.release()
-                                val stillOn = geo.pillRect.inflate(GLASS_TAP_SLACK * density).contains(change.position)
-                                if (stillOn) { if (geo.duo) model.openSearchFromDuoLupe() else model.openSearch() }
-                                break
-                            }
-                            if (!change.pressed) {
-                                when (mode) {
-                                    Mode.Pending -> when {
-                                        hit is Hit.Library -> when (val lh = hit.hit) {
-                                            is io.github.janhurn9400.liquidy.ui.library.LibraryHit.App -> {
-                                                model.launchedIconKey = null
-                                                onLaunch(lh.app, lh.screenRect)
-                                                model.libraryLaunch = lh.app.key to lh.screenRect // after onLaunch (it resets it otherwise)
-                                                model.libraryLaunchSlot = lh.slot
-                                            }
-                                            is io.github.janhurn9400.liquidy.ui.library.LibraryHit.Category -> model.openCategory(lh.index)
-                                            io.github.janhurn9400.liquidy.ui.library.LibraryHit.Search -> model.openLibList()
-                                            io.github.janhurn9400.liquidy.ui.library.LibraryHit.Empty -> if (wasAnimating) scope.launch { pager.settle() }
-                                        }
-                                        hit is Hit.Pill -> if (geo.duo) model.openSearchFromDuoLupe() else model.openSearch() // iOS: tapping "Search" opens search
-                                        hit is Hit.Today && model.editing -> todayWidgetAt(down.position).let { tw ->
-                                            if (tw == null) model.exitEdit()
-                                            else if (io.github.janhurn9400.liquidy.ui.widgets.hasWidgetConfig(model.widgets[tw.first])) model.openWidgetConfig(tw.first, tw.second)
-                                        }
+                                        hit is Hit.Empty && !model.editing -> { model.enterEdit(); mode = Mode.Consumed }
                                         hit is Hit.Today -> {
-                                            // Tap a widget in the Today view → open app
-                                            val local = down.position - Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
-                                            TodayLayout.place(model.today, model::sizeOf, geo, density).firstOrNull { it.second.contains(local) }
-                                                ?.let { (k, rr) -> model.widgets[k]?.let { spec ->
-                                                    if (spec.type == "android") {
-                                                        io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.tap(spec.appWidgetId, arenaToWindow(down.position))
+                                            val tw = todayWidgetAt(down.position)
+                                            when {
+                                                tw == null -> { model.enterEdit(); mode = Mode.Consumed } // empty spot → edit
+                                                model.editing -> { model.beginTodayDrag(tw.first); mode = Mode.TodayDrag } // jiggling → drag
+                                                else -> { // context menu with size bar (like home screen)
+                                                    model.openContextMenu(tw.first, tw.second.topLeft - geo.widgetOffset, density, tw.second)
+                                                    mode = Mode.Menu
+                                                }
+                                            }
+                                        }
+                                        // App Library: long-press an app → menu (delete, info, shortcuts); dragging brings it to the home screen
+                                        hit is Hit.Library && hit.hit is io.github.janhurn9400.liquidy.ui.library.LibraryHit.App && !model.editing -> {
+                                            val a = hit.hit as io.github.janhurn9400.liquidy.ui.library.LibraryHit.App
+                                            // own menu key: otherwise the same icon on the home screen disappears while the menu is open
+                                            // library icons are smaller than grid icons → lifted icon starts/ends at the real size and place
+                                            val k = a.screenRect.width / geo.icon
+                                            model.openContextMenu(libraryMenuKey(a.app.key, a.slot), a.screenRect.center - Offset(geo.icon / 2, geo.icon / 2), density,
+                                                fromLibrary = true, iconScale = k)
+                                            mode = Mode.Menu
+                                        }
+                                        hit is Hit.Library -> Unit
+                                    }
+                                    continue
+                                }
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (hit is Hit.Pill) {
+                                    // the glass follows the finger instead of starting a page swipe; a release still on the glass taps it
+                                    GlassTouch.drag(change.position - down.position)
+                                    if (change.pressed) { change.consume(); continue }
+                                    GlassTouch.release()
+                                    val stillOn = geo.pillRect.inflate(GLASS_TAP_SLACK * density).contains(change.position)
+                                    if (stillOn) { if (geo.duo) model.openSearchFromDuoLupe() else model.openSearch() }
+                                    break
+                                }
+                                if (!change.pressed) {
+                                    when (mode) {
+                                        Mode.Pending -> when {
+                                            hit is Hit.Library -> when (val lh = hit.hit) {
+                                                is io.github.janhurn9400.liquidy.ui.library.LibraryHit.App -> {
+                                                    model.launchedIconKey = null
+                                                    onLaunch(lh.app, lh.screenRect)
+                                                    model.libraryLaunch = lh.app.key to lh.screenRect // after onLaunch (it resets it otherwise)
+                                                    model.libraryLaunchSlot = lh.slot
+                                                }
+                                                is io.github.janhurn9400.liquidy.ui.library.LibraryHit.Category -> model.openCategory(lh.index)
+                                                io.github.janhurn9400.liquidy.ui.library.LibraryHit.Search -> model.openLibList()
+                                                io.github.janhurn9400.liquidy.ui.library.LibraryHit.Empty -> if (wasAnimating) scope.launch { pager.settle() }
+                                            }
+                                            hit is Hit.Pill -> if (geo.duo) model.openSearchFromDuoLupe() else model.openSearch() // iOS: tapping "Search" opens search
+                                            hit is Hit.Today && model.editing -> todayWidgetAt(down.position).let { tw ->
+                                                if (tw == null) model.exitEdit()
+                                                else if (io.github.janhurn9400.liquidy.ui.widgets.hasWidgetConfig(model.widgets[tw.first])) model.openWidgetConfig(tw.first, tw.second)
+                                            }
+                                            hit is Hit.Today -> {
+                                                // Tap a widget in the Today view → open app
+                                                val local = down.position - Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+                                                TodayLayout.place(model.today, model::sizeOf, geo, density).firstOrNull { it.second.contains(local) }
+                                                    ?.let { (k, rr) -> model.widgets[k]?.let { spec ->
+                                                        if (spec.type == "android") {
+                                                            io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.tap(spec.appWidgetId, arenaToWindow(down.position))
+                                                            return@let
+                                                        }
+                                                        if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.REMINDERS &&
+                                                            io.github.janhurn9400.liquidy.ui.widgets.ReminderTaps.tap(view.context, arenaToWindow(down.position))) return@let
+                                                        // a button, tile or row inside one of our widgets
+                                                        if (io.github.janhurn9400.liquidy.ui.widgets.WidgetTaps.tap(arenaToWindow(down.position))) return@let
+                                                        val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+                                                        io.github.janhurn9400.liquidy.ui.widgets.openWidgetApp(view.context, spec.type,
+                                                            android.graphics.RectF(rr.left + off.x, rr.top + off.y, rr.right + off.x, rr.bottom + off.y), k)
+                                                    } }
+                                            }
+                                            hit is Hit.Badge && isWidget(hit.key) -> model.removeWidget(hit.key)
+                                            hit is Hit.Badge -> model.pendingRemoval = hit.key
+                                            hit is Hit.EditDone -> model.exitEdit()
+                                            hit is Hit.DuoStatus -> model.control?.show() ?: io.github.janhurn9400.liquidy.data.SystemControls.expandQuickSettings(view.context)
+                                            hit is Hit.PageDots -> openOverview()
+                                            hit is Hit.EditCustomize -> model.openEditMenu(duo = geo.duo)
+                                            hit is Hit.Icon && model.editing && io.github.janhurn9400.liquidy.ui.widgets.hasWidgetConfig(model.widgets[hit.key]) ->
+                                                screenRectOf(hit.key)?.let { r -> model.openWidgetConfig(hit.key, r) }
+                                            hit is Hit.Icon && isFolder(hit.key) -> {
+                                                releasePress(animated = false)
+                                                model.openFolder(hit.key, hit.iconTopLeft, if (hit.key in model.display.dock) geo.dockIconScale else 1f)
+                                            }
+                                            hit is Hit.Icon && !model.editing && model.pressedKey == hit.key -> {
+                                                releasePress(animated = false)
+                                                model.apps[hit.key]?.let {
+                                                    model.launchedIconKey = hit.key
+                                                    // Duo dock: smaller icon (48 pt) → window grows from its real size
+                                                    val r = Rect(hit.iconTopLeft, Size(geo.icon, geo.icon))
+                                                    val k = if (hit.key in model.display.dock) geo.dockIconScale else 1f
+                                                    onLaunch(it, if (k == 1f) r else Rect(r.center - Offset(r.width * k / 2, r.height * k / 2), Size(r.width * k, r.height * k)))
+                                                }
+                                                model.shownWidget(hit.key)?.let { spec ->
+                                                    if (spec.type == "android") { // gesture layer is on top → forward the touch into the widget
+                                                        if (io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.isActive) io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.end(arenaToWindow(change.position))
+                                                        else io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.tap(spec.appWidgetId, arenaToWindow(down.position))
                                                         return@let
                                                     }
+                                                    // a reminder's circle: tick it in place
                                                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.REMINDERS &&
                                                         io.github.janhurn9400.liquidy.ui.widgets.ReminderTaps.tap(view.context, arenaToWindow(down.position))) return@let
                                                     // a button, tile or row inside one of our widgets
                                                     if (io.github.janhurn9400.liquidy.ui.widgets.WidgetTaps.tap(arenaToWindow(down.position))) return@let
-                                                    val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
-                                                    io.github.janhurn9400.liquidy.ui.widgets.openWidgetApp(view.context, spec.type,
-                                                        android.graphics.RectF(rr.left + off.x, rr.top + off.y, rr.right + off.x, rr.bottom + off.y), k)
-                                                } }
-                                        }
-                                        hit is Hit.Badge && isWidget(hit.key) -> model.removeWidget(hit.key)
-                                        hit is Hit.Badge -> model.pendingRemoval = hit.key
-                                        hit is Hit.EditDone -> model.exitEdit()
-                                        hit is Hit.DuoStatus -> model.control?.show() ?: io.github.janhurn9400.liquidy.data.SystemControls.expandQuickSettings(view.context)
-                                        hit is Hit.PageDots -> openOverview()
-                                        hit is Hit.EditCustomize -> model.openEditMenu(duo = geo.duo)
-                                        hit is Hit.Icon && model.editing && io.github.janhurn9400.liquidy.ui.widgets.hasWidgetConfig(model.widgets[hit.key]) ->
-                                            screenRectOf(hit.key)?.let { r -> model.openWidgetConfig(hit.key, r) }
-                                        hit is Hit.Icon && isFolder(hit.key) -> {
-                                            releasePress(animated = false)
-                                            model.openFolder(hit.key, hit.iconTopLeft, if (hit.key in model.display.dock) geo.dockIconScale else 1f)
-                                        }
-                                        hit is Hit.Icon && !model.editing && model.pressedKey == hit.key -> {
-                                            releasePress(animated = false)
-                                            model.apps[hit.key]?.let {
-                                                model.launchedIconKey = hit.key
-                                                // Duo dock: smaller icon (48 pt) → window grows from its real size
-                                                val r = Rect(hit.iconTopLeft, Size(geo.icon, geo.icon))
-                                                val k = if (hit.key in model.display.dock) geo.dockIconScale else 1f
-                                                onLaunch(it, if (k == 1f) r else Rect(r.center - Offset(r.width * k / 2, r.height * k / 2), Size(r.width * k, r.height * k)))
-                                            }
-                                            model.shownWidget(hit.key)?.let { spec ->
-                                                if (spec.type == "android") { // gesture layer is on top → forward the touch into the widget
-                                                    if (io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.isActive) io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.end(arenaToWindow(change.position))
-                                                    else io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.tap(spec.appWidgetId, arenaToWindow(down.position))
-                                                    return@let
+                                                    val r = geo.widgetRect(hit.iconTopLeft, spec.cols, spec.rows)
+                                                    val rf = android.graphics.RectF(r.left, r.top, r.right, r.bottom)
+                                                    io.github.janhurn9400.liquidy.ui.widgets.openWidgetApp(view.context, spec.type, rf, hit.key)
                                                 }
-                                                // a reminder's circle: tick it in place
-                                                if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.REMINDERS &&
-                                                    io.github.janhurn9400.liquidy.ui.widgets.ReminderTaps.tap(view.context, arenaToWindow(down.position))) return@let
-                                                // a button, tile or row inside one of our widgets
-                                                if (io.github.janhurn9400.liquidy.ui.widgets.WidgetTaps.tap(arenaToWindow(down.position))) return@let
-                                                val r = geo.widgetRect(hit.iconTopLeft, spec.cols, spec.rows)
-                                                val rf = android.graphics.RectF(r.left, r.top, r.right, r.bottom)
-                                                io.github.janhurn9400.liquidy.ui.widgets.openWidgetApp(view.context, spec.type, rf, hit.key)
+                                            }
+                                            hit is Hit.Empty && model.editing -> model.exitEdit()
+                                            wasAnimating -> scope.launch { pager.settle() }
+                                        }
+                                        Mode.WidgetTouch -> io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.end(arenaToWindow(change.position))
+                                        Mode.Paging -> {
+                                            val v = tracker.calculateVelocity().x
+                                            scope.launch { pager.endDrag(-v / pw, pw, density) }
+                                        }
+                                        Mode.Drag -> iconDragEnd()
+                                        Mode.Vertical -> model.searchRelease()
+                                        Mode.Control -> model.control?.release(tracker.calculateVelocity().y / density)
+                                        Mode.Notifications -> model.notifications?.release(tracker.calculateVelocity().y / density, h / density)
+                                        Mode.LibPull -> model.libListRelease()
+                                        Mode.Resize -> model.endResize(geo)
+                                        Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
+                                            model.stackDragEnd(hk.key, tracker.calculateVelocity().y, geo.widgetSize(sp.cols, sp.rows).height) } }
+                                        Mode.TodayDrag -> model.endTodayDrag()
+                                        Mode.TodayScroll -> {
+                                            model.todayTouching = false
+                                            val v = -tracker.calculateVelocity().y
+                                            scope.launch { flingScroll(model.todayScroll, todayMaxScroll(), v) }
+                                        }
+                                        Mode.LibScroll -> {
+                                            val v = -tracker.calculateVelocity().y
+                                            scope.launch { flingLibrary(model, libGeo.maxScroll(model.library.size), v) }
+                                        }
+                                        else -> Unit
+                                    }
+                                    releasePress(animated = true)
+                                    break
+                                }
+                                // all samples incl. the batched historical ones: when a frame is slow, Android delivers a whole
+                                // flick as ONE move event — with only its last position the tracker saw too few samples and
+                                // returned 0 → short fast swipes snapped back (measured on the phone 10-18)
+                                tracker.addPointerInputChange(change)
+                                val delta = change.positionChange()
+                                when (mode) {
+                                    // Menu open and finger keeps dragging → menu away, edit mode + drag icon (like iOS)
+                                    Mode.Menu -> if (hit is Hit.Icon && (change.position - down.position).getDistance() > slop) {
+                                        model.closeContextMenu(animated = false)
+                                        beginIconDrag(hit, change.position)
+                                    } else if (hit is Hit.Library && (change.position - down.position).getDistance() > slop) {
+                                        (hit.hit as? io.github.janhurn9400.liquidy.ui.library.LibraryHit.App)?.let { beginLibraryDrag(it, change.position) }
+                                    }
+                                    Mode.WidgetTouch -> io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.move(arenaToWindow(change.position))
+                                    Mode.Pending -> {
+                                        acc += delta
+                                        if (acc.getDistance() > slop && io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.isActive && io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.canHandle(acc.x, acc.y)) {
+                                            // Widget can scroll/swipe in this direction itself → gesture belongs to the widget
+                                            releasePress(animated = true)
+                                            mode = Mode.WidgetTouch
+                                            io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.move(arenaToWindow(change.position))
+                                        } else if (acc.getDistance() > slop) {
+                                            io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.cancel()
+                                            if (hit is Hit.WidgetHandle) {
+                                                model.widgets[hit.key]?.let { model.beginResize(hit.key, geo.widgetSize(it.cols, it.rows)) }
+                                                mode = Mode.Resize
+                                            } else if (model.editing && hit is Hit.Icon) {
+                                                beginIconDrag(hit, change.position)
+                                            } else if (!model.editing && hit is Hit.Icon && model.widgets[hit.key]?.type == STACK && abs(acc.y) > abs(acc.x)) {
+                                                // Widget stack: vertical swipe pages (instead of search)
+                                                releasePress(animated = true)
+                                                model.stackDragStart(hit.key)
+                                                mode = Mode.StackScroll
+                                            } else if (abs(acc.x) > abs(acc.y)) {
+                                                releasePress(animated = true)
+                                                mode = Mode.Paging
+                                                pager.beginDrag()
+                                                val over = acc.x - slop * sign(acc.x)
+                                                val target = pager.dragBy(-over / pw, pw)
+                                                scope.launch { pager.position.snapTo(target) }
+                                            } else {
+                                                releasePress(animated = true)
+                                                // App Library: scroll vertically; otherwise pull down → search
+                                                mode = when {
+                                                    // Pull down from the top right edge → Control Center (iOS: right of the island)
+                                                    // (without the CC plugin: Android's quick settings)
+                                                    hit is Hit.DuoStatus && acc.y > 0 ||
+                                                    acc.y > 0 && !model.editing && down.position.x > w / 2 &&
+                                                        down.position.y < DesignTokens.ccEdgeZone.value * density ->
+                                                        if (model.control != null) Mode.Control
+                                                        else { io.github.janhurn9400.liquidy.data.SystemControls.expandQuickSettings(view.context); Mode.Consumed }
+                                                    // …top left → our Notification Center (iOS: left of the island)
+                                                    // (with Android's status bar shown, its own strip belongs to Android → the zone starts below it)
+                                                    acc.y > 0 && !model.editing && down.position.y < DesignTokens.ccEdgeZone.value * density +
+                                                        (if (io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled) 0f else statusBarPx.toFloat()) -> {
+                                                        // without the NC plugin: Android's own notification shade
+                                                        model.notifications?.let { it.pull(change.position.y / density, h / density); Mode.Notifications }
+                                                            ?: run { io.github.janhurn9400.liquidy.data.SystemControls.expandNotifications(view.context); Mode.Consumed }
+                                                    }
+                                                    // Pull down at the very top → A–Z list (recording2 10.1 s); otherwise scroll
+                                                    hit is Hit.Library && acc.y > 0 && model.libraryScroll.value <= LIB_PULL_TOP && pager.position.value.let { abs(it - (libIndexNow() - geo.pagesVisible + 1)) < 0.01f } -> {
+                                                        scope.launch { model.libraryScroll.animateTo(0f, Motion.scrollBounce.spec()) }
+                                                        model.libListPullBegin(); Mode.LibPull
+                                                    }
+                                                    hit is Hit.Library -> { libScrollStart = model.libraryScroll.value; scope.launch { model.libraryScroll.stop() }; Mode.LibScroll }
+                                                    // Today view: at the very top pull down → search (like iOS), otherwise scroll
+                                                    // Duo unfolded: pulling down on the Today column scrolls (rubber band) instead of opening search [recording 14:57]
+                                                    hit is Hit.Today && acc.y > 0 && model.todayScroll.value <= LIB_PULL_TOP && !(geo.duo && geo.unfolded) -> Mode.Vertical
+                                                    hit is Hit.Today -> { libScrollStart = model.todayScroll.value; model.todayTouching = true; scope.launch { model.todayScroll.stop() }; Mode.TodayScroll }
+                                                    acc.y > 0 && !model.editing -> Mode.Vertical
+                                                    else -> Mode.Consumed
+                                                }
                                             }
                                         }
-                                        hit is Hit.Empty && model.editing -> model.exitEdit()
-                                        wasAnimating -> scope.launch { pager.settle() }
                                     }
-                                    Mode.WidgetTouch -> io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.end(arenaToWindow(change.position))
                                     Mode.Paging -> {
-                                        val v = tracker.calculateVelocity().x
-                                        scope.launch { pager.endDrag(-v / pw, pw, density) }
-                                    }
-                                    Mode.Drag -> iconDragEnd()
-                                    Mode.Vertical -> model.searchRelease()
-                                    Mode.Control -> model.control?.release(tracker.calculateVelocity().y / density)
-                                    Mode.Notifications -> model.notifications?.release(tracker.calculateVelocity().y / density, h / density)
-                                    Mode.LibPull -> model.libListRelease()
-                                    Mode.Resize -> model.endResize(geo)
-                                    Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
-                                        model.stackDragEnd(hk.key, tracker.calculateVelocity().y, geo.widgetSize(sp.cols, sp.rows).height) } }
-                                    Mode.TodayDrag -> model.endTodayDrag()
-                                    Mode.TodayScroll -> {
-                                        model.todayTouching = false
-                                        val v = -tracker.calculateVelocity().y
-                                        scope.launch { flingScroll(model.todayScroll, todayMaxScroll(), v) }
+                                        val target = pager.dragBy(-delta.x / pw, pw)
+                                        scope.launch { pager.position.snapTo(target) }
                                     }
                                     Mode.LibScroll -> {
-                                        val v = -tracker.calculateVelocity().y
-                                        scope.launch { flingLibrary(model, libGeo.maxScroll(model.library.size), v) }
+                                        val raw = libScrollStart - (change.position.y - down.position.y)
+                                        val max = libGeo.maxScroll(model.library.size)
+                                        val d = h * DesignTokens.libRubberBand.value
+                                        val c = Motion.rubberBandC.value
+                                        fun rb(x: Float) = (x * d * c) / (d + c * x) // M-RUBBER
+                                        val shown = when { raw < 0f -> -rb(-raw); raw > max -> max + rb(raw - max); else -> raw }
+                                        scope.launch { model.libraryScroll.snapTo(shown) }
                                     }
+                                    Mode.Resize -> model.updateResize(change.position - down.position, geo)
+                                    Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
+                                        model.stackDrag(hk.key, change.position.y - down.position.y, geo.widgetSize(sp.cols, sp.rows).height) } }
+                                    Mode.TodayDrag -> model.todayDrag?.let { d ->
+                                        val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
+                                        val from = TodayLayout.place(model.today, model::sizeOf, geo, density).first { it.first == d.key }.second
+                                        val delta = change.position - down.position
+                                        // Beyond the right edge of the Today page (unfolded: onto the home page next to it,
+                                        // otherwise to the screen edge) → widget moves to the home screen and is dragged on there normally
+                                        val todayRight = off.x + (if (geo.unfolded) geo.sideStride else w)
+                                        val toHome = if (geo.unfolded) change.position.x > todayRight else change.position.x > w - geo.edgeZone
+                                        if (toHome) {
+                                            val widgetTopLeft = from.topLeft + off + delta
+                                            model.moveTodayToHome(d.key, change.position, widgetTopLeft - geo.widgetOffset)
+                                            if (!geo.unfolded) scope.launch { pager.animateTo(0) }
+                                            mode = Mode.Drag
+                                        } else model.updateTodayDrag(delta, todayTargetIndex(model, d.key, from.center + delta, geo, density))
+                                    }
+                                    Mode.TodayScroll -> {
+                                        val raw = libScrollStart - (change.position.y - down.position.y)
+                                        val max = todayMaxScroll()
+                                        val d = h * DesignTokens.libRubberBand.value
+                                        val c = Motion.rubberBandC.value
+                                        fun rb(x: Float) = (x * d * c) / (d + c * x) // M-RUBBER
+                                        val shown = when { raw < 0f -> -rb(-raw); raw > max -> max + rb(raw - max); else -> raw }
+                                        scope.launch { model.todayScroll.snapTo(shown) }
+                                    }
+                                    // iOS: the list is pulled with the scroll view's rubber band (M-RUBBER, d = screen height) —
+                                    // it follows less and less instead of 1:1 [user iPhone 10-18 15-45-21: field ≤ ≈ 57 pt]
+                                    Mode.LibPull -> model.libListPullTo(Motion.rubberBand((change.position.y - down.position.y - slop).coerceAtLeast(0f) / density, h / density))
+                                    Mode.Vertical -> {
+                                        // Finger → home offset with UIScrollView rubber band (M-RUBBER, d = screen height)
+                                        val pull = (change.position.y - down.position.y - slop).coerceAtLeast(0f) / density
+                                        val d = h / density
+                                        val c = Motion.rubberBandC.value
+                                        model.searchPull((pull * d * c) / (d + c * pull))
+                                    }
+                                    Mode.Notifications -> model.notifications?.pull(change.position.y / density, h / density)
+                                    Mode.Control -> model.control?.pull((change.position.y - down.position.y - slop).coerceAtLeast(0f) / density, h / density)
+                                    Mode.Drag -> iconDragMove(change.position)
                                     else -> Unit
                                 }
-                                releasePress(animated = true)
-                                break
+                                if (mode == Mode.Drag || mode == Mode.Paging || mode == Mode.Vertical || mode == Mode.Control || mode == Mode.Notifications || mode == Mode.LibScroll || mode == Mode.LibPull || mode == Mode.Resize || mode == Mode.StackScroll || mode == Mode.TodayScroll || mode == Mode.TodayDrag || mode == Mode.WidgetTouch) change.consume()
                             }
-                            // all samples incl. the batched historical ones: when a frame is slow, Android delivers a whole
-                            // flick as ONE move event — with only its last position the tracker saw too few samples and
-                            // returned 0 → short fast swipes snapped back (measured on the phone 10-18)
-                            tracker.addPointerInputChange(change)
-                            val delta = change.positionChange()
-                            when (mode) {
-                                // Menu open and finger keeps dragging → menu away, edit mode + drag icon (like iOS)
-                                Mode.Menu -> if (hit is Hit.Icon && (change.position - down.position).getDistance() > slop) {
-                                    model.closeContextMenu(animated = false)
-                                    beginIconDrag(hit, change.position)
-                                } else if (hit is Hit.Library && (change.position - down.position).getDistance() > slop) {
-                                    (hit.hit as? io.github.janhurn9400.liquidy.ui.library.LibraryHit.App)?.let { beginLibraryDrag(it, change.position) }
-                                }
-                                Mode.WidgetTouch -> io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.move(arenaToWindow(change.position))
-                                Mode.Pending -> {
-                                    acc += delta
-                                    if (acc.getDistance() > slop && io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.isActive && io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.canHandle(acc.x, acc.y)) {
-                                        // Widget can scroll/swipe in this direction itself → gesture belongs to the widget
-                                        releasePress(animated = true)
-                                        mode = Mode.WidgetTouch
-                                        io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.move(arenaToWindow(change.position))
-                                    } else if (acc.getDistance() > slop) {
-                                        io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.cancel()
-                                        if (hit is Hit.WidgetHandle) {
-                                            model.widgets[hit.key]?.let { model.beginResize(hit.key, geo.widgetSize(it.cols, it.rows)) }
-                                            mode = Mode.Resize
-                                        } else if (model.editing && hit is Hit.Icon) {
-                                            beginIconDrag(hit, change.position)
-                                        } else if (!model.editing && hit is Hit.Icon && model.widgets[hit.key]?.type == STACK && abs(acc.y) > abs(acc.x)) {
-                                            // Widget stack: vertical swipe pages (instead of search)
-                                            releasePress(animated = true)
-                                            model.stackDragStart(hit.key)
-                                            mode = Mode.StackScroll
-                                        } else if (abs(acc.x) > abs(acc.y)) {
-                                            releasePress(animated = true)
-                                            mode = Mode.Paging
-                                            pager.beginDrag()
-                                            val over = acc.x - slop * sign(acc.x)
-                                            val target = pager.dragBy(-over / pw, pw)
-                                            scope.launch { pager.position.snapTo(target) }
-                                        } else {
-                                            releasePress(animated = true)
-                                            // App Library: scroll vertically; otherwise pull down → search
-                                            mode = when {
-                                                // Pull down from the top right edge → Control Center (iOS: right of the island)
-                                                // (without the CC plugin: Android's quick settings)
-                                                hit is Hit.DuoStatus && acc.y > 0 ||
-                                                acc.y > 0 && !model.editing && down.position.x > w / 2 &&
-                                                    down.position.y < DesignTokens.ccEdgeZone.value * density ->
-                                                    if (model.control != null) Mode.Control
-                                                    else { io.github.janhurn9400.liquidy.data.SystemControls.expandQuickSettings(view.context); Mode.Consumed }
-                                                // …top left → our Notification Center (iOS: left of the island)
-                                                // (with Android's status bar shown, its own strip belongs to Android → the zone starts below it)
-                                                acc.y > 0 && !model.editing && down.position.y < DesignTokens.ccEdgeZone.value * density +
-                                                    (if (io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled) 0f else statusBarPx.toFloat()) -> {
-                                                    // without the NC plugin: Android's own notification shade
-                                                    model.notifications?.let { it.pull(change.position.y / density, h / density); Mode.Notifications }
-                                                        ?: run { io.github.janhurn9400.liquidy.data.SystemControls.expandNotifications(view.context); Mode.Consumed }
-                                                }
-                                                // Pull down at the very top → A–Z list (recording2 10.1 s); otherwise scroll
-                                                hit is Hit.Library && acc.y > 0 && model.libraryScroll.value <= LIB_PULL_TOP && pager.position.value.let { abs(it - (libIndexNow() - geo.pagesVisible + 1)) < 0.01f } -> {
-                                                    scope.launch { model.libraryScroll.animateTo(0f, Motion.scrollBounce.spec()) }
-                                                    model.libListPullBegin(); Mode.LibPull
-                                                }
-                                                hit is Hit.Library -> { libScrollStart = model.libraryScroll.value; scope.launch { model.libraryScroll.stop() }; Mode.LibScroll }
-                                                // Today view: at the very top pull down → search (like iOS), otherwise scroll
-                                                // Duo unfolded: pulling down on the Today column scrolls (rubber band) instead of opening search [recording 14:57]
-                                                hit is Hit.Today && acc.y > 0 && model.todayScroll.value <= LIB_PULL_TOP && !(geo.duo && geo.unfolded) -> Mode.Vertical
-                                                hit is Hit.Today -> { libScrollStart = model.todayScroll.value; model.todayTouching = true; scope.launch { model.todayScroll.stop() }; Mode.TodayScroll }
-                                                acc.y > 0 && !model.editing -> Mode.Vertical
-                                                else -> Mode.Consumed
-                                            }
-                                        }
-                                    }
-                                }
-                                Mode.Paging -> {
-                                    val target = pager.dragBy(-delta.x / pw, pw)
-                                    scope.launch { pager.position.snapTo(target) }
-                                }
-                                Mode.LibScroll -> {
-                                    val raw = libScrollStart - (change.position.y - down.position.y)
-                                    val max = libGeo.maxScroll(model.library.size)
-                                    val d = h * DesignTokens.libRubberBand.value
-                                    val c = Motion.rubberBandC.value
-                                    fun rb(x: Float) = (x * d * c) / (d + c * x) // M-RUBBER
-                                    val shown = when { raw < 0f -> -rb(-raw); raw > max -> max + rb(raw - max); else -> raw }
-                                    scope.launch { model.libraryScroll.snapTo(shown) }
-                                }
-                                Mode.Resize -> model.updateResize(change.position - down.position, geo)
-                                Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
-                                    model.stackDrag(hk.key, change.position.y - down.position.y, geo.widgetSize(sp.cols, sp.rows).height) } }
-                                Mode.TodayDrag -> model.todayDrag?.let { d ->
-                                    val off = Offset((-1f - pager.position.value) * geo.sideStride, -model.todayScroll.value)
-                                    val from = TodayLayout.place(model.today, model::sizeOf, geo, density).first { it.first == d.key }.second
-                                    val delta = change.position - down.position
-                                    // Beyond the right edge of the Today page (unfolded: onto the home page next to it,
-                                    // otherwise to the screen edge) → widget moves to the home screen and is dragged on there normally
-                                    val todayRight = off.x + (if (geo.unfolded) geo.sideStride else w)
-                                    val toHome = if (geo.unfolded) change.position.x > todayRight else change.position.x > w - geo.edgeZone
-                                    if (toHome) {
-                                        val widgetTopLeft = from.topLeft + off + delta
-                                        model.moveTodayToHome(d.key, change.position, widgetTopLeft - geo.widgetOffset)
-                                        if (!geo.unfolded) scope.launch { pager.animateTo(0) }
-                                        mode = Mode.Drag
-                                    } else model.updateTodayDrag(delta, todayTargetIndex(model, d.key, from.center + delta, geo, density))
-                                }
-                                Mode.TodayScroll -> {
-                                    val raw = libScrollStart - (change.position.y - down.position.y)
-                                    val max = todayMaxScroll()
-                                    val d = h * DesignTokens.libRubberBand.value
-                                    val c = Motion.rubberBandC.value
-                                    fun rb(x: Float) = (x * d * c) / (d + c * x) // M-RUBBER
-                                    val shown = when { raw < 0f -> -rb(-raw); raw > max -> max + rb(raw - max); else -> raw }
-                                    scope.launch { model.todayScroll.snapTo(shown) }
-                                }
-                                // iOS: the list is pulled with the scroll view's rubber band (M-RUBBER, d = screen height) —
-                                // it follows less and less instead of 1:1 [user iPhone 10-18 15-45-21: field ≤ ≈ 57 pt]
-                                Mode.LibPull -> model.libListPullTo(Motion.rubberBand((change.position.y - down.position.y - slop).coerceAtLeast(0f) / density, h / density))
-                                Mode.Vertical -> {
-                                    // Finger → home offset with UIScrollView rubber band (M-RUBBER, d = screen height)
-                                    val pull = (change.position.y - down.position.y - slop).coerceAtLeast(0f) / density
-                                    val d = h / density
-                                    val c = Motion.rubberBandC.value
-                                    model.searchPull((pull * d * c) / (d + c * pull))
-                                }
-                                Mode.Notifications -> model.notifications?.pull(change.position.y / density, h / density)
-                                Mode.Control -> model.control?.pull((change.position.y - down.position.y - slop).coerceAtLeast(0f) / density, h / density)
-                                Mode.Drag -> iconDragMove(change.position)
-                                else -> Unit
+                        } finally {
+                            scope.launch { // after the release's own page animation has started, which is then left alone
+                                val p = pager.position.value
+                                if (!pager.position.isRunning && (pager.isDragging || p != p.roundToInt().toFloat())) pager.settle()
                             }
-                            if (mode == Mode.Drag || mode == Mode.Paging || mode == Mode.Vertical || mode == Mode.Control || mode == Mode.Notifications || mode == Mode.LibScroll || mode == Mode.LibPull || mode == Mode.Resize || mode == Mode.StackScroll || mode == Mode.TodayScroll || mode == Mode.TodayDrag || mode == Mode.WidgetTouch) change.consume()
                         }
                     }
                 }
