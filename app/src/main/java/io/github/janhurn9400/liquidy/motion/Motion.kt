@@ -362,6 +362,10 @@ object Motion {
     val ccPageStretchAt = tunable("M-CC-PAGE-STRETCH.at", "Page change: full stretch at speed", "Control Center", 1500f, 200f, 5000f, "pt/s")
     val ccPageFlick = tunable("M-CC-PAGE.flick", "Page flick (pages/s)", "Control Center", 0.6f, 0.1f, 5f)
     // M-CC-RESIZE — modules move/grow to their new spot when the layout reflows [ESTIMATED] like M-REFLOW
+    // M-CC-TIMER — the timer ruler drops out at the top; let go, it coasts and settles on a whole minute [ESTIMATED]
+    val ccTimer = iosSpring("M-CC-TIMER", "Control Center timer panel opens / closes", response = 0.4f, dampingFraction = 0.85f)
+    val ccTimerSnap = iosSpring("M-CC-TIMER.snap", "Timer ruler settles on a minute", response = 0.45f, dampingFraction = 1f)
+    val ccTimerFling = tunable("M-CC-TIMER.fling", "Timer ruler: how far a flick coasts", "Control Center", 0.2f, 0f, 0.6f, "s")
     val ccReflow = iosSpring("M-CC-REFLOW", "Control Center modules reflow", response = 0.35f, dampingFraction = 0.85f)
     val ccCommit = tunable("M-CC.commit", "Opens from progress", "Control Center", 0.4f, 0.1f, 0.9f) // [ESTIMATED]
     val ccFlick = tunable("M-CC.flick", "Opens/closes from velocity", "Control Center", 300f, 50f, 1500f, "pt/s") // [ESTIMATED]

@@ -766,3 +766,11 @@ Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, uno
 Google News RSS feed of the device's language and country, Contacts from the starred entries of the address book.
 Own widgets sit under the home screen's gesture layer, so their tappable parts register in `ui/widgets/WidgetTaps`.
 - Removing a widget right after adding it (nothing moved since) restores the pages, so apps it pushed to the next page come back. A choice for this launcher; not measured on the original.
+
+## Timer ruler and large connectivity (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 6:00 to 6:55; a filmed phone, so ±2 pt).
+- **Timer** [MEASURED]: tapping the control opens a black panel at the top: minute ticks 8.8 pt apart under a fixed pointer,
+  numbers every 5, ticks up to the chosen minute bright and the rest dim, "Start Timer" left and the time right. Holding the
+  control still offers the presets. Springs, flick distance, the range up to 180 minutes: [ESTIMATED]. Code: `TimerPanel.kt`.
+- **Connectivity 4 × 4** [MEASURED]: in edit mode it resizes to two columns of four capsules inside the grid. Ours holds the
+  same eight switches as the expanded panel. Code: `ConnectivityWide`.

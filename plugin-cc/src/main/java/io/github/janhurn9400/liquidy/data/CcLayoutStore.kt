@@ -53,7 +53,8 @@ class CcLayoutStore(context: Context) {
 
         /** Sizes a control can take (w × h cells); the first is its size when added. */
         fun sizesFor(id: String): List<Pair<Int, Int>> = when (id) {
-            "connectivity", "media" -> listOf(2 to 2)
+            "connectivity" -> listOf(2 to 2, 4 to 4) // 4 × 4: every switch with its name, the rest of the page stays
+            "media" -> listOf(2 to 2)
             "volume", "brightness" -> listOf(1 to 2)
             "focus" -> listOf(2 to 1, 1 to 1, 1 to 2, 2 to 2)
             else -> listOf(1 to 1, 2 to 1, 1 to 2, 2 to 2) // round, wide, tall, large [MEASURED] user's iPhone recording

@@ -13,8 +13,8 @@ object AppSearch {
     /** Apps (AppEntry.key) that search neither finds nor suggests. */
     var excluded by mutableStateOf<Set<String>>(emptySet())
         private set
-    /** Two rows of suggested apps instead of one ("Show More"). */
-    var moreApps by mutableStateOf(false)
+    /** Rows of suggested apps before anything is typed: 0 = don't suggest, 1, 2 ("Show More"). */
+    var suggestionRows by mutableStateOf(1)
         private set
     /** App that answers questions; null = search only. */
     var assistant by mutableStateOf<String?>(null)
@@ -27,7 +27,7 @@ object AppSearch {
         if (loaded) return
         loaded = true
         excluded = prefs(c).getStringSet("excluded", emptySet()).orEmpty().toSet()
-        moreApps = prefs(c).getBoolean("moreApps", false)
+        suggestionRows = prefs(c).getInt("rows", if (prefs(c).getBoolean("moreApps", false)) 2 else 1)
         assistant = prefs(c).getString("assistant", null)
     }
 
@@ -36,7 +36,7 @@ object AppSearch {
         prefs(c).edit().putStringSet("excluded", excluded).apply()
     }
 
-    fun setMoreApps(c: Context, on: Boolean) { moreApps = on; prefs(c).edit().putBoolean("moreApps", on).apply() }
+    fun setSuggestionRows(c: Context, rows: Int) { suggestionRows = rows; prefs(c).edit().putInt("rows", rows).apply() }
     fun setAssistant(c: Context, pkg: String?) { assistant = pkg; prefs(c).edit().putString("assistant", pkg).apply() }
 
     // ── Apps ─────────────────────────────────────────────────────────────────────
