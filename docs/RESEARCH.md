@@ -847,3 +847,9 @@ Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.
   Icons drawn on glass now get no surface: the window shrinks onto the real icon. Not yet checked on the phone.
 - Also seen, not changed: the Home Screen's icons are missing for the first part of the swipe home (only wallpaper) and fade in
   near the end. The recording does not show whether the launcher or the system causes this.
+
+## Home Screen layout checked against the official iOS 27 product picture (2026-12-24)
+apple.com/os/ios, hero phone picture (280 × 572 px, straight on; measured only, not stored or bundled). Icon size, column and
+row pitch, side margin, label position, widget size and gap, dock height, side inset and icon pitch, and the gap from the
+Search pill to the dock all agree with the tokens to about 1 pt; the pill measures ≈ 76 × 30.5 pt (token 78.7 × 30). No
+value changed. [MEASURED] ±1.5 pt.
