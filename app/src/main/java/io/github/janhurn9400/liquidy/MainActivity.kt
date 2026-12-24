@@ -226,8 +226,8 @@ class MainActivity : ComponentActivity() {
                 val h = constraints.maxHeight
                 val colorful = DebugOptions.wallpaperStyle.value >= 0.5f
                 var wpSettings by remember { mutableStateOf(io.github.janhurn9400.liquidy.glass.WallpaperStore.load(this@MainActivity)) }
-                val fallback = remember(w, h) { Wallpaper.generate(w, h) }
-                var wallpaper by remember { mutableStateOf(fallback) }
+                // the stand-in until the first render; not held anywhere else, so it is freed once replaced (screen-sized)
+                var wallpaper by remember { mutableStateOf(Wallpaper.generate(w, h)) }
                 // Setting that [wallpaper] belongs to — after "Done" the finished draft image is taken over instead of re-rendering
                 var renderedFor by remember { mutableStateOf<io.github.janhurn9400.liquidy.glass.WallpaperSettings?>(null) }
                 LaunchedEffect(wpSettings, w, h, colorful) {
@@ -251,7 +251,11 @@ class MainActivity : ComponentActivity() {
                 // stand-in flashed before Android's wallpaper pixels were in)
                 var systemPixelsTried by remember { mutableStateOf(false) }
                 // With read access the Android image is always the only source (also for ones chosen in the picker — we set those as the Android image)
-                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction) {
+                // Not while Android shows our own picture: the copy would be screen-sized and unused. Then it counts as not
+                // tried, so that our image isn't drawn over another wallpaper before its pixels are in.
+                val ownShown = systemOurs && wpSettings.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair
+                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction, ownShown, colorful) {
+                    if (ownShown && !colorful) { systemPixels = null; systemPixelsTried = false; return@LaunchedEffect }
                     systemPixels = if (colorful) null else io.github.janhurn9400.liquidy.glass.SystemWallpaper.read(this@MainActivity, w, h,
                         io.github.janhurn9400.liquidy.glass.GlassAlign.correction)
                     systemPixelsTried = true
@@ -259,11 +263,13 @@ class MainActivity : ComponentActivity() {
                 // Android draws its wallpaper itself behind our transparent window (so it's also right during the
                 // swipe-home gesture). For the glass/blur we need the same pixels: Android's crop + zoom is
                 // recomputed (glass/WallpaperCropModel) and applied to our copy.
-                val shownOurs = remember(wallpaper, w, h) { io.github.janhurn9400.liquidy.glass.WallpaperStore.asShownBySystem(this@MainActivity, wallpaper) }
+                val shownOurs = remember(wallpaper, w, h, ownShown) {
+                    if (ownShown) io.github.janhurn9400.liquidy.glass.WallpaperStore.asShownBySystem(this@MainActivity, wallpaper) else null
+                }
                 val homeWallpaper = when {
                     colorful -> wallpaper
                     // "Pair" already is Android's displayed crop → don't crop again
-                    systemOurs && wpSettings.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair -> shownOurs
+                    shownOurs != null -> shownOurs
                     else -> systemPixels ?: wallpaper
                 }
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
