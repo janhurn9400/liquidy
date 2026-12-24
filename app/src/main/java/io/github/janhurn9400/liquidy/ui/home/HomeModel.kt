@@ -2168,7 +2168,18 @@ class HomeModel(
         scope.launch { askAmount.animateTo(1f, Motion.askOpen.spec()) }
     }
 
+    override val askShown: Boolean get() = askOpen
+
+    override fun askOnPhone(c: android.content.Context, question: String): Boolean {
+        if (searchOpen) closeSearch(animated = false)
+        openAsk()
+        io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.send(c, question)
+        query = ""
+        return true
+    }
+
     private fun closeAsk(animated: Boolean) {
+        io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.end()
         askOpen = false
         query = ""
         scope.launch { if (animated) askAmount.animateTo(0f, Motion.askOpen.spec()) else askAmount.snapTo(0f) }

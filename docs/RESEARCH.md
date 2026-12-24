@@ -832,3 +832,14 @@ estimated.
 Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
 connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].
 Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.
+
+## Assistant on the phone (2026-12-24)
+
+Not measured from the original: this is Liquidy's own stand-in for the system assistant. Layout values in `AskLayout` are [ESTIMATED].
+
+- Model: Gemma 4 E2B (2.6 GB) or E4B (3.5 GB), Apache-2.0, from huggingface.co/litert-community, pinned to a revision and checked against its SHA-256. Downloaded by Android's download manager over Wi-Fi only.
+- Runtime: LiteRT-LM 0.19.1, GPU first, processor as fallback. Loaded for the first question, dropped one minute after the panel closes.
+- Tools: open an app (not locked, hidden or excluded ones), timer, alarm; with the switches on also Wikipedia, Open-Meteo weather and a web search (Brave with the user's key, or the user's SearXNG over https).
+- Text from the internet can try to give the model orders, so after a lookup no action runs for that question.
+- Other assistant apps only take text; they return no answer, so they are offered as a button that hands the question over.
+- Not yet tried on a phone: loading the model, speed, memory use and whether it picks the right tool.

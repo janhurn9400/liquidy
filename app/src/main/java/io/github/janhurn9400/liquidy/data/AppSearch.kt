@@ -2,6 +2,8 @@ package io.github.janhurn9400.liquidy.data
 
 import android.content.Context
 import android.content.Intent
+import io.github.janhurn9400.liquidy.R
+import io.github.janhurn9400.liquidy.data.assistant.AssistantSettings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -117,7 +119,16 @@ object AppSearch {
 
     class Assistant(val pkg: String, val label: String)
 
-    fun assistants(c: Context): List<Assistant> = KNOWN.mapNotNull { p ->
+    fun assistants(c: Context): List<Assistant> = listOfNotNull(onPhone(c)) + others(c)
+
+    /** The assistant that runs on the phone, once its model is downloaded. It goes by the launcher's own package. */
+    private fun onPhone(c: Context): Assistant? =
+        AssistantSettings.usable(c)?.let { Assistant(c.packageName, c.getString(R.string.assistant_on_phone)) }
+
+    fun isOnPhone(c: Context, a: Assistant?) = a?.pkg == c.packageName
+
+    /** Installed assistant apps; a question is handed to them, their answer stays with them. */
+    fun others(c: Context): List<Assistant> = KNOWN.mapNotNull { p ->
         if (sendIntent(p, "").resolveActivity(c.packageManager) == null) return@mapNotNull null
         runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull()?.let { Assistant(p, it) }
     }

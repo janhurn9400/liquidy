@@ -1818,7 +1818,22 @@ fun HomeScreen(
                 }, columnStart = geo.duo && !geo.unfolded)
         }
 
-        if (model.askVisible) io.github.janhurn9400.liquidy.ui.search.AskPanel(model, onLaunch)
+        val voice = io.github.janhurn9400.liquidy.ui.search.rememberVoiceQuestion(model)
+        val latestLaunch = androidx.compose.runtime.rememberUpdatedState(onLaunch)
+        androidx.compose.runtime.DisposableEffect(model) {
+            val assistant = io.github.janhurn9400.liquidy.data.assistant.LocalAssistant
+            assistant.findApp = { name ->
+                val apps = model.apps.values.filter {
+                    it.key !in io.github.janhurn9400.liquidy.data.AppSearch.excluded &&
+                        io.github.janhurn9400.liquidy.data.AppLocks.of(it.key) == io.github.janhurn9400.liquidy.data.AppLocks.State.Open
+                }
+                assistant.matchApp(apps.map { it.label }, name)?.let { i ->
+                    apps[i].label to { latestLaunch.value(apps[i], Rect.Zero); model.closeSearch(animated = false) }
+                }
+            }
+            onDispose { assistant.findApp = null }
+        }
+        if (model.askVisible) io.github.janhurn9400.liquidy.ui.search.AskPanel(model, onLaunch, voice)
 
         // ── Flying widget: ONE arc above everything (recording 10:40, 47.56–48.20 s) ─────────────
         // Position follows progress, size 0.92 → ≈ 1.12 (just before landing) → 1.0, content blurred on the way.

@@ -885,6 +885,14 @@ object AskLayout {
     const val RESULTS_DIM = 0.82f  // [ESTIMATED] behind the results while typing
     /** The top-edge pull opens it when it starts within this share of the width around the middle. */
     const val ZONE_SHARE = 0.34f
+    // The on-phone assistant's answers [ESTIMATED]
+    const val ANSWER_SP = 17f
+    const val QUESTION_SP = 14f
+    const val ANSWER_PAD = 20f
+    const val ANSWER_GAP = 12f
+    const val CHIP_H = 40f
+    const val CHIP_PAD = 18f
+    const val ANSWER_ROOM = 24f   // kept free under the answers, above the keyboard
 }
 
 object IslandLayout {

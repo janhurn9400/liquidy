@@ -1010,7 +1010,7 @@ private fun StyleTile(sizePt: Float, duo: Boolean) {
 // ── Building blocks ───────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Section(title: String?, footer: String? = null, content: @Composable () -> Unit) {
+internal fun Section(title: String?, footer: String? = null, content: @Composable () -> Unit) {
     if (title != null) BasicText(title, Modifier.padding(start = 20.dp, bottom = 8.dp),
         style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = GREY))
     Group(content)
@@ -1020,15 +1020,15 @@ private fun Section(title: String?, footer: String? = null, content: @Composable
 }
 
 @Composable
-private fun Group(content: @Composable () -> Unit) {
+internal fun Group(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(GROUP_CORNER.dp)).background(Color.White)) { Column(Modifier.fillMaxWidth()) { content() } }
 }
 
 @Composable
-private fun Divider(start: Float = 20f) = Box(Modifier.padding(start = start.dp, end = 20.dp).fillMaxWidth().height(0.5.dp).background(SEPARATOR))
+internal fun Divider(start: Float = 20f) = Box(Modifier.padding(start = start.dp, end = 20.dp).fillMaxWidth().height(0.5.dp).background(SEPARATOR))
 
 @Composable
-private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(start = 20.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.weight(1f), style = LABEL)
         GlassToggle(checked, onChange)
@@ -1036,7 +1036,7 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 @Composable
-private fun ValueRow(label: String, value: String) {
+internal fun ValueRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.weight(1f), style = LABEL)
         BasicText(value, style = LABEL.copy(color = GREY))
@@ -1326,7 +1326,7 @@ private fun CheckRow(label: String, checked: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) {
+internal fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(ROW_H.dp)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
@@ -1401,6 +1401,7 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
                     }
                 }
             }
+            AssistantSection()
             Section(stringResource(R.string.settings_search_before)) {
                 listOf(1 to R.string.settings_search_four, 2 to R.string.settings_search_eight, 0 to R.string.settings_search_none).forEachIndexed { i, (rows, label) ->
                     if (i > 0) Divider()
@@ -1975,7 +1976,7 @@ private const val PREVIEW_IMAGE_H = 170f
 private const val PREVIEW_CONTROL_H = 40f
 private const val PREVIEW_CONTROLS_BOTTOM = 14f
 private const val PREVIEW_GLASS_WHITE = 0.1f
-private const val ROW_H = 52f
+internal const val ROW_H = 52f
 private const val ICON = 29f
 private const val TILE_CORNER = 0.225f // corners of the category tile relative to the edge (iOS settings)
 private const val TILE_GLYPH = 0.62f   // glyph relative to the tile
@@ -1992,11 +1993,11 @@ private const val SECTION_GAP = 26f
 private val SIDEBAR_BG = Color.White
 private val DETAIL_BG = Color(0xFFF2F2F7)
 private val SELECTED = Color(0xFFE5E5EA)
-private val GREY = Color(0xFF8E8E93)
-private val SEPARATOR = Color(0xFFD1D1D6)
+internal val GREY = Color(0xFF8E8E93)
+internal val SEPARATOR = Color(0xFFD1D1D6)
 private val CHEVRON = Color(0xFFC4C4C7)
 private const val PREVIEW_ICON = 54f
 /** T-ICON-R / icon size (16.33 / 60). */
 private const val ICON_CORNER_SHARE = 16.33f / 60f
-private val LABEL get() = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.Black)
+internal val LABEL get() = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.Black)
 

@@ -603,7 +603,7 @@
     <string name="settings_search_over_footer">Ziehe in der Mitte der Statusleiste oder an der Dynamic Island nach unten, um in jeder App zu suchen.</string>
     <string name="settings_search_ask">Fragen</string>
     <string name="settings_search_ask_off">Aus</string>
-    <string name="settings_search_ask_footer">Fragen, die du in der Suche eingibst, öffnen sich fertig eingetragen in dieser App. Abschicken musst du sie dort selbst.</string>
+    <string name="settings_search_ask_footer">„Auf diesem Telefon“ antwortet direkt hier. Andere Apps öffnen sich mit eingetragener Frage, abschicken musst du sie dort selbst.</string>
     <string name="settings_search_ask_none">Keine Assistenten-App installiert, die Text annimmt.</string>
     <string name="settings_search_show">In der Suche zeigen</string>
     <string name="settings_search_show_footer">Ausgeschaltete Apps werden in der Suche weder gefunden noch vorgeschlagen. Auf dem Home-Bildschirm und in der App-Mediathek bleiben sie.</string>
@@ -681,4 +681,27 @@
     <string name="settings_search_engine">Suchmaschine</string>
     <string name="widget_month">Monat</string>
     <string name="widget_month_desc">Der Monat auf einen Blick, mit der aktuellen Woche.</string>
+    <string name="assistant_on_phone">Auf diesem Telefon</string>
+    <string name="assistant_thinking">Überlegt …</string>
+    <string name="assistant_failed">Der Assistent konnte nicht antworten.</string>
+    <string name="assistant_title">Assistent auf diesem Telefon</string>
+    <string name="assistant_footer">Das Modell läuft auf dem Telefon: Fragen und Antworten bleiben darauf. Es wird einmal von huggingface.co geladen, nur über WLAN. Es kann Fehler machen. Gesprochene Fragen laufen über die Spracherkennung des Telefons.</string>
+    <string name="assistant_unsupported">Dieses Telefon kann das Modell nicht ausführen: Es braucht einen 64-Bit-Prozessor.</string>
+    <string name="assistant_download">%1$s laden</string>
+    <string name="assistant_downloading">%1$d %% · tippen zum Abbrechen</string>
+    <string name="assistant_waiting">Wartet auf WLAN · tippen zum Abbrechen</string>
+    <string name="assistant_checking">Wird geprüft …</string>
+    <string name="assistant_failed_download">Fehlgeschlagen, erneut tippen</string>
+    <string name="assistant_no_space">Zu wenig Speicher</string>
+    <string name="assistant_ready">Geladen</string>
+    <string name="assistant_in_use">In Gebrauch</string>
+    <string name="assistant_remove">%1$s entfernen</string>
+    <string name="assistant_lookups">Nachschlagen</string>
+    <string name="assistant_facts">Wikipedia und Wetter</string>
+    <string name="assistant_web_off">Keine Websuche</string>
+    <string name="assistant_web_brave">Brave Search (eigener Schlüssel)</string>
+    <string name="assistant_web_searx">Eigener SearXNG-Server</string>
+    <string name="assistant_key_hint">Brave-API-Schlüssel</string>
+    <string name="assistant_url_hint">https://dein-server</string>
+    <string name="assistant_lookups_footer">Nur die nachgeschlagenen Wörter verlassen das Telefon, an Wikipedia, Open-Meteo, Brave oder deinen Server. Alles ist aus, bis du es einschaltest.</string>
 </resources>

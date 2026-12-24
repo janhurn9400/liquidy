@@ -10,6 +10,8 @@ kyantShapes = "1.2.1" # = transitive Version von backdrop 2.0.1
 
 shizuku = "13.1.5"
 litert = "1.4.0"
+# 0.19.1 is the last one with everything in its own native library: newer ones pull in libLiteRt.so, which clashes with litert
+litertlm = "0.19.1"
 junit = "4.13.2"
 hiddenApiBypass = "6.1"
 
@@ -35,6 +37,9 @@ hiddenapibypass = { group = "org.lsposed.hiddenapibypass", name = "hiddenapibypa
 
 # finds the subject of a lock-screen photo for the Depth Effect, on the device (Apache-2.0, no Play services)
 litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
+
+# runs the optional on-phone assistant model (Apache-2.0, no Play services)
+litertlm = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 
 # unit tests (app/src/test, plain JVM)
 junit = { group = "junit", name = "junit", version.ref = "junit" }

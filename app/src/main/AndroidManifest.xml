@@ -83,6 +83,10 @@
         android:theme="@style/Theme.IosHome"
         android:supportsRtl="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
+
+        <!-- the on-phone assistant runs on the graphics chip when the phone lets it -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <!-- Release builds can be CPU-profiled with simpleperf from adb (performance work on real phones); no other effect -->
         <profileable android:shell="true" />
 
