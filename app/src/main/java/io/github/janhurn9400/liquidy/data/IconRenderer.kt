@@ -17,7 +17,8 @@ import androidx.compose.ui.graphics.asImageBitmap
  * so T-ICON-R stays live-adjustable in the debug panel.
  * Legacy icons: white background, icon centred at 80 %.
  */
-class IconLayers(val glyph: ImageBitmap, val mono: ImageBitmap) {
+/** [mono] is only the source of [monoGlass] and is not kept: one bitmap less per installed app. */
+class IconLayers(val glyph: ImageBitmap, mono: ImageBitmap) {
     /** Liquid Glass depth, computed with the layers (off the main thread): see [IconGlass]. */
     val shadow: ImageBitmap = IconGlass.shadow(glyph.asAndroidBitmap()).frozen().asImageBitmap()
     val monoGlass: ImageBitmap = IconGlass.translucent(mono.asAndroidBitmap()).frozen().asImageBitmap()
@@ -66,10 +67,10 @@ object IconRenderer {
     /**
      * Layers for the iOS icon styles (Dark/Clear/Tinted, recording7):
      *  - [IconLayers.glyph]: motif in original colours without the background plate (Dark = colourful motif on black),
-     *  - [IconLayers.mono]: monochrome mask (monochrome layer from API 33, otherwise from [glyph]) for Clear/Tinted.
+     *  - `mono`: monochrome mask (monochrome layer from API 33, otherwise from [glyph]) for Clear/Tinted.
      * Same geometry as [render] (layer 1.5× of the icon), so the motifs sit congruently.
      */
-    fun layers(drawable: Drawable, sizePx: Int, fullBleed: Boolean = false): IconLayers {
+    fun layers(drawable: Drawable, sizePx: Int, fullBleed: Boolean = false): Pair<ImageBitmap, ImageBitmap> {
         // The plate is removed at GLYPH_SUPERSAMPLE× resolution and the result is box-filtered down in 2:1 steps —
         // anti-aliased motif edges instead of the pixel steps a per-pixel decision leaves at icon size.
         val big = sizePx * GLYPH_SUPERSAMPLE
@@ -107,7 +108,7 @@ object IconRenderer {
         Canvas(mono).drawColor(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
         // no layer of its own: brighter parts more opaque, so a motif of several colours doesn't become one flat shape
         if (monoLayer == null && !contrastTile(mono, glyph)) shadeByBrightness(mono, glyph)
-        return IconLayers(glyph.frozen().asImageBitmap(), mono.frozen().asImageBitmap())
+        return glyph.frozen().asImageBitmap() to mono.frozen().asImageBitmap() // glyph, mono
     }
 
     /**

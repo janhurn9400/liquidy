@@ -197,12 +197,12 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
             val layers = cached ?: runCatching {
                 val orig = info.getIcon(0)
                 val pack = IconPacks.icon(context, info.componentName, orig, px)
-                IconRenderer.layers(pack ?: orig, px, fullBleed = pack != null).also { l ->
-                    runCatching {
-                        gf.outputStream().use { l.glyph.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                        mf.outputStream().use { l.mono.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                    }
+                val (glyph, mono) = IconRenderer.layers(pack ?: orig, px, fullBleed = pack != null)
+                runCatching {
+                    gf.outputStream().use { glyph.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                    mf.outputStream().use { mono.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
                 }
+                IconLayers(glyph, mono)
             }.getOrNull() ?: continue
             kotlinx.coroutines.withContext(Dispatchers.Main) { IconLayerCache.map[app.key] = layers }
         }
