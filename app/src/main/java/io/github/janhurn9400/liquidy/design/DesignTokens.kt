@@ -69,6 +69,7 @@ object DesignTokens {
     val glassRefractionAmount = tunable("T-GLASS.amount", "Refraction amount (× height)", "Glass", 1.05f, 0f, 6f, "×") // 3 → 1.05: user's iPhone comparison 10-18 (App Library field, Liquid Glass 100 %) — iPhone refracts far less, applies everywhere
     val glassRefractionCornerShare = tunable("T-GLASS.cornerShare", "Refraction zone max. share of corner radius", "Glass", 0.8f, 0.2f, 1f)
     val glassDepth = tunable("T-GLASS.depth", "Depth effect (0/1)", "Glass", 1f, 0f, 1f)
+    val glassSmear = tunable("T-GLASS.smear", "Edge softening (× displacement)", "Glass", 1.5f, 0f, 3f, "×") // [ESTIMATED] removes the streaks on the user's Pixel (detailed wallpaper)
     val glassSaturation = tunable("T-GLASS.saturation", "Saturation boost", "Glass", 1.2f, 0.5f, 2.5f, "×") // [MEASURED] recording7: saturation in the dock ≈ 1.28× outside (was 1.5 → too orange)
     val glassLightAngle = tunable("T-GLASS.lightAngle", "Light direction", "Glass", 90f, 0f, 180f, "°") // 90° = top/bottom bright [MEASURED]
     val glassLightFalloff = tunable("T-GLASS.lightFalloff", "Light falloff", "Glass", 1f, 0f, 4f)

@@ -96,6 +96,8 @@ class HomeGeometry(
     private val phoneLeft get() = DesignTokens.gridSide.value + (widthExtra - columnsExtra) / 2
     private val phoneColPitch get() = DesignTokens.gridColPitch.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
     private val phoneRowPitch get() = DesignTokens.gridRowPitch.value + rowExtra
+    /** The dock's icons spread with the columns on wider phones (they used to stay put and look bunched in the middle). */
+    private val phoneDockPitch get() = DesignTokens.dockIconPitch.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
 
     private val colPitch get() = if (unfolded) openColPitch else if (duo) DUO_COL_PITCH else phoneColPitch
     private val rowPitch get() = if (duo) DUO_ROW_PITCH else phoneRowPitch
@@ -212,7 +214,7 @@ class HomeGeometry(
             val cy = height * DUO_DOCK_CY + px(DUO_DOCK_PITCH) * (index - (count - 1) / 2f)
             return Offset(duoColumnX - icon / 2, cy - icon / 2)
         }
-        val pitch = px(DesignTokens.dockIconPitch.value)
+        val pitch = px(phoneDockPitch)
         val cx = width / 2 + pitch * (index - (count - 1) / 2f)
         val d = dockRect
         return Offset(cx - icon / 2, d.top + (d.height - icon) / 2)
@@ -230,7 +232,7 @@ class HomeGeometry(
     }
 
     fun dockIndexAt(x: Float, count: Int): Int {
-        val pitch = px(DesignTokens.dockIconPitch.value)
+        val pitch = px(phoneDockPitch)
         val first = width / 2 - pitch * count / 2f // count+1 slots when inserting
         return ((x - first) / pitch).toInt().coerceIn(0, count)
     }

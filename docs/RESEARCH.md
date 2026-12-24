@@ -822,3 +822,10 @@ search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone
 Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
 connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].
 Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.
+
+## Look and feel pass on the user's Pixel (2026-12-24)
+- Glass over a detailed wallpaper showed hard streaks around every edge (dock, search pill, icons): the lens stretches a thin
+  ring of the picture across the edge zone. The fast wallpaper glass now averages 7 samples along the edge there
+  (`T-GLASS.smear`, [ESTIMATED]; checked by computing the lens on the phone's screenshot, not yet on the phone).
+- On phones wider than 402 pt the grid columns spread but the dock icons did not. The dock pitch now grows by the same
+  amount (review video 2:46: dock icons stand nearly under the grid columns) [MEASURED] filmed phone.
