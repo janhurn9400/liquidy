@@ -58,6 +58,10 @@ import io.github.janhurn9400.liquidy.glass.glassRect
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
+import io.github.janhurn9400.liquidy.data.PageEffect
+import io.github.janhurn9400.liquidy.data.TweakAction
+import io.github.janhurn9400.liquidy.data.TweakGesture
+import io.github.janhurn9400.liquidy.data.Tweaks
 import io.github.janhurn9400.liquidy.motion.Motion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -87,7 +91,7 @@ private sealed interface Hit {
     data class Library(val hit: io.github.janhurn9400.liquidy.ui.library.LibraryHit) : Hit
 }
 
-private enum class Mode { Pending, Paging, Vertical, Control, Notifications, LibScroll, LibPull, TodayScroll, TodayDrag, Menu, Drag, Resize, StackScroll, WidgetTouch, Consumed }
+private enum class Mode { Pending, Paging, Vertical, Control, Notifications, LibScroll, LibPull, TodayScroll, TodayDrag, Menu, Drag, Resize, StackScroll, WidgetTouch, DockScroll, TweakSwipe, Consumed }
 
 /**
  * Home screen: wallpaper, pages (4×6), dock, pill, edit mode.
@@ -234,11 +238,26 @@ fun HomeScreen(
         /** Android blurs its own wallpaper behind the window (see "Wallpaper blur" below). */
         var useSystemWallpaperBlur by remember { androidx.compose.runtime.mutableStateOf(false) }
         // Dock slots: Duo with "More Apps in Dock" as many as fit into the right column, otherwise 4 like iOS
-        model.dockMax = if (geo.duo && io.github.janhurn9400.liquidy.data.FoldableStyle.moreDockApps) geo.duoDockCapacity else DesignTokens.DOCK_SLOTS
+        // Tweaks: the normal style's dock can hold more and scroll
+        model.dockMax = if (geo.duo) { if (io.github.janhurn9400.liquidy.data.FoldableStyle.moreDockApps) geo.duoDockCapacity else DesignTokens.DOCK_SLOTS }
+            else if (io.github.janhurn9400.liquidy.data.Tweaks.scrollingDock) io.github.janhurn9400.liquidy.data.Tweaks.SCROLL_DOCK_SLOTS else DesignTokens.DOCK_SLOTS
+        geo.dockScroll = { model.dockScroll.value }
         // Duo: dock glass grows/shrinks with the same spring as the reflowing icons (M-REFLOW) instead of jumping
         val dockSlots = remember { androidx.compose.animation.core.Animatable(model.display.dock.size.toFloat()) }
         val dockSize = model.display.dock.size
         LaunchedEffect(dockSize) { dockSlots.animateTo(dockSize.toFloat(), Motion.reflow.spec()) }
+        // Scrolling dock: stays within its icons when one leaves, and shows one that was just dropped at the end
+        var lastDock by remember { androidx.compose.runtime.mutableStateOf(model.display.dock) }
+        LaunchedEffect(model.display.dock, geo, model.drag != null) {
+            if (model.drag != null) return@LaunchedEffect
+            val dock = model.display.dock
+            val added = dock.indexOfFirst { it !in lastDock }
+            lastDock = dock
+            var to = model.dockScroll.value
+            if (added >= 0) to = to.coerceIn((added - DesignTokens.DOCK_SLOTS + 1) * geo.dockPitch, maxOf(added, 0) * geo.dockPitch)
+            to = to.coerceIn(0f, geo.dockMaxScroll(dock.size))
+            if (to != model.dockScroll.value) model.dockScroll.animateTo(to, Motion.reflow.spec())
+        }
         /** Paging step: one page (unfolded 448 pt, otherwise screen width). */
         val pw = geo.pageWidth
         // Duo: glass source for the App Library tiles (they lie outside the main source, above the dock)
@@ -469,7 +488,7 @@ fun HomeScreen(
                         return@locator Rect(geo.slotPosition(cells[slot]) + Offset(pageOffsetPx(pg), 0f), iconSize)
                 }
             }
-            d.dock.indexOfFirst(::holds).takeIf { it >= 0 }?.let { return@locator dockRect(it) }
+            d.dock.indexOfFirst(::holds).takeIf { it >= 0 && geo.dockVisibility(geo.dockPosition(it, d.dock.size).x) > 0.5f }?.let { return@locator dockRect(it) }
             val page = pager.currentPage
             // Opened from a Today widget and the Today view is open → window flies into this widget
             io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetOrigins[cn.packageName]?.takeIf { it in model.today && pager.position.value < -0.5f }?.let { wk ->
@@ -533,7 +552,7 @@ fun HomeScreen(
                 if (model.editing && geo.editButtonRect(left = true).inflate(6f * density).contains(p)) return Hit.EditCustomize
                 // Editing: dots sit in a glass capsule → page overview (magnifier is gone then) [Duo, video 6, 11 s]
                 if (model.editing && duoDotsCapsule(geo, pager.position.value, density).inflate(6f * density).contains(p)) return Hit.PageDots
-                if (duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p)) return Hit.Pill
+                if (duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
             }
             // Edit / Done are drawn above everything, so they are asked before the Today view and the App Library: a tap
             // on them there counted as "empty spot" and ended edit mode
@@ -556,7 +575,7 @@ fun HomeScreen(
                 }
                 return Hit.Today
             }
-            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p)) return Hit.Pill
+            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
             if (libEnabledNow()) {
                 val libOffset = geo.libraryOffset(libIndexNow() - pager.position.value)
                 // only if the App Library is really in view — Duo unfolded it otherwise starts at 2 × 448 pt, i.e.
@@ -568,7 +587,7 @@ fun HomeScreen(
                 if (geo.duo && libraryOnScreen && duoLibAmount() > LIB_COVERS_AT && p.x < libOffset) return Hit.Covered
             }
             // Duo: magnifier is in the right column → check before icons/App Library (otherwise a cell covers it)
-            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p)) return Hit.Pill
+            if (geo.duo && duoLibAmount() < 0.5f && (geo.unfolded || pager.position.value > -0.5f) && !model.editing && geo.pillRect.inflate(8f * density).contains(p) && !Tweaks.hideSearchPill) return Hit.Pill
             val icons = buildList {
                 val pos = pager.position.value
                 for (page in floor(pos).toInt()..(ceil(pos).toInt() + geo.pagesVisible - 1)) {
@@ -578,7 +597,10 @@ fun HomeScreen(
                         if (cell >= 0) add(key to geo.slotPosition(cell) + Offset(pageOffsetPx(page), 0f))
                     }
                 }
-                display.dock.forEachIndexed { i, key -> add(key to geo.dockPosition(i, display.dock.size)) }
+                display.dock.forEachIndexed { i, key ->
+                    val tl = geo.dockPosition(i, display.dock.size)
+                    if (geo.dockVisibility(tl.x) > 0.5f) add(key to tl)
+                }
             }
             if (model.editing) {
                 // Resize handle bottom right on widgets (before the badge/icon hit)
@@ -594,7 +616,7 @@ fun HomeScreen(
                 val w = model.widgets[id]
                 if (w != null) geo.widgetRect(tl, w.cols, w.rows).contains(p) else geo.cellHitRect(tl).contains(p)
             }?.let { return Hit.Icon(it.first, it.second) }
-            if (!model.editing && geo.pillRect.contains(p)) return Hit.Pill
+            if (!model.editing && !Tweaks.hideSearchPill && geo.pillRect.contains(p)) return Hit.Pill
             if (model.editing && geo.pillRect.contains(p)) return Hit.PageDots // iOS: dots in edit mode → page overview
             return Hit.Empty
         }
@@ -635,7 +657,7 @@ fun HomeScreen(
                 }) {
                 WidgetCell(key, spec, geo, density, wallpaper, jiggle = { model.jiggleAmount.value }, clockSeconds = { clock.floatValue },
                     badgeScale = { model.badgeOf(key) }, showBadge = model.editing || model.badgeScale.value > 0f,
-                    pressAlpha = press, resize = model.resize?.takeIf { it.key == key }, showLabel = showLabel, hideBody = flyingHere, stackModel = model)
+                    pressAlpha = press, resize = model.resize?.takeIf { it.key == key }, showLabel = showLabel && !Tweaks.hideLabels, hideBody = flyingHere, stackModel = model)
                 }
             } else if (isFolder(key)) {
                 val folder = model.folders[key] ?: return
@@ -643,7 +665,7 @@ fun HomeScreen(
                 val open = model.openFolder?.takeIf { it.id == key }
                 FolderIconView(
                     modifier = Modifier.graphicsLayer { alpha = if (open == null) 1f else 1f - model.folderVisible(open) },
-                    id = key, folder = folder, apps = model.apps, showLabel = showLabel, wallpaper = wallpaper,
+                    id = key, folder = folder, apps = model.apps, showLabel = showLabel && !Tweaks.hideLabels, wallpaper = wallpaper,
                     pressAlpha = press, jiggle = { model.jiggleAmount.value }, clockSeconds = { clock.floatValue },
                     mergeHint = merge,
                     hiddenApp = model.folderFly?.takeIf { it.folder == key }?.key,
@@ -656,7 +678,7 @@ fun HomeScreen(
                     }
                     AppIconView(
                         app = app,
-                        showLabel = showLabel,
+                        showLabel = showLabel && !Tweaks.hideLabels,
                         wallpaper = wallpaper,
                         pressAlpha = press,
                         jiggle = { model.jiggleAmount.value },
@@ -858,6 +880,8 @@ fun HomeScreen(
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
                     scaleX = sc; scaleY = sc
                     translationX = card.left - full.left * sc; translationY = card.top - full.top * sc
+                } else if (Tweaks.pageEffect != PageEffect.None) {
+                    pageEffect(Tweaks.pageEffect, page - pager.position.value, geo)
                 }
             }) {
                 val cells = model.displayCells.getOrNull(page)
@@ -922,7 +946,7 @@ fun HomeScreen(
             transformOrigin = TransformOrigin(r.center.x / w, r.center.y / h)
             scaleX = k; scaleY = k; translationX = (k - 1f) * (r.center.x - w / 2); translationY = (k - 1f) * (r.center.y - h / 2)
         }) {
-        LiquidGlass(
+        if (!Tweaks.clearDock) LiquidGlass(
             // Duo: narrow vertical glass bar with its own radius (tile corners ≈ 22 pt)
             shape = glassRect(if (geo.duo) androidx.compose.ui.unit.Dp(DUO_DOCK_CORNER) else DesignTokens.dockCorner.dp),
             // Duo: clear light rim all around (reference 10:40, 13 s)
@@ -938,7 +962,7 @@ fun HomeScreen(
         }
         display.dock.forEachIndexed { i, key ->
             if (key != model.drag?.key) key(key) {
-                IconSlot(model, key, Container.Dock, geo.dockPosition(i, display.dock.size), pager, geo::pageShift, density) {
+                IconSlot(model, key, Container.Dock, geo.dockRestPosition(i, display.dock.size), pager, geo::pageShift, density, geo) {
                     // Duo: dock icons smaller than the grid (≈ 48 instead of 60 pt, lots of glass around) [MEASURED] 21:29, 44 s
                     if (geo.duo) Box(Modifier.graphicsLayer {
                         val sc = geo.dockIconScale; scaleX = sc; scaleY = sc
@@ -1009,6 +1033,8 @@ fun HomeScreen(
                     val slide = !geo.duo && !model.searchVisible
                     alpha = (if (slide) 1f else maxOf(homeChromeAlpha(), model.searchMorph.value.coerceIn(0f, 1f))) * overviewHide() *
                         (1f - model.stackEdit.value.coerceIn(0f, 1f)) // Edit Stack: pill gone
+                    // Tweaks: hidden until search is pulled down or the home screen is edited
+                    if (Tweaks.hideSearchPill && !model.editing && !model.searchVisible) alpha *= model.searchMorph.value.coerceIn(0f, 1f)
                     if (slide) translationX = homeSlideX()
                     // blurred with the home screen when a folder is open (IMG_3130)
                     val r = (model.openFolder?.progress?.value ?: 0f) * DesignTokens.folderBgBlur.value * density
@@ -1143,9 +1169,9 @@ fun HomeScreen(
                         }
                     }
             ) {
-                if (app != null) AppIconView(app = app, showLabel = !g.dock, wallpaper = wallpaper, pressAlpha = { 0f },
+                if (app != null) AppIconView(app = app, showLabel = !g.dock && !Tweaks.hideLabels, wallpaper = wallpaper, pressAlpha = { 0f },
                     jiggle = { 0f }, clockSeconds = { 0f }, badgeScale = { model.badgeScale.value * g.fade.value }, showBadge = model.editing)
-                else if (folder != null) FolderIconView(id = g.key, folder = folder, apps = model.apps, showLabel = !g.dock,
+                else if (folder != null) FolderIconView(id = g.key, folder = folder, apps = model.apps, showLabel = !g.dock && !Tweaks.hideLabels,
                     wallpaper = wallpaper, pressAlpha = { 0f }, jiggle = { 0f }, clockSeconds = { 0f }, mergeHint = false)
             }
         }
@@ -1178,6 +1204,25 @@ fun HomeScreen(
 
         val arenaCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
         fun arenaToWindow(p: Offset): Offset = arenaCoords[0]?.takeIf { it.isAttached }?.localToWindow(p) ?: p
+        /** A gesture's own action (Settings › Tweaks). Android only lets an accessibility service do some of them. */
+        fun runTweak(a: TweakAction) {
+            model.haptic()
+            when (a) {
+                TweakAction.Default -> Unit
+                TweakAction.Search -> if (geo.duo) model.openSearchFromDuoLupe() else model.openSearch()
+                TweakAction.Flashlight -> io.github.janhurn9400.liquidy.data.SystemControls.let { it.refresh(view.context); it.toggleTorch(view.context) }
+                TweakAction.Notifications -> model.notifications?.show() ?: io.github.janhurn9400.liquidy.data.SystemControls.expandNotifications(view.context)
+                TweakAction.EditHome -> model.enterEdit()
+                TweakAction.LockScreen, TweakAction.Screenshot, TweakAction.RecentApps ->
+                    if (!io.github.janhurn9400.liquidy.data.PowerButtonService.perform(a.systemAction!!)) runCatching {
+                        view.context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    }
+            }
+        }
+        /** Time and place of the last tap on an empty spot, for the double tap. */
+        val lastTap = remember { LongArray(1) }
+        val lastTapAt = remember { arrayOf(Offset.Zero) }
+
         // ── Gesten-Arena ──────────────────────────────────────────────────────────
         // (disabled while the page overview is open — the overview below gets the touches)
         if (!model.pagesOverviewOpen && model.stackEditKey == null) Box(
@@ -1206,6 +1251,7 @@ fun HomeScreen(
                         var acc = Offset.Zero
                         var longPressDone = false
                         var libScrollStart = 0f
+                        var dockScrollStart = 0f
 
                         var pressJob: Job? = null
                         fun releasePress(animated: Boolean) {
@@ -1444,6 +1490,13 @@ fun HomeScreen(
                                                 }
                                             }
                                             hit is Hit.Empty && model.editing -> model.exitEdit()
+                                            hit is Hit.Empty && !wasAnimating && Tweaks.action(TweakGesture.DoubleTap) != TweakAction.Default -> {
+                                                val second = change.uptimeMillis - lastTap[0] <= viewConfiguration.doubleTapTimeoutMillis &&
+                                                    (down.position - lastTapAt[0]).getDistance() <= DesignTokens.TWEAK_SWIPE * density
+                                                lastTap[0] = if (second) 0L else change.uptimeMillis
+                                                lastTapAt[0] = down.position
+                                                if (second) runTweak(Tweaks.action(TweakGesture.DoubleTap))
+                                            }
                                             wasAnimating -> scope.launch { pager.settle() }
                                         }
                                         Mode.WidgetTouch -> io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.end(arenaToWindow(change.position))
@@ -1452,6 +1505,16 @@ fun HomeScreen(
                                             scope.launch { pager.endDrag(-v / pw, pw, density) }
                                         }
                                         Mode.Drag -> iconDragEnd()
+                                        Mode.TweakSwipe -> {
+                                            val dy = change.position.y - down.position.y
+                                            val g = if (acc.y < 0) TweakGesture.SwipeUp else TweakGesture.SwipeDown
+                                            if (dy * sign(acc.y) >= DesignTokens.TWEAK_SWIPE * density) runTweak(Tweaks.action(g))
+                                        }
+                                        Mode.DockScroll -> {
+                                            val v = -tracker.calculateVelocity().x
+                                            val to = ((model.dockScroll.value + v * Motion.TWEAK_DOCK_FLING) / geo.dockPitch).roundToInt() * geo.dockPitch
+                                            scope.launch { model.dockScroll.animateTo(to.coerceIn(0f, geo.dockMaxScroll(model.display.dock.size)), Motion.reflow.spec(), v) }
+                                        }
                                         Mode.Vertical -> model.searchRelease()
                                         Mode.Control -> model.control?.release(tracker.calculateVelocity().y / density)
                                         Mode.Notifications -> model.notifications?.release(tracker.calculateVelocity().y / density, h / density)
@@ -1507,6 +1570,13 @@ fun HomeScreen(
                                                 releasePress(animated = true)
                                                 model.stackDragStart(hit.key)
                                                 mode = Mode.StackScroll
+                                            } else if (abs(acc.x) > abs(acc.y) && geo.dockMaxScroll(model.display.dock.size) > 0f &&
+                                                Tweaks.scrollingDock && geo.dockRect.contains(down.position) &&
+                                                pager.position.value.let { it > -0.01f && it < libIndexNow() - geo.pagesVisible + 0.01f }) {
+                                                releasePress(animated = true)
+                                                dockScrollStart = model.dockScroll.value
+                                                scope.launch { model.dockScroll.stop() }
+                                                mode = Mode.DockScroll
                                             } else if (abs(acc.x) > abs(acc.y)) {
                                                 releasePress(animated = true)
                                                 mode = Mode.Paging
@@ -1550,6 +1620,9 @@ fun HomeScreen(
                                                     // Duo unfolded: pulling down on the Today column scrolls (rubber band) instead of opening search [recording 14:57]
                                                     hit is Hit.Today && acc.y > 0 && model.todayScroll.value <= LIB_PULL_TOP && !(geo.duo && geo.unfolded) -> Mode.Vertical
                                                     hit is Hit.Today -> { libScrollStart = model.todayScroll.value; model.todayTouching = true; scope.launch { model.todayScroll.stop() }; Mode.TodayScroll }
+                                                    // a swipe the user gave an action of its own (Tweaks)
+                                                    !model.editing && (hit is Hit.Empty || hit is Hit.Icon) &&
+                                                        Tweaks.action(if (acc.y < 0) TweakGesture.SwipeUp else TweakGesture.SwipeDown) != TweakAction.Default -> Mode.TweakSwipe
                                                     acc.y > 0 && !model.editing -> Mode.Vertical
                                                     else -> Mode.Consumed
                                                 }
@@ -1570,6 +1643,15 @@ fun HomeScreen(
                                         scope.launch { model.libraryScroll.snapTo(shown) }
                                     }
                                     Mode.Resize -> model.updateResize(change.position - down.position, geo)
+                                    Mode.DockScroll -> {
+                                        val raw = dockScrollStart - (change.position.x - down.position.x)
+                                        val max = geo.dockMaxScroll(model.display.dock.size)
+                                        val d = geo.dockPitch
+                                        val c = Motion.rubberBandC.value
+                                        fun rb(x: Float) = (x * d * c) / (d + c * x) // M-RUBBER
+                                        val shown = when { raw < 0f -> -rb(-raw); raw > max -> max + rb(raw - max); else -> raw }
+                                        scope.launch { model.dockScroll.snapTo(shown) }
+                                    }
                                     Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
                                         model.stackDrag(hk.key, change.position.y - down.position.y, geo.widgetSize(sp.cols, sp.rows).height) } }
                                     Mode.TodayDrag -> model.todayDrag?.let { d ->
@@ -1965,14 +2047,16 @@ private fun IconSlot(
     pager: PagerState,
     pageShift: (Float) -> Float,
     density: Float,
+    /** Given for dock items: the scrolling dock moves them sideways and fades the ones outside its slots. */
+    dock: HomeGeometry? = null,
     content: @Composable () -> Unit,
 ) {
     val anim = remember(key) { model.anims.getOrPut(key) { IconAnim(container, target) } }
     LaunchedEffect(anim, container, target) {
         if (anim.container != container) {
             // Container change: convert via screen coordinates so nothing jumps
-            val screen = toScreen(anim.container, anim.pos.value, pager.position.value, pageShift)
-            anim.pos.snapTo(fromScreen(container, screen, pager.position.value, pageShift))
+            val screen = toScreen(anim.container, anim.pos.value, pager.position.value, pageShift, model.dockScroll.value)
+            anim.pos.snapTo(fromScreen(container, screen, pager.position.value, pageShift, model.dockScroll.value))
             anim.container = container
         }
         val spring = anim.nextSpring ?: if (model.editing) Motion.reflow else null
@@ -1981,14 +2065,14 @@ private fun IconSlot(
     }
     Box(
         Modifier.offset {
-            val p = toScreen(container, anim.pos.value, pager.position.value, pageShift)
+            val p = toScreen(container, anim.pos.value, pager.position.value, pageShift, model.dockScroll.value)
             val sh = shockOffset(model, key, p + Offset(DesignTokens.iconSize.value * density / 2, DesignTokens.iconSize.value * density / 2), density)
             IntOffset((cellOffsetX(p.x, density) + sh.x).roundToInt(), (p.y + sh.y).roundToInt())
         }.graphicsLayer {
             var s = anim.scale.value // just dropped: springs back from the lifted size
             // Unlock (M-UNLOCK): every item flies in on its own from far away, the centre first
             if (model.unlockT != Float.MAX_VALUE) {
-                val p = toScreen(container, anim.pos.value, pager.position.value, pageShift)
+                val p = toScreen(container, anim.pos.value, pager.position.value, pageShift, model.dockScroll.value)
                 val cx = cellOffsetX(p.x, density) + size.width / 2; val cy = p.y + size.height / 2
                 val sw = model.screenSize.width; val sh = model.screenSize.height
                 val k = model.unlockScale(cx, cy, sw, sh)
@@ -1996,6 +2080,7 @@ private fun IconSlot(
                 s *= k
                 alpha = if (model.unlockOffscreen(cx, cy, size.width, size.height, k, sw, sh)) 0f else 1f
             } else alpha = 1f
+            if (dock != null) alpha *= dock.dockVisibility(toScreen(container, anim.pos.value, pager.position.value, pageShift, model.dockScroll.value).x)
             scaleX = s; scaleY = s
         }
     ) { content() }
@@ -2018,14 +2103,14 @@ private fun shockOffset(model: HomeModel, key: String, center: Offset, density: 
     return d / (dist * density) * amp * density
 }
 
-private fun toScreen(c: Container, p: Offset, pagerPos: Float, shift: (Float) -> Float) = when (c) {
+private fun toScreen(c: Container, p: Offset, pagerPos: Float, shift: (Float) -> Float, dockScroll: Float) = when (c) {
     is Container.Page -> p + Offset(shift(c.index - pagerPos), 0f)
-    Container.Dock -> p
+    Container.Dock -> p - Offset(dockScroll, 0f)
 }
 
-private fun fromScreen(c: Container, p: Offset, pagerPos: Float, shift: (Float) -> Float) = when (c) {
+private fun fromScreen(c: Container, p: Offset, pagerPos: Float, shift: (Float) -> Float, dockScroll: Float) = when (c) {
     is Container.Page -> p - Offset(shift(c.index - pagerPos), 0f)
-    Container.Dock -> p
+    Container.Dock -> p + Offset(dockScroll, 0f)
 }
 
 private fun pxToDp(px: Float, density: Float) = androidx.compose.ui.unit.Dp(px / density)

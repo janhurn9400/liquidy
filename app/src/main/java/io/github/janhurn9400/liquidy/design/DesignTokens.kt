@@ -61,6 +61,10 @@ object DesignTokens {
     val dockCorner = dpToken("T-DOCK-R", "Dock corner radius", "Dock", 38.33f, 0f, 60f)
     val dockIconPitch = dpToken("T-DOCK-ICONS.pitch", "Dock icon pitch", "Dock", 88.22f, 64f, 110f)
     const val DOCK_SLOTS = 4
+    /** T-TWEAK-DOCK: an icon of the scrolling dock is gone this far (share of the pitch) past the first / last slot. */
+    const val SCROLL_DOCK_FADE = 0.6f
+    /** T-TWEAK-SWIPE: how far (dp) a finger travels before a swipe with its own action runs it. */
+    const val TWEAK_SWIPE = 48f
 
     // ── Liquid Glass (T-GLASS*) — blur/tint [ESTIMATED], edge behaviour [MEASURED] qualitatively ──
     val glassBlur = dpToken("T-GLASS.blur", "Glass blur radius", "Glass", 0.6f, 0f, 40f) // [MEASURED] recording7 (cat): blades of grass in the dock almost sharp → 0.6 dp (was 1.5)

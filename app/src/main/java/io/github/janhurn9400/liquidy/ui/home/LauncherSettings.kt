@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.data.PageEffect
+import io.github.janhurn9400.liquidy.data.TweakAction
+import io.github.janhurn9400.liquidy.data.TweakGesture
+import io.github.janhurn9400.liquidy.data.Tweaks
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -99,7 +103,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /** Sections of the settings — every setting exactly where you'd look for it. */
-private enum class Category { General, Appearance, HomeScreen, Quirks, Plugins, Permissions, Advanced, About }
+private enum class Category { General, Appearance, HomeScreen, Quirks, Tweaks, Plugins, Permissions, Advanced, About }
 
 /**
  * Launcher settings in the style of the iOS Settings app [recording 09:39, Duo]:
@@ -289,6 +293,9 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
                 SubPage.Font -> FontPage(categoryTitle(c), model) { subPage = SubPage.None }
                 SubPage.Module -> ModulePage(categoryTitle(c), tick) { subPage = SubPage.None }
                 SubPage.Report -> ReportPage(categoryTitle(c), onClose = { subPage = SubPage.None; model.closeSettings() }) { subPage = SubPage.None }
+                SubPage.DoubleTap -> GesturePage(TweakGesture.DoubleTap, categoryTitle(c)) { subPage = SubPage.None }
+                SubPage.SwipeUp -> GesturePage(TweakGesture.SwipeUp, categoryTitle(c)) { subPage = SubPage.None }
+                SubPage.SwipeDown -> GesturePage(TweakGesture.SwipeDown, categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.None -> DetailBody(c, model, tick, inlineTitle, openPermissions) { subPage = it }
             }
         }
@@ -474,6 +481,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     }
                 }
             }
+            Category.Tweaks -> TweaksBody(model, openSub)
             Category.Permissions -> {
                 fun granted(p: String) = context.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 val cal = remember(tick) { granted(android.Manifest.permission.READ_CALENDAR) }
@@ -602,6 +610,7 @@ private fun categoryTitle(c: Category) = stringResource(when (c) {
     Category.Appearance -> R.string.settings_cat_appearance
     Category.HomeScreen -> R.string.settings_cat_home
     Category.Quirks -> R.string.settings_cat_quirks
+    Category.Tweaks -> R.string.settings_cat_tweaks
     Category.Plugins -> R.string.settings_cat_plugins
     Category.Permissions -> R.string.settings_cat_permissions
     Category.Advanced -> R.string.settings_cat_advanced
@@ -632,6 +641,7 @@ private fun CategoryIcon(c: Category, sizePt: Float = ICON) {
         Category.Appearance -> Color(0xFF0A0A0A)
         Category.HomeScreen, Category.Permissions -> Color(0xFF028CFC)
         Category.Quirks -> Color(0xFFFF9500)
+        Category.Tweaks -> Color(0xFFAF52DE)
         Category.Plugins -> Color(0xFF34C759)
         Category.Advanced -> Color(0xFF636366)
     }
@@ -656,6 +666,7 @@ private fun CategoryIcon(c: Category, sizePt: Float = ICON) {
                 androidx.compose.ui.graphics.vector.rememberVectorPainter(when (c) {
                     Category.HomeScreen -> SettingsGlyphs.GridView
                     Category.Quirks -> SettingsGlyphs.Tune
+                    Category.Tweaks -> SettingsGlyphs.Extension
                     Category.Plugins -> SettingsGlyphs.Extension
                     Category.Permissions -> SettingsGlyphs.PanTool
                     Category.Advanced -> SettingsGlyphs.Build
@@ -1361,7 +1372,105 @@ internal fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) 
     }
 }
 
-private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications }
+private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications, DoubleTap, SwipeUp, SwipeDown }
+
+/** Settings › Tweaks: the jailbreak classics, each off until chosen (data/Tweaks). */
+@Composable
+private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
+    val context = LocalContext.current
+    BasicText(stringResource(R.string.settings_tweaks_intro), Modifier.padding(start = 20.dp, end = 20.dp, bottom = SECTION_GAP.dp),
+        style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+    Section(stringResource(R.string.tweaks_sec_effect)) {
+        PageEffect.entries.forEachIndexed { i, effect ->
+            if (i > 0) Divider()
+            CheckRow(stringResource(effectName(effect)), Tweaks.pageEffect == effect) { Tweaks.setPageEffect(context, effect) }
+        }
+    }
+    Section(stringResource(R.string.tweaks_sec_gestures), footer = stringResource(R.string.tweaks_gestures_footer)) {
+        LinkRow(stringResource(R.string.tweaks_double_tap), stringResource(actionName(Tweaks.action(TweakGesture.DoubleTap)))) { openSub(SubPage.DoubleTap) }
+        Divider()
+        LinkRow(stringResource(R.string.tweaks_swipe_up), stringResource(actionName(Tweaks.action(TweakGesture.SwipeUp)))) { openSub(SubPage.SwipeUp) }
+        Divider()
+        LinkRow(stringResource(R.string.tweaks_swipe_down), stringResource(actionName(Tweaks.action(TweakGesture.SwipeDown)))) { openSub(SubPage.SwipeDown) }
+    }
+    // the Duo's vertical dock has "More Apps in Dock" under Quirks instead
+    Section(stringResource(R.string.settings_sec_dock), footer = if (FoldableStyle.duoStyle) null else stringResource(R.string.tweaks_scroll_dock_footer)) {
+        if (!FoldableStyle.duoStyle) {
+            ToggleRow(stringResource(R.string.tweaks_scroll_dock), Tweaks.scrollingDock) {
+                Tweaks.setScrollingDock(context, it)
+                if (!it) model.trimDock(io.github.janhurn9400.liquidy.design.DesignTokens.DOCK_SLOTS)
+            }
+            Divider()
+        }
+        ToggleRow(stringResource(R.string.tweaks_clear_dock), Tweaks.clearDock) { Tweaks.setClearDock(context, it) }
+    }
+    Section(stringResource(R.string.tweaks_sec_theme)) {
+        LinkRow(stringResource(R.string.settings_sec_iconpack)) { openSub(SubPage.IconPacks) }
+        Divider()
+        ToggleRow(stringResource(R.string.tweaks_hide_labels), Tweaks.hideLabels) { Tweaks.setHideLabels(context, it) }
+        Divider()
+        ToggleRow(stringResource(R.string.tweaks_hide_badges), Tweaks.hideBadges) { Tweaks.setHideBadges(context, it) }
+        Divider()
+        ToggleRow(stringResource(R.string.tweaks_hide_pill), Tweaks.hideSearchPill) { Tweaks.setHideSearchPill(context, it) }
+    }
+    Section(stringResource(R.string.tweaks_sec_carrier), footer = stringResource(R.string.tweaks_carrier_footer)) {
+        Box(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
+            if (Tweaks.carrier.isEmpty()) BasicText(stringResource(R.string.tweaks_carrier_hint), style = LABEL.copy(color = GREY))
+            androidx.compose.foundation.text.BasicTextField(
+                value = Tweaks.carrier,
+                onValueChange = {
+                    Tweaks.setCarrier(context, it.take(CARRIER_MAX))
+                    io.github.janhurn9400.liquidy.data.SystemControls.refresh(context)
+                },
+                modifier = Modifier.fillMaxWidth(), textStyle = LABEL, singleLine = true,
+            )
+        }
+    }
+}
+
+private const val CARRIER_MAX = 20
+
+private fun effectName(e: PageEffect) = when (e) {
+    PageEffect.None -> R.string.tweaks_effect_none
+    PageEffect.Barrel -> R.string.tweaks_effect_barrel
+    PageEffect.CubeOut -> R.string.tweaks_effect_cube_out
+    PageEffect.CubeIn -> R.string.tweaks_effect_cube_in
+    PageEffect.Stack -> R.string.tweaks_effect_stack
+    PageEffect.Spin -> R.string.tweaks_effect_spin
+    PageEffect.Flip -> R.string.tweaks_effect_flip
+}
+
+private fun actionName(a: TweakAction) = when (a) {
+    TweakAction.Default -> R.string.tweaks_action_default
+    TweakAction.Search -> R.string.tweaks_action_search
+    TweakAction.Flashlight -> R.string.tweaks_action_flashlight
+    TweakAction.LockScreen -> R.string.tweaks_action_lock
+    TweakAction.Screenshot -> R.string.tweaks_action_screenshot
+    TweakAction.RecentApps -> R.string.tweaks_action_recents
+    TweakAction.Notifications -> R.string.tweaks_action_notifications
+    TweakAction.EditHome -> R.string.tweaks_action_edit
+}
+
+/** Subpage: what one gesture does. */
+@Composable
+private fun GesturePage(gesture: TweakGesture, backLabel: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(TOP_PAD.dp))
+        BasicText("‹ $backLabel", Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onBack).padding(bottom = 14.dp),
+            style = LABEL.copy(color = Color(0xFF007AFF)))
+        Section(stringResource(when (gesture) {
+            TweakGesture.DoubleTap -> R.string.tweaks_double_tap
+            TweakGesture.SwipeUp -> R.string.tweaks_swipe_up
+            TweakGesture.SwipeDown -> R.string.tweaks_swipe_down
+        }), footer = stringResource(R.string.tweaks_action_footer)) {
+            TweakAction.entries.forEachIndexed { i, a ->
+                if (i > 0) Divider()
+                CheckRow(stringResource(actionName(a)), Tweaks.action(gesture) == a) { Tweaks.setAction(context, gesture, a) }
+            }
+        }
+    }
+}
 
 /** Subpage "Search": over apps, who answers questions, which apps search finds. */
 @Composable

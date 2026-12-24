@@ -857,3 +857,14 @@ Not measured from the original: this is Liquidy's own stand-in for the system as
 - Text from the internet can try to give the model orders, so after a lookup no action runs for that question.
 - Other assistant apps only take text; they return no answer, so they are offered as a button that hands the question over.
 - Not yet tried on a phone: loading the model, speed, memory use and whether it picks the right tool.
+
+## Tweaks (Settings › Tweaks, data/Tweaks)
+
+Not part of the original: customizations iPhone jailbreaks were known for, all off by default. Own code and artwork, no root.
+
+- Page effects (M-TWEAK-PAGE, `ui/home/PageEffects.kt`): Barrel, Cube, Cube Inside, Stack, Spin, Flip. Angles [ESTIMATED].
+- Scrolling dock (normal style): up to 8 apps, four visible (T-TWEAK-DOCK), snaps to an icon (M-TWEAK-DOCK). Icons stored
+  in the layout as usual; turning it off moves the extra ones to the home screen.
+- Gestures: double tap on an empty spot, swipe up, swipe down (T-TWEAK-SWIPE). Lock screen, screenshot and recent apps
+  go through the accessibility service.
+- Theme: hide names / badges / search pill, clear dock, own carrier name (Control Center).

@@ -62,7 +62,7 @@ class NotificationBadges : NotificationListenerService() {
         val counts = mutableStateMapOf<String, Int>()
 
         fun key(pkg: String, user: UserHandle) = "$pkg/${user.hashCode()}"
-        fun countFor(app: AppEntry): Int = counts[key(app.component.packageName, app.user)] ?: 0
+        fun countFor(app: AppEntry): Int = if (Tweaks.hideBadges) 0 else counts[key(app.component.packageName, app.user)] ?: 0
 
         fun hasAccess(c: Context): Boolean {
             val flat = Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners") ?: return false

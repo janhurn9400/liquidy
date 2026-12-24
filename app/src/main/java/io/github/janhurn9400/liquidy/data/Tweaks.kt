@@ -1,0 +1,92 @@
+package io.github.janhurn9400.liquidy.data
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** How a home screen page looks while it is swiped away or in (the jailbreak classics, "Barrel" and friends). */
+enum class PageEffect { None, Barrel, CubeOut, CubeIn, Stack, Spin, Flip }
+
+/** Gestures the user can give an action of their own (the "Activator" idea). */
+enum class TweakGesture { DoubleTap, SwipeUp, SwipeDown }
+
+/**
+ * What a gesture does. [Default] leaves the gesture as the launcher has it (swipe down: search; the others: nothing).
+ * [systemAction] is set where Android only offers it to an accessibility service.
+ */
+enum class TweakAction(val systemAction: Int? = null) {
+    Default,
+    Search,
+    Flashlight,
+    LockScreen(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN),
+    Screenshot(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT),
+    RecentApps(AccessibilityService.GLOBAL_ACTION_RECENTS),
+    Notifications,
+    EditHome,
+}
+
+/**
+ * Settings › Tweaks: customizations iPhone jailbreaks were known for, as far as a launcher can do them without root.
+ * Everything is off by default, so the home screen looks and behaves like the original until the user asks otherwise.
+ */
+object Tweaks {
+    private const val PREFS = "tweaks"
+
+    /** Most icons the scrolling dock holds (the layout store keeps as many). */
+    const val SCROLL_DOCK_SLOTS = 8
+
+    var pageEffect by mutableStateOf(PageEffect.None)
+        private set
+    var scrollingDock by mutableStateOf(false)
+        private set
+    var clearDock by mutableStateOf(false)
+        private set
+    var hideLabels by mutableStateOf(false)
+        private set
+    var hideBadges by mutableStateOf(false)
+        private set
+    var hideSearchPill by mutableStateOf(false)
+        private set
+
+    /** Shown instead of the network's name; blank = the network's name. */
+    var carrier by mutableStateOf("")
+        private set
+
+    private var actions by mutableStateOf(emptyMap<TweakGesture, TweakAction>())
+
+    fun action(g: TweakGesture): TweakAction = actions[g] ?: TweakAction.Default
+
+    private fun prefs(c: Context): SharedPreferences = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun load(c: Context) {
+        val p = prefs(c)
+        pageEffect = PageEffect.entries.firstOrNull { it.name == p.getString("pageEffect", null) } ?: PageEffect.None
+        scrollingDock = p.getBoolean("scrollingDock", false)
+        clearDock = p.getBoolean("clearDock", false)
+        hideLabels = p.getBoolean("hideLabels", false)
+        hideBadges = p.getBoolean("hideBadges", false)
+        hideSearchPill = p.getBoolean("hideSearchPill", false)
+        carrier = p.getString("carrier", "").orEmpty()
+        actions = TweakGesture.entries.associateWith { g ->
+            TweakAction.entries.firstOrNull { it.name == p.getString("gesture.${g.name}", null) } ?: TweakAction.Default
+        }
+    }
+
+    fun setPageEffect(c: Context, e: PageEffect) { pageEffect = e; prefs(c).edit().putString("pageEffect", e.name).apply() }
+    fun setScrollingDock(c: Context, on: Boolean) { scrollingDock = on; put(c, "scrollingDock", on) }
+    fun setClearDock(c: Context, on: Boolean) { clearDock = on; put(c, "clearDock", on) }
+    fun setHideLabels(c: Context, on: Boolean) { hideLabels = on; put(c, "hideLabels", on) }
+    fun setHideBadges(c: Context, on: Boolean) { hideBadges = on; put(c, "hideBadges", on) }
+    fun setHideSearchPill(c: Context, on: Boolean) { hideSearchPill = on; put(c, "hideSearchPill", on) }
+    fun setCarrier(c: Context, name: String) { carrier = name; prefs(c).edit().putString("carrier", name).apply() }
+
+    fun setAction(c: Context, g: TweakGesture, a: TweakAction) {
+        actions = actions + (g to a)
+        prefs(c).edit().putString("gesture.${g.name}", a.name).apply()
+    }
+
+    private fun put(c: Context, key: String, on: Boolean) = prefs(c).edit().putBoolean(key, on).apply()
+}
