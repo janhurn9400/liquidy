@@ -495,7 +495,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         }
     }
     // One blurred picture of what is behind, taken as the panel appears: the glass of the tiles refracts it
-    var still by remember { androidx.compose.runtime.mutableStateOf<GlassStill?>(null) }
+    var still by remember { androidx.compose.runtime.mutableStateOf<CcStill?>(null) }
     val stillLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val stillDensity = androidx.compose.ui.platform.LocalDensity.current
     val stillDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -504,7 +504,10 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         if (!visible || drawBackdrop == null) { still = null; GlassStill.release(); return@LaunchedEffect }
         still = runCatching {
             stillLayer.record(stillDensity, stillDirection, androidx.compose.ui.unit.IntSize(screenW.toInt(), screenH.toInt())) { drawBackdrop() }
-            GlassStill.of(stillLayer.toImageBitmap(), DesignTokens.ccBlur.value * density)
+            val snapshot = stillLayer.toImageBitmap()
+            val picture = GlassStill.of(snapshot, DesignTokens.ccBlur.value * density)
+            val light = picture.brightness()
+            CcStill(picture, maxOf(DesignTokens.ccDim.value, 1f - DesignTokens.ccMaxBackground.value / light.coerceAtLeast(0.01f)))
         }.getOrNull()
     }
     val gridNow by rememberUpdatedState(grid)
@@ -513,7 +516,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = p() }
-            .background(Color.Black.copy(alpha = DesignTokens.ccDim.value))
+            .drawBehind { drawRect(Color.Black.copy(alpha = still?.dim ?: DesignTokens.ccDim.value)) }
             // empty area: tap closes (or shrinks a big module), a drag follows the finger (up closes)
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -1709,15 +1712,18 @@ private fun Modifier.ccGlass(shape: Shape, fill: Color = Color.White.copy(alpha 
 }
 
 /** What the panel's glass refracts; null = no picture yet (or a secure window): flat fill. */
-private val LocalCcStill = androidx.compose.runtime.compositionLocalOf<GlassStill?> { null }
+private val LocalCcStill = androidx.compose.runtime.compositionLocalOf<CcStill?> { null }
+
+/** The picture behind the panel and how far it is dimmed (more over light ones). */
+private class CcStill(val picture: GlassStill, val dim: Float)
 
 /** A tile's surface: the folders' glass for the faint white tiles, the plain [fill] for switched-on and coloured ones. */
-private fun DrawScope.drawCcSurface(pane: GlassPane, still: GlassStill?, shape: Shape, fill: Color) {
+private fun DrawScope.drawCcSurface(pane: GlassPane, still: CcStill?, shape: Shape, fill: Color) {
     val outline = shape.createOutline(size, layoutDirection, this)
     val faint = fill.alpha < 0.5f && fill.red == 1f && fill.green == 1f && fill.blue == 1f
     val radius = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
     val glass = faint && still != null &&
-        pane.draw(this, still, outline, minOf(radius, size.minDimension / 2f), DesignTokens.ccDim.value, fill.alpha)
+        pane.draw(this, still.picture, outline, minOf(radius, size.minDimension / 2f), still.dim, fill.alpha)
     if (!glass) drawOutline(outline, fill)
     drawGlassRim(shape, if (glass) 0f else DesignTokens.glassRimHighlight.value)
 }

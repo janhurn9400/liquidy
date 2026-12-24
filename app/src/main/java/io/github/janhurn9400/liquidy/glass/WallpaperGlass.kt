@@ -144,6 +144,9 @@ fun WallpaperGlass(
  * on the home screen and over other apps, where the picture is a screenshot). Window pixels.
  */
 class GlassStill private constructor(internal val full: ImageBitmap, internal val blurred: ImageBitmap) {
+    /** Mean brightness of the picture, 0…1. */
+    fun brightness(): Float = WallpaperRenderer.luminance(blurred)
+
     companion object {
         suspend fun of(source: ImageBitmap, blurPx: Float): GlassStill {
             val bitmap = source.asAndroidBitmap()
