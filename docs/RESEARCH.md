@@ -808,3 +808,8 @@ then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±
 ## Liquid Glass settings preview (2026-12-24)
 From the review video at 27:28: a light card with title, subtitle and text on top and the picture below, the round button and
 search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone, ±4 pt.
+
+## Control Center page indicator (2026-12-24)
+Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
+connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].
+Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.

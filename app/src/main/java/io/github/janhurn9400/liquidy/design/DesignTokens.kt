@@ -587,6 +587,7 @@ object CcLayout {
     const val PAGE_DOTS_OUT = 14f
     const val PAGE_DOT_TOUCH = 28f
     const val PAGE_DOT_OFF = 0.35f
+    const val PAGE_GLYPH = 13f // heart / note / antenna in place of a dot [MEASURED] review video 6:28, filmed phone, ±2
     const val EDIT_SLOT_ALPHA = 0.12f
     // an empty slot under the module being resized fades out only late: from this share of it covered until fully
     // covered (user 11-26 on the original: "fade out, quite at the end") [ESTIMATED]
