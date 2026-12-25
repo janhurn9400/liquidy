@@ -8,6 +8,10 @@ import io.github.janhurn9400.liquidy.tuning.tunable
  */
 object Motion {
 
+    // M-NC-PINCH — pinch on the Lock Screen's notifications changes the layout once the fingers' distance has changed to
+    // this share (or its inverse when spreading). [ESTIMATED]
+    val ncPinch = tunable("M-NC-PINCH.ratio", "Pinch changes the layout from", "Motion", 0.75f, 0.4f, 0.95f, "×")
+
     // M-PAGE — page settle. [MEASURED] 4 swipes: response 0.32–0.38 s, ζ 0.89–0.92
     val page = iosSpring("M-PAGE", "Page settle", response = 0.36f, dampingFraction = 0.90f)
 

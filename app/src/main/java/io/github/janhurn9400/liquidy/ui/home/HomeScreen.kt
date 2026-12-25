@@ -1854,7 +1854,7 @@ fun HomeScreen(
                 androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
             io.github.janhurn9400.liquidy.ui.widgets.WidgetPicker(
                 onAdd = { spec ->
-                    if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.CALENDAR) calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
+                    if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.CALENDAR || spec.stack.any { it.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.CALENDAR }) calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.WEATHER) calendarPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.PHOTOS) calendarPermission.launch(android.Manifest.permission.READ_MEDIA_IMAGES)
                     if (model.addingToStack) { model.addingToStack = false; model.addToStack(spec) }
@@ -1872,6 +1872,7 @@ fun HomeScreen(
                     }
                 },
                 onClose = { model.widgetPickerOpen = false; model.addingToStack = false },
+                allowStack = !model.addingToStack,
             )
         }
 
