@@ -296,6 +296,7 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
                 SubPage.DoubleTap -> GesturePage(TweakGesture.DoubleTap, categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.SwipeUp -> GesturePage(TweakGesture.SwipeUp, categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.SwipeDown -> GesturePage(TweakGesture.SwipeDown, categoryTitle(c)) { subPage = SubPage.None }
+                SubPage.Licenses -> LicensesPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.None -> DetailBody(c, model, tick, inlineTitle, openPermissions) { subPage = it }
             }
         }
@@ -645,7 +646,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     }
                 }
             }
-            Category.About -> AboutDetail(tick)
+            Category.About -> AboutDetail(tick, openSub)
         }
         Spacer(Modifier.height(40.dp))
     }
@@ -779,7 +780,7 @@ private fun DrawScope.contrastGlyph() {
  * links. Values: design/AboutLayout (T-ABOUT), motion M-ABOUT.
  */
 @Composable
-private fun AboutDetail(tick: Int) {
+private fun AboutDetail(tick: Int, openSub: (SubPage) -> Unit) {
     val context = LocalContext.current
     val info = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull() }
     val version = info?.versionName ?: io.github.janhurn9400.liquidy.BuildConfig.VERSION_NAME
@@ -813,7 +814,7 @@ private fun AboutDetail(tick: Int) {
     Section(null) {
         LinkRow(stringResource(R.string.about_source), "GitHub") { open(context, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(GITHUB_URL))) }
         Divider()
-        ValueRow(stringResource(R.string.about_license), "GPL-3.0")
+        LinkRow(stringResource(R.string.about_license), "GPL-3.0") { openSub(SubPage.Licenses) }
     }
 }
 
@@ -1426,7 +1427,7 @@ internal fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) 
     }
 }
 
-private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications, DoubleTap, SwipeUp, SwipeDown }
+private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications, DoubleTap, SwipeUp, SwipeDown, Licenses }
 
 /** Settings › Tweaks: the jailbreak classics, each off until chosen (data/Tweaks). */
 @Composable
@@ -2161,7 +2162,7 @@ private const val DUO_COLUMN_FROM_RIGHT = 47f
 private const val SLIDER_LABEL_W = 96f   // label column in the position slider rows
 private const val APP_ROW_ICON = 30f     // app icon in the per-app list
 private const val DUO_BUTTON_Y = 190f
-private const val TOP_PAD = 34f
+internal const val TOP_PAD = 34f
 private const val SHIZUKU_URL = "https://shizuku.rikka.app/download/"
 // Font page home preview cut-out (fractions of the screen), zoomed in so the names are large: Duo unfolded the right
 // page's first rows (cut off on the left) + the top of the dock column; phone the last rows + part of the dock
