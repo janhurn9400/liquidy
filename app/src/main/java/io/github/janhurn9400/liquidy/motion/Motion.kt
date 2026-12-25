@@ -12,6 +12,11 @@ object Motion {
     // this share (or its inverse when spreading). [ESTIMATED]
     val ncPinch = tunable("M-NC-PINCH.ratio", "Pinch changes the layout from", "Motion", 0.75f, 0.4f, 0.95f, "×")
 
+    /** M-PAGE.clamp — back onto the last page after pages went away. [ESTIMATED] */
+    val pageClamp = androidx.compose.animation.core.spring<Float>(1f, 380f)
+    /** M-NOTES.sheet — the Notes sheet comes and goes. [ESTIMATED] */
+    val notesSheet = androidx.compose.animation.core.spring<Float>(0.85f, 500f)
+
     // M-PAGE — page settle. [MEASURED] 4 swipes: response 0.32–0.38 s, ζ 0.89–0.92
     val page = iosSpring("M-PAGE", "Page settle", response = 0.36f, dampingFraction = 0.90f)
 

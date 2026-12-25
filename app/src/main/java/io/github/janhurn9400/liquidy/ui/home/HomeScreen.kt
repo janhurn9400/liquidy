@@ -156,7 +156,7 @@ fun HomeScreen(
     }
     LaunchedEffect(pager.pageCount) {
         val last = (pager.pageCount - 1).coerceAtLeast(0).toFloat()
-        if (!pager.isDragging && pager.pos > last) pager.position.animateTo(last, androidx.compose.animation.core.spring(1f, 380f))
+        if (!pager.isDragging && pager.pos > last) pager.position.animateTo(last, Motion.pageClamp)
     }
 
     // Jiggle clock: runs only while jiggling; read only in graphicsLayer → no recomposition
@@ -1841,7 +1841,7 @@ fun HomeScreen(
         // ── Notes (tapping the Notes widget) ───────────────────────────────────
         val notesOpen = io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen
         val notesAnim = remember { androidx.compose.animation.core.Animatable(0f) }
-        LaunchedEffect(notesOpen) { notesAnim.animateTo(if (notesOpen) 1f else 0f, androidx.compose.animation.core.spring(0.85f, 500f)) }
+        LaunchedEffect(notesOpen) { notesAnim.animateTo(if (notesOpen) 1f else 0f, Motion.notesSheet) }
         if (notesOpen || notesAnim.value > 0f) {
             val close = { io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen = false }
             if (notesOpen) androidx.activity.compose.BackHandler(onBack = close)
