@@ -100,7 +100,7 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
             ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
         IosWidgetTypes.PHOTOS -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
         IosWidgetTypes.STOCKS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://finance.yahoo.com/"))
-        IosWidgetTypes.NEWS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://news.google.com/"))
+        IosWidgetTypes.NEWS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse(io.github.janhurn9400.liquidy.data.NewsRepository.DEFAULT_SITE))
         // without the permission the widget asks for it: straight to the app's permission page
         IosWidgetTypes.CONTACTS -> if (io.github.janhurn9400.liquidy.data.FavoriteContacts.allowed(context))
             Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)
@@ -189,7 +189,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.SHORTCUTS -> ShortcutsWidget(cols, rows, modifier)
         IosWidgetTypes.NOTES -> NotesWidget(cols, rows, modifier)
         IosWidgetTypes.STOCKS -> StocksWidget(cols, rows, modifier, config)
-        IosWidgetTypes.NEWS -> NewsWidget(cols, rows, modifier)
+        IosWidgetTypes.NEWS -> NewsWidget(cols, rows, modifier, config)
         IosWidgetTypes.CONTACTS -> ContactsWidget(cols, rows, modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }

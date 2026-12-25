@@ -24,6 +24,7 @@ FONTS (SIL Open Font License 1.1, full texts below)
 
 DATA SHOWN IN THE APP
 - Weather data by Open-Meteo.com (CC BY 4.0)
+- The News widget shows headlines from Global Voices (globalvoices.org, CC BY 3.0) unless you enter another feed
 - The optional assistant quotes Wikipedia (CC BY-SA 4.0)
 
 The optional assistant model (Gemma, Apache License 2.0) is not part of this app; it is downloaded only if you ask for it.

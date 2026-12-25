@@ -664,8 +664,12 @@
     <string name="wcfg_stocks_title">Your stocks</string>
     <string name="wcfg_symbols">Symbols</string>
     <string name="widget_news">News</string>
-    <string name="widget_news_desc">The top stories right now.</string>
-    <string name="widget_news_top">Top Stories</string>
+    <string name="widget_news_desc">The latest headlines.</string>
+    <string name="widget_news_top">Latest Stories</string>
+    <string name="wcfg_news_title">News Feed</string>
+    <string name="wcfg_feed">Feed</string>
+    <string name="wcfg_feed_hint">RSS or Atom address</string>
+    <string name="wcfg_news_long">Headlines from Global Voices (free to reuse under CC BY), or from a feed you enter.</string>
     <string name="widget_news_waiting">Waiting for headlines</string>
     <string name="widget_contacts">Contacts</string>
     <string name="widget_smart_stack">Smart Stack</string>
