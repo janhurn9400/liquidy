@@ -148,7 +148,8 @@ class LockScreenActivity : ComponentActivity() {
                 search.Content(wall)
                 // Control Center: pull down from the top right [iPhone User Guide], if allowed while locked. A pull that
                 // starts in the status bar itself is Android's and can't be taken over.
-                if (c != null && LockScreen.allows(LockScreen.Access.ControlCenter)) {
+                // Not over the gallery or editor: the zone would take the taps meant for Done.
+                if (c != null && !m.customising && LockScreen.allows(LockScreen.Access.ControlCenter)) {
                     Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(StatusOverlayLayout.PHONE_ZONE_SHARE)
                         .height(CC_ZONE_PT.dp).pointerInput(c) {
                             var pulled = 0f
