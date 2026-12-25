@@ -794,4 +794,7 @@
     <string name="settings_access_cc">Kontrollzentrum</string>
     <string name="settings_access_widgets">Widgets</string>
     <string name="settings_access_live">Live-Aktivitäten</string>
+    <string name="live_wallpaper">Live-Hintergrund</string>
+    <string name="live_wallpaper_footer">Wähle einen, um Androids Vorschau zu sehen und ihn festzulegen.</string>
+    <string name="live_wallpaper_none">Keine Live-Hintergründe installiert. Du findest welche im Play Store, oder nimm stattdessen ein Video.</string>
 </resources>

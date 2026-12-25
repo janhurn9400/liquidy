@@ -277,6 +277,10 @@ class MainActivity : ComponentActivity() {
                     value = if (video) io.github.janhurn9400.liquidy.data.VideoWallpaper.still(this@MainActivity, w, h) else null
                 }
                 val aligned = io.github.janhurn9400.liquidy.glass.GlassAlign.isAligned
+                // crashed repeatedly over this live wallpaper → a still picture instead
+                val liveKey = remember(live, systemWallpaperId) { if (live) io.github.janhurn9400.liquidy.data.LiveWallpaperGuard.key(this@MainActivity) else null }
+                val stillOnly = remember(liveKey) { liveKey != null && io.github.janhurn9400.liquidy.data.LiveWallpaperGuard.givenUp(this@MainActivity, liveKey) }
+                androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.LiveWallpaperGuard.watch(this@MainActivity, liveKey) }
                 val noPicture = remember { androidx.compose.ui.graphics.ImageBitmap(1, 1).also { it.prepareToDraw() }.asAndroidBitmap().frozen().asImageBitmap() }
                 LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction, ownShown, colorful, video, aligned) {
                     // our video: its still comes from the file (above), unless the user lined up a picture by hand
@@ -299,9 +303,9 @@ class MainActivity : ComponentActivity() {
                     else -> systemPixels ?: wallpaper
                 }
                 // what glass and blur see
-                val homeWallpaper = if (live && !aligned) noPicture else stillWallpaper
+                val homeWallpaper = if (live && !aligned && !stillOnly) noPicture else stillWallpaper
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
-                val drawOwnWallpaper = colorful || (!live && systemPixelsTried && !systemOurs && systemPixels == null)
+                val drawOwnWallpaper = colorful || stillOnly || (!live && systemPixelsTried && !systemOurs && systemPixels == null)
                 // the Notification Center over other apps covers them with this same wallpaper
                 androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.StatusOverlay.homeWallpaper = stillWallpaper }
                 val launchNow: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->

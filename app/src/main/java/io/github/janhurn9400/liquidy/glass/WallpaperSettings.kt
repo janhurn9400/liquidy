@@ -296,7 +296,9 @@ object WallpaperRenderer {
     suspend fun softBlur(src: ImageBitmap, radiusPx: Float, fullSize: Boolean = true): ImageBitmap = withContext(Dispatchers.Default) {
         val b = src.asAndroidBitmap()
         val sw = (b.width / SOFT_DOWNSCALE).coerceAtLeast(1); val sh = (b.height / SOFT_DOWNSCALE).coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(b, sw, sh, true)
+        // Android hands [b] itself back when the size doesn't change (the 1×1 empty picture over a live wallpaper),
+        // and that one is read-only: setPixels below threw, and the home screen crashed again on every restart
+        val small = Bitmap.createScaledBitmap(b, sw, sh, true).let { if (it.isMutable) it else it.copy(Bitmap.Config.ARGB_8888, true) }
         val px = IntArray(sw * sh).also { small.getPixels(it, 0, sw, 0, 0, sw, sh) }
         // same strength as RenderEffect/BlurEffect(radiusPx): σ = 0.57735·r + 0.5 (Skia). 3 box passes of half-width k
         // have σ = √(k(k+1)) → solve for k at the downscaled size
