@@ -196,3 +196,5 @@ report what you find.
 [GPL-3.0](LICENSE). Forks are welcome; anything built on this code and distributed must stay open source under the
 same license. Fonts: [Inter](docs/Inter-OFL.txt), [Playfair Display](docs/PlayfairDisplay-OFL.txt),
 [Source Serif 4](docs/SourceSerif4-OFL.txt) (SIL Open Font License).
+Credits for the libraries and the segmentation model: [third-party notices](app/src/main/assets/licenses/notices.txt)
+(in the app under *Settings › About › License*).
