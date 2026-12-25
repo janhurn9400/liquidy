@@ -254,6 +254,10 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.width
             when (e.iosType) {
+                io.github.janhurn9400.liquidy.ui.home.STACK -> { // two cards behind one another
+                    drawRoundRect(Color.Black.copy(alpha = 0.25f), Offset(s * 0.28f, s * 0.2f), Size(s * 0.44f, s * 0.14f), androidx.compose.ui.geometry.CornerRadius(s * 0.05f))
+                    drawRoundRect(Color.Black.copy(alpha = 0.6f), Offset(s * 0.2f, s * 0.38f), Size(s * 0.6f, s * 0.42f), androidx.compose.ui.geometry.CornerRadius(s * 0.08f))
+                }
                 IosWidgetTypes.BATTERY -> {
                     drawRoundRect(Color.White, Offset(s * 0.2f, s * 0.36f), Size(s * 0.54f, s * 0.28f), androidx.compose.ui.geometry.CornerRadius(s * 0.07f), style = Stroke(s * 0.05f))
                     drawRoundRect(Color.White, Offset(s * 0.25f, s * 0.41f), Size(s * 0.44f, s * 0.18f), androidx.compose.ui.geometry.CornerRadius(s * 0.04f))
@@ -418,6 +422,7 @@ private fun DetailSheet(
 
 @Composable
 private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
+    io.github.janhurn9400.liquidy.ui.home.STACK -> stringResource(R.string.widget_smart_stack_desc)
     IosWidgetTypes.BATTERY -> stringResource(R.string.widget_batteries_long)
     IosWidgetTypes.CLOCK -> stringResource(R.string.widget_clock_long)
     IosWidgetTypes.CALENDAR -> stringResource(R.string.widget_calendar_long)

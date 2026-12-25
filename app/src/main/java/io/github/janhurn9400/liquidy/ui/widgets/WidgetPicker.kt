@@ -90,7 +90,7 @@ internal class PickerEntry(
  * Tap → add sheet (30 s) with a large preview and a blue "Add Widget".
  */
 @Composable
-fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit) {
+fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit, /** false while adding to a stack: no stack inside a stack */ allowStack: Boolean = true) {
     val context = LocalContext.current
     val host = LocalAndroidWidgetHost.current
     val scope = rememberCoroutineScope()
@@ -127,10 +127,12 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit) {
                 host!!.iosSizes(p).map { (c, r) -> PickerEntry(app, p.loadLabel(context.packageManager), c, r, provider = p) }
             }.flatten()
         }
-        value = ios + android
+        // "You can add a Smart Stack from the widget gallery" [iPhone User Guide]
+        val stacks = WIDGET_SIZES.map { (c, r) -> PickerEntry(context.getString(R.string.widget_smart_stack), context.getString(R.string.widget_smart_stack_desc), c, r, io.github.janhurn9400.liquidy.ui.home.STACK) }
+        value = stacks + ios + android
     }
     val q = query.trim().lowercase()
-    val shown = entries.filter { q.isEmpty() || it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }
+    val shown = entries.filter { allowStack || it.iosType != io.github.janhurn9400.liquidy.ui.home.STACK }.filter { q.isEmpty() || it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }
     // Rows: two small ones side by side, wide ones alone
     val rows = buildList {
         var pendingSmall: PickerEntry? = null
@@ -152,7 +154,7 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit) {
             query = query, onQuery = { query = it }, appear = { appear.value }, close = { close() },
             onAdd = { e, finished ->
                 val p = e.provider
-                if (p == null) { onAdd(WidgetSpec(e.iosType!!, e.cols, e.rows)); scope.launch { kotlinx.coroutines.delay(250); finished(); close() } }
+                if (p == null) { onAdd(e.spec()); scope.launch { kotlinx.coroutines.delay(250); finished(); close() } }
                 else (context as? Activity)?.let { act -> host?.add(act, p, e.cols to e.rows) { spec -> if (spec != null) { onAdd(spec); finished(); close() } } }
             },
         )
@@ -240,7 +242,7 @@ private fun WidgetPreview(e: PickerEntry, modifier: Modifier) = WidgetPreviewBox
 internal fun WidgetPreviewBox(e: PickerEntry, modifier: Modifier) {
     val shape = glassRect(DesignTokens.widgetCorner.dp)
     Box(modifier.clip(shape).background(Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) {
-        if (e.iosType != null) IosWidget(e.iosType, e.cols, e.rows, Modifier.fillMaxSize())
+        if (e.iosType != null) e.spec().let { it.stack.firstOrNull() ?: it }.let { IosWidget(it.type, it.cols, it.rows, Modifier.fillMaxSize()) }
         else {
             val context = LocalContext.current
             val img by produceState<ImageBitmap?>(null, e.provider) {
@@ -339,3 +341,7 @@ object PickerLaunch {
     var previewCenter: Offset? = null
     var added by androidx.compose.runtime.mutableStateOf(false)
 }
+
+/** What a gallery entry of the launcher's own adds. A new Smart Stack holds weather, calendar and reminders (our choice). */
+private fun PickerEntry.spec(): WidgetSpec = if (iosType != io.github.janhurn9400.liquidy.ui.home.STACK) WidgetSpec(iosType!!, cols, rows)
+    else WidgetSpec(iosType, cols, rows, stack = listOf(IosWidgetTypes.WEATHER, IosWidgetTypes.CALENDAR, IosWidgetTypes.REMINDERS).map { WidgetSpec(it, cols, rows) })

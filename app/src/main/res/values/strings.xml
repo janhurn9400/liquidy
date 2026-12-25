@@ -668,6 +668,8 @@
     <string name="widget_news_top">Top Stories</string>
     <string name="widget_news_waiting">Waiting for headlines</string>
     <string name="widget_contacts">Contacts</string>
+    <string name="widget_smart_stack">Smart Stack</string>
+    <string name="widget_smart_stack_desc">Widgets in one place. Swipe up and down.</string>
     <string name="widget_contacts_desc">Your favourite people.</string>
     <string name="widget_contacts_empty">Star contacts to see them here</string>
     <string name="widget_contacts_permission">Tap to allow access to contacts</string>

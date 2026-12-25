@@ -668,6 +668,8 @@
     <string name="widget_news_top">Top-Meldungen</string>
     <string name="widget_news_waiting">Warte auf Schlagzeilen</string>
     <string name="widget_contacts">Kontakte</string>
+    <string name="widget_smart_stack">Smart-Stapel</string>
+    <string name="widget_smart_stack_desc">Widgets an einem Platz. Nach oben und unten wischen.</string>
     <string name="widget_contacts_desc">Deine Favoriten.</string>
     <string name="widget_contacts_empty">Markiere Kontakte als Favoriten</string>
     <string name="widget_contacts_permission">Tippen, um Zugriff auf Kontakte zu erlauben</string>
