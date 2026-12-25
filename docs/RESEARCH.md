@@ -948,3 +948,9 @@ Camera swipe distance (T-NC.cameraSwipe) and the delete button's look are [ESTIM
 Documented but not built: swipe right for widgets, Control Center and swipe-down Search on the Lock Screen, the Allow
 Access When Locked switches, pinching notifications to change the layout (the guide gives no direction), quick actions
 (timer, Focus) in Search.
+## App switcher (2026-12-24)
+- [SOURCED] It shows the open apps; you swipe right to browse, tap one to return to it, and swipe an app up to quit it (iPhone User Guide, "Switch between open apps on iPhone" and "Quit and reopen an app on iPhone").
+- [ESTIMATED] Card size, spacing, no overlap, icon and name above the card, dimmed blurred wallpaper, tap beside the cards to leave, and M-SWITCHER.
+- Android: the swipe up and pause from the bottom edge belongs to the system and cannot be taken over, so Liquidy's opens with a swipe up on the lower quarter of the Home Screen (or the "Recent apps" gesture action). Other apps' tasks and pictures need Shizuku (IActivityTaskManager as the shell user); without it Android's own switcher opens through the accessibility service.
+- Privacy: off by default; pictures are held in memory while the switcher is open and dropped when it closes or the home screen is left. Stand-in snapshots (apps that block screenshots) are not shown. Hidden apps are left out, locked apps get no picture and ask to be unlocked. This lock only covers Liquidy: Android's own switcher still shows them.
+

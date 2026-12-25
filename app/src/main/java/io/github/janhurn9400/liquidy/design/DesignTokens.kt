@@ -905,6 +905,22 @@ object AskLayout {
     const val ANSWER_ROOM = 24f   // kept free under the answers, above the keyboard
 }
 
+/** The app switcher (ui/home/AppSwitcherView). All [ESTIMATED]: Apple publishes no dimensions. */
+object SwitcherLayout {
+    const val CARD_SCALE = 0.68f   // of the screen, both ways
+    const val GAP = 16f            // dp between cards
+    const val CORNER = 28f
+    const val HEADER = 32f         // icon and name above a card
+    const val ICON = 24f
+    const val BIG_ICON = 72f       // card without a picture
+    const val BLUR = 30f
+    const val DIM = 0.35f
+    const val FROM_SCALE = 1.12f   // cards start this large and settle
+    const val QUIT_AT = 0.25f      // of the card's height, dragged up
+    const val QUIT_FLING = 800f    // dp/s upwards
+    const val SWIPE_FROM = 0.75f   // the home gesture starts below this part of the screen
+}
+
 object IslandLayout {
     // Banner arriving (RESEARCH "Banner arrival", M-BANNER.appear): size it starts at, point it grows from, blur it sharpens from
     const val BANNER_FROM = 0.2f       // [MEASURED]

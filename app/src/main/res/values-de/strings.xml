@@ -628,6 +628,12 @@
     <string name="focus_sleep">Schlafen</string>
     <string name="focus_work">Arbeiten</string>
     <string name="cc_focus_end">Endzeitpunkt</string>
+    <string name="settings_sec_switcher">App-Umschalter</string>
+    <string name="settings_switcher_footer">Im unteren Teil des Home-Bildschirms, zum Beispiel vom Dock aus, nach oben streichen zeigt die geöffneten Apps. Mit Shizuku zeigt Liquidy sie mit je einem Bild und kann dann sehen, was auf diesen Bildschirmen steht. Die Bilder bleiben nur im Speicher, solange der Umschalter offen ist, und werden nie gesichert oder gesendet. Apps, die Bildschirmfotos sperren, haben kein Bild. Ohne Shizuku öffnet sich der Umschalter von Android (braucht die Bedienungshilfe). Am untersten Rand und über anderen Apps bleibt die Geste von Android.</string>
+    <string name="switcher_allow">Shizuku-Zugriff erlauben</string>
+    <string name="switcher_android">Umschalter von Android verwenden</string>
+    <string name="switcher_no_access">Für die geöffneten Apps braucht Liquidy Shizuku. Es kann dann sehen, was auf ihren Bildschirmen steht; die Bilder bleiben im Speicher und werden nie gesichert oder gesendet.</string>
+    <string name="switcher_empty">Keine geöffneten Apps</string>
     <string name="cc_torch_bright">Hell</string>
     <string name="cc_torch_medium">Mittel</string>
     <string name="cc_torch_low">Schwach</string>

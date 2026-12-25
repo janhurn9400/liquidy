@@ -266,6 +266,8 @@ object Motion {
     val widgetResize = iosSpring("M-WIDGET-RESIZE", "Widget settle", response = 0.35f, dampingFraction = 0.86f)
     val widgetResizeBlurOut = tunable("M-WIDGET-RESIZE.blurOut", "Content sharp again", "Widgets", 220f, 0f, 800f, "ms")
 
+    val switcherOpen = iosSpring("M-SWITCHER", "App switcher: open", response = 0.35f, dampingFraction = 0.9f) // [ESTIMATED]
+    val switcherQuit = iosSpring("M-SWITCHER.quit", "App switcher: swipe an app away", response = 0.3f, dampingFraction = 1.0f) // [ESTIMATED]
     // M-HOME-RETURN — app close: home screen (Android wallpaper + icons) appears blurred and sharpens,
     // nothing moves (iOS, user observation). Strength like the open search, spring [ESTIMATED]
     val homeReturn = iosSpring("M-HOME-RETURN", "App close: sharpen", response = 0.45f, dampingFraction = 1.0f)

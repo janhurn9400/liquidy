@@ -628,6 +628,12 @@
     <string name="focus_sleep">Sleep</string>
     <string name="focus_work">Work</string>
     <string name="cc_focus_end">Ending Point</string>
+    <string name="settings_sec_switcher">App Switcher</string>
+    <string name="settings_switcher_footer">Swipe up on the lower part of the Home Screen, for example from the dock, for your open apps. With Shizuku, Liquidy shows them with a picture of each: it can then see what is on those screens. Pictures stay in memory while the switcher is open, and are never saved or sent. Apps that block screenshots show no picture. Without Shizuku, Android’s own switcher opens (needs the accessibility service). From the very bottom edge and over other apps, Android’s own gesture stays.</string>
+    <string name="switcher_allow">Allow Shizuku Access</string>
+    <string name="switcher_android">Use Android’s Switcher</string>
+    <string name="switcher_no_access">To show your open apps, Liquidy needs Shizuku. It can then see what is on their screens; pictures stay in memory and are never saved or sent.</string>
+    <string name="switcher_empty">No open apps</string>
     <string name="cc_torch_bright">Bright</string>
     <string name="cc_torch_medium">Medium</string>
     <string name="cc_torch_low">Low</string>

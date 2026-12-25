@@ -462,6 +462,19 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, true)
                     }
                 }
+                Section(stringResource(R.string.settings_sec_switcher), footer = stringResource(R.string.settings_switcher_footer)) {
+                    val switcher = io.github.janhurn9400.liquidy.data.AppSwitcher
+                    val shizuku = io.github.janhurn9400.liquidy.data.ShizukuShell
+                    remember(tick) { shizuku.refresh() }
+                    ToggleRow(stringResource(R.string.settings_sec_switcher), switcher.enabled) { switcher.set(context, it) }
+                    if (switcher.enabled && !shizuku.ready) {
+                        Divider()
+                        LinkRow(stringResource(R.string.switcher_allow)) {
+                            if (!shizuku.requestPermission()) context.packageManager.getLaunchIntentForPackage(shizuku.PACKAGE)
+                                ?.let { open(context, it) }
+                        }
+                    }
+                }
                 Section(stringResource(R.string.settings_sec_badges)) {
                     ToggleRow(stringResource(R.string.settings_badges_library), io.github.janhurn9400.liquidy.data.HomeOptions.badgesInLibrary) {
                         io.github.janhurn9400.liquidy.data.HomeOptions.setBadgesInLibrary(context, it)
