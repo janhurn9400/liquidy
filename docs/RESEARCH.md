@@ -764,8 +764,8 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 ## Stocks, News and Contacts widgets
 
 All dimensions and colours are [ESTIMATED] (design/DesignTokens.kt); nothing was measured against the original.
-Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change), News from the
-Google News RSS feed of the device's language and country, Contacts from the starred entries of the address book.
+Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change),
+News from Global Voices (CC BY; language edition where there is one) or an RSS/Atom feed the user enters (Google News was dropped: its feed is for personal, non-commercial readers only), Contacts from the starred entries of the address book.
 Own widgets sit under the home screen's gesture layer, so their tappable parts register in `ui/widgets/WidgetTaps`.
 - Removing a widget right after adding it (nothing moved since) restores the pages, so apps it pushed to the next page come back. A choice for this launcher; not measured on the original.
 

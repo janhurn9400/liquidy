@@ -34,10 +34,10 @@ private fun style(size: Float, colour: Color = Color.White, weight: FontWeight =
 
 /** Top stories: one headline small, two wide, five large. */
 @Composable
-internal fun NewsWidget(cols: Int, rows: Int, modifier: Modifier) {
+internal fun NewsWidget(cols: Int, rows: Int, modifier: Modifier, config: String? = null) {
     val context = LocalContext.current
-    LaunchedWhileStarted { while (true) { NewsRepository.refresh(context); delay(L.checkMs) } }
-    NewsContent(NewsRepository.stories, cols, rows, modifier)
+    LaunchedWhileStarted(config) { while (true) { NewsRepository.refresh(context, config); delay(L.checkMs) } }
+    NewsContent(NewsRepository.stories(config), cols, rows, modifier)
 }
 
 @Composable

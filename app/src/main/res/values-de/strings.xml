@@ -664,8 +664,12 @@
     <string name="wcfg_stocks_title">Deine Aktien</string>
     <string name="wcfg_symbols">Symbole</string>
     <string name="widget_news">Nachrichten</string>
-    <string name="widget_news_desc">Die wichtigsten Meldungen.</string>
-    <string name="widget_news_top">Top-Meldungen</string>
+    <string name="widget_news_desc">Die neuesten Schlagzeilen.</string>
+    <string name="widget_news_top">Neueste Meldungen</string>
+    <string name="wcfg_news_title">Nachrichtenfeed</string>
+    <string name="wcfg_feed">Feed</string>
+    <string name="wcfg_feed_hint">RSS- oder Atom-Adresse</string>
+    <string name="wcfg_news_long">Schlagzeilen von Global Voices (frei nutzbar unter CC BY) oder aus einem eigenen Feed.</string>
     <string name="widget_news_waiting">Warte auf Schlagzeilen</string>
     <string name="widget_contacts">Kontakte</string>
     <string name="widget_contacts_desc">Deine Favoriten.</string>

@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +64,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** Does this widget have a settings sheet (tap in edit mode)? */
-fun hasWidgetConfig(spec: WidgetSpec?) = spec?.type in setOf(IosWidgetTypes.WEATHER, IosWidgetTypes.PHOTOS, IosWidgetTypes.CALENDAR, IosWidgetTypes.CLOCK, IosWidgetTypes.STOCKS)
+fun hasWidgetConfig(spec: WidgetSpec?) = spec?.type in setOf(IosWidgetTypes.WEATHER, IosWidgetTypes.PHOTOS, IosWidgetTypes.CALENDAR, IosWidgetTypes.CLOCK, IosWidgetTypes.STOCKS, IosWidgetTypes.NEWS)
 
 /**
  * Settings sheet of a widget (iPhone recording 10-11 16:40, docs/reference/widgets/widget_config_menu.mp4):
@@ -132,6 +134,7 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                 IosWidgetTypes.CALENDAR -> Triple(stringResource(R.string.wcfg_calendar_title), stringResource(R.string.widget_calendar), stringResource(R.string.widget_calendar_long))
                 IosWidgetTypes.CLOCK -> Triple(stringResource(R.string.widget_clock_desc), stringResource(R.string.widget_clock), stringResource(R.string.widget_clock_long))
                 IosWidgetTypes.STOCKS -> Triple(stringResource(R.string.wcfg_stocks_title), stringResource(R.string.widget_stocks), stringResource(R.string.widget_stocks_desc))
+                IosWidgetTypes.NEWS -> Triple(stringResource(R.string.wcfg_news_title), stringResource(R.string.widget_news), stringResource(R.string.wcfg_news_long))
                 else -> Triple(stringResource(R.string.widget_weather_desc), stringResource(R.string.widget_weather), stringResource(R.string.widget_weather_long))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -140,6 +143,7 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                     IosWidgetTypes.CALENDAR -> Brush.verticalGradient(listOf(Color.White, Color.White))
                     IosWidgetTypes.CLOCK -> Brush.verticalGradient(listOf(Color(0xFF1C1C1E), Color.Black))
                     IosWidgetTypes.STOCKS -> Brush.verticalGradient(listOf(Color(0xFF1C1C1E), Color.Black))
+                    IosWidgetTypes.NEWS -> Brush.verticalGradient(listOf(Color(0xFFFF375F), Color(0xFFD70040)))
                     else -> Brush.verticalGradient(listOf(Color(0xFF2E7DD7), Color(0xFF7FB8EE)))
                 }), contentAlignment = Alignment.Center) {
                     when (spec.type) {
@@ -155,6 +159,7 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                             val p = listOf(0f to 0.8f, 0.3f to 0.5f, 0.55f to 0.65f, 1f to 0.2f)
                             p.zipWithNext { a, b -> drawLine(Color(0xFF30D158), Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.09f, StrokeCap.Round) }
                         }
+                        IosWidgetTypes.NEWS -> BasicText("N", style = text(22f, FontWeight.Bold, Color.White))
                         else -> WeatherIcon(2, true, null, 26.dp)
                     }
                 }
@@ -175,6 +180,8 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                     ?.let { stringResource(R.string.wcfg_n_selected, it) } ?: stringResource(R.string.wcfg_all_calendars))
                 IosWidgetTypes.STOCKS -> stringResource(R.string.wcfg_symbols) to
                     io.github.janhurn9400.liquidy.data.StocksRepository.symbols(spec.config).joinToString(", ") { io.github.janhurn9400.liquidy.data.StocksRepository.label(it) }
+                IosWidgetTypes.NEWS -> stringResource(R.string.wcfg_feed) to
+                    (spec.config?.let { android.net.Uri.parse(it).host } ?: io.github.janhurn9400.liquidy.data.NewsRepository.DEFAULT_NAME)
                 else -> stringResource(R.string.wcfg_location) to (place?.name ?: stringResource(R.string.wcfg_my_location))
             }
             Row(
@@ -213,6 +220,14 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
             }
             IosWidgetTypes.STOCKS -> GlassSheet(list, stringResource(R.string.wcfg_symbols), bottomBar = { Box(Modifier.align(Alignment.BottomCenter)) { SearchField(query) { query = it } } }) {
                 StockRows(query, io.github.janhurn9400.liquidy.data.StocksRepository.symbols(spec.config), onChange)
+            }
+            IosWidgetTypes.NEWS -> GlassSheet(list, stringResource(R.string.wcfg_feed), bottomBar = { Box(Modifier.align(Alignment.BottomCenter)) {
+                SearchField(query, stringResource(R.string.wcfg_feed_hint), KeyboardType.Uri) { query = it } } }) {
+                // the default, the feed in use, and what is being typed once it looks like an address
+                val typed = io.github.janhurn9400.liquidy.data.NewsRepository.feedAddress(query)
+                val options = listOf(null to io.github.janhurn9400.liquidy.data.NewsRepository.DEFAULT_NAME) +
+                    listOfNotNull(spec.config, typed).distinct().map { it to it.removePrefix("https://") }
+                OptionRows(options, selected = { it == spec.config }, onPick = { url -> list.close { onChange(url) } })
             }
             else -> GlassSheet(list, stringResource(R.string.wcfg_location), bottomBar = { Box(Modifier.align(Alignment.BottomCenter)) { SearchField(query) { query = it } } }) {
                 LocationRows(query, onPick = { p ->
@@ -318,7 +333,7 @@ private fun zoneLabel(c: io.github.janhurn9400.liquidy.data.WorldClock.City): St
 
 /** Search field at the bottom of the sheet (like iOS), above the keyboard — Liquid Glass like the App Library search field. */
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchField(query: String, hint: String? = null, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {
     // Search field at the bottom (like iOS), above the keyboard — Liquid Glass like the App Library search field (refracts the sheet behind)
     Box(Modifier.windowInsetsPadding(WindowInsets.ime).padding(16.dp).fillMaxWidth().height(44.dp)) {
     io.github.janhurn9400.liquidy.glass.LiquidGlass(shape = io.github.janhurn9400.liquidy.glass.glassCapsule(), modifier = Modifier.matchParentSize(),
@@ -334,9 +349,9 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) BasicText(stringResource(R.string.wcfg_search), style = text(17f, FontWeight.Normal, GREY))
+            if (query.isEmpty()) BasicText(hint ?: stringResource(R.string.wcfg_search), style = text(17f, FontWeight.Normal, GREY))
             BasicTextField(query, onChange, singleLine = true, textStyle = text(17f, FontWeight.Normal, Color.White),
-                cursorBrush = SolidColor(BLUE), modifier = Modifier.fillMaxWidth())
+                cursorBrush = SolidColor(BLUE), keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth())
         }
     }
     }
