@@ -794,4 +794,7 @@
     <string name="settings_access_cc">Control Center</string>
     <string name="settings_access_widgets">Widgets</string>
     <string name="settings_access_live">Live Activities</string>
+    <string name="live_wallpaper">Live Wallpaper</string>
+    <string name="live_wallpaper_footer">Pick one to see Android’s preview and set it.</string>
+    <string name="live_wallpaper_none">No live wallpapers are installed. You can get them from the Play Store, or use a video instead.</string>
 </resources>

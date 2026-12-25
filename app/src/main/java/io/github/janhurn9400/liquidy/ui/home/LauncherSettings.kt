@@ -286,6 +286,7 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
         Box(Modifier.fillMaxSize().then(pushDecor(subPage != SubPage.None, DETAIL_BG))) {
             when (sub) {
                 SubPage.IconPacks -> IconPackPage(categoryTitle(c)) { subPage = SubPage.None }
+                SubPage.LiveWallpapers -> LiveWallpaperPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.Glass -> GlassPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.StatusOverApps -> StatusOverAppsPage(categoryTitle(c), model) { subPage = SubPage.None }
                 SubPage.Search -> SearchSettingsPage(categoryTitle(c), model, tick) { subPage = SubPage.None }
@@ -356,6 +357,8 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     LinkRow(stringResource(R.string.edit_wallpaper)) { model.closeSettings(); model.wallpaperEditorOpen = true }
                     Divider()
                     VideoWallpaperRow(tick)
+                    Divider()
+                    LinkRow(stringResource(R.string.live_wallpaper)) { openSub(SubPage.LiveWallpapers) }
                     Divider()
                     // Align Glass: only for a readable still wallpaper (a live wallpaper can't be refracted anyway)
                     if (io.github.janhurn9400.liquidy.glass.SystemWallpaper.canRead()) {
@@ -1154,6 +1157,47 @@ private fun PluginsDetail(model: HomeModel) {
 }
 
 /**
+ * Subpage "Live Wallpaper": every installed live wallpaper, each opening Android's preview, where it is set. Listed
+ * here because not every phone's wallpaper app offers a chooser. Our video wallpaper has its own row.
+ */
+@Composable
+private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val noRipple = remember { MutableInteractionSource() }
+    val list by androidx.compose.runtime.produceState<List<android.app.WallpaperInfo>?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.packageManager.queryIntentServices(
+                android.content.Intent(android.service.wallpaper.WallpaperService.SERVICE_INTERFACE), android.content.pm.PackageManager.GET_META_DATA)
+                .filter { it.serviceInfo.packageName != context.packageName && !it.serviceInfo.name.endsWith(".ImageWallpaper") }
+                .mapNotNull { runCatching { android.app.WallpaperInfo(context, it) }.getOrNull() }
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(TOP_PAD.dp))
+        BasicText("‹ $backLabel", Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp),
+            style = LABEL.copy(color = Color(0xFF007AFF)))
+        BasicText(stringResource(R.string.live_wallpaper), Modifier.padding(bottom = 18.dp),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+        val items = list.orEmpty()
+        if (items.isNotEmpty()) Group {
+            items.forEachIndexed { i, info ->
+                if (i > 0) Divider()
+                val label = remember(info) { info.loadLabel(context.packageManager).toString() }
+                LinkRow(label) {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                            .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, info.component))
+                    }.onFailure { android.util.Log.w("Settings", "no live wallpaper preview", it) }
+                }
+            }
+        }
+        if (list != null) BasicText(stringResource(if (items.isEmpty()) R.string.live_wallpaper_none else R.string.live_wallpaper_footer),
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 30.dp),
+            style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+    }
+}
+
+/**
  * Subpage "Icon Pack": per pack a card with name, checkmark and a preview row of four default apps
  * (Phone, Messages, Photos, Calendar), as they look with this pack. "‹ Back" at the top like iOS.
  */
@@ -1426,7 +1470,7 @@ internal fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) 
     }
 }
 
-private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications, DoubleTap, SwipeUp, SwipeDown }
+private enum class SubPage { None, LiveWallpapers, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications, DoubleTap, SwipeUp, SwipeDown }
 
 /** Settings › Tweaks: the jailbreak classics, each off until chosen (data/Tweaks). */
 @Composable

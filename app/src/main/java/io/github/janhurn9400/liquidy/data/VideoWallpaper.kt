@@ -88,7 +88,7 @@ object VideoWallpaper {
         out.frozen().asImageBitmap()
     }
 
-    private fun frame(file: File): Bitmap? {
+    internal fun frame(file: File): Bitmap? {
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(file.path)
@@ -110,6 +110,7 @@ class VideoWallpaperService : WallpaperService() {
     private inner class VideoEngine : Engine() {
         private var player: MediaPlayer? = null
         private var prepared = false
+        private var playing: java.io.File? = null
         private var colors: WallpaperColors? = null
         private val power by lazy { getSystemService(PowerManager::class.java) }
         private val reload: () -> Unit = { release(); open(); updateColors() }
@@ -128,6 +129,10 @@ class VideoWallpaperService : WallpaperService() {
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) { super.onSurfaceCreated(holder); open() }
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            super.onSurfaceChanged(holder, format, width, height)
+            if (player == null) VideoWallpaper.file(this@VideoWallpaperService)?.takeIf(::givenUp)?.let(::drawStill)
+        }
         override fun onSurfaceDestroyed(holder: SurfaceHolder) { release(); super.onSurfaceDestroyed(holder) }
         override fun onVisibilityChanged(visible: Boolean) = update()
         override fun onDestroy() {
@@ -157,6 +162,7 @@ class VideoWallpaperService : WallpaperService() {
         private fun open() {
             val surface = surfaceHolder?.surface?.takeIf { it.isValid } ?: return
             val file = VideoWallpaper.file(this@VideoWallpaperService) ?: return
+            if (givenUp(file)) { drawStill(file); return }
             val p = MediaPlayer()
             runCatching {
                 p.setDataSource(file.path)
@@ -164,22 +170,56 @@ class VideoWallpaperService : WallpaperService() {
                 p.setVolume(0f, 0f)
                 p.isLooping = true
                 p.setOnPreparedListener {
-                    prepared = true
-                    it.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-                    it.seekTo(0L, MediaPlayer.SEEK_CLOSEST) // a picture even when it starts paused
-                    update()
+                    runCatching {
+                        prepared = true
+                        it.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+                        it.seekTo(0L, MediaPlayer.SEEK_CLOSEST) // a picture even when it starts paused
+                        update()
+                    }.onFailure { e -> fail(file, e.toString()) }
                 }
-                p.setOnErrorListener { _, what, extra -> android.util.Log.w("VideoWallpaper", "playback error $what/$extra"); release(); true }
-                p.prepareAsync()
+                p.setOnErrorListener { _, what, extra -> fail(file, "playback error $what/$extra"); true }
                 player = p
-            }.onFailure { android.util.Log.w("VideoWallpaper", "can't play", it); p.release() }
+                playing = file
+                p.prepareAsync()
+            }.onFailure { if (player == null) p.release(); fail(file, it.toString()) }
+        }
+
+        private val failures by lazy { getSharedPreferences("video_wallpaper", MODE_PRIVATE) }
+
+        private fun givenUp(file: java.io.File) = failures.getInt(file.name, 0) >= MAX_FAILURES
+
+        /** A video that keeps failing stays a still picture; choosing a video again starts over (new file name). */
+        private fun fail(file: java.io.File, why: String) {
+            android.util.Log.w("VideoWallpaper", "can't play: $why")
+            failures.edit().putInt(file.name, failures.getInt(file.name, 0) + 1).apply()
+            release()
+            if (givenUp(file)) drawStill(file) else open()
+        }
+
+        private fun drawStill(file: java.io.File) {
+            val holder = surfaceHolder ?: return
+            runCatching {
+                val frame = VideoWallpaper.frame(file) ?: return
+                val canvas = holder.lockCanvas() ?: return
+                try {
+                    val scale = max(canvas.width.toFloat() / frame.width, canvas.height.toFloat() / frame.height)
+                    val w = frame.width * scale; val h = frame.height * scale
+                    canvas.drawBitmap(frame, null, RectF((canvas.width - w) / 2, (canvas.height - h) / 2,
+                        (canvas.width + w) / 2, (canvas.height + h) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+                } finally { holder.unlockCanvasAndPost(canvas) }
+                frame.recycle()
+            }.onFailure { android.util.Log.w("VideoWallpaper", "no still", it) }
         }
 
         private fun update() {
             val p = player ?: return
             if (!prepared) return
             val play = isVisible && power.isInteractive && !power.isPowerSaveMode
-            if (play && !p.isPlaying) p.start() else if (!play && p.isPlaying) p.pause()
+            runCatching { if (play && !p.isPlaying) p.start() else if (!play && p.isPlaying) {
+                p.pause()
+                playing?.let { failures.edit().remove(it.name).apply() } // it played fine: old hiccups don't add up
+            } }
+                .onFailure { android.util.Log.w("VideoWallpaper", "start/pause", it) }
         }
 
         private fun release() {
@@ -189,5 +229,8 @@ class VideoWallpaperService : WallpaperService() {
         }
     }
 
-    private companion object { const val COLOR_SAMPLE_PX = 128 }
+    private companion object {
+        const val COLOR_SAMPLE_PX = 128
+        const val MAX_FAILURES = 3
+    }
 }

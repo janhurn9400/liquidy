@@ -13,6 +13,10 @@
 
     <!-- App list via LauncherApps; package visibility for all launcher activities -->
     <queries>
+        <!-- Settings › Appearance › Live Wallpaper lists the installed ones -->
+        <intent>
+            <action android:name="android.service.wallpaper.WallpaperService" />
+        </intent>
         <!-- Shizuku (ADB-level rights without root for the Control Center switches) -->
         <package android:name="moe.shizuku.privileged.api" />
         <!-- Mail apps for the bug report by email -->
