@@ -1491,7 +1491,7 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
         ToggleRow(stringResource(R.string.tweaks_hide_pill), Tweaks.hideSearchPill) { Tweaks.setHideSearchPill(context, it) }
     }
     Section(stringResource(R.string.tweaks_sec_carrier), footer = stringResource(R.string.tweaks_carrier_footer)) {
-        Box(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
             if (Tweaks.carrier.isEmpty()) BasicText(stringResource(R.string.tweaks_carrier_hint), style = LABEL.copy(color = GREY))
             androidx.compose.foundation.text.BasicTextField(
                 value = Tweaks.carrier,

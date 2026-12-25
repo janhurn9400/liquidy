@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -151,7 +152,7 @@ internal fun CalculatorRow(expr: String, result: String) {
 }
 
 @Composable
-private fun rowMod(onClick: () -> Unit) = Modifier.fillMaxWidth().height(ROW_H.dp)
+private fun rowMod(onClick: () -> Unit) = Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
     .clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = SIDE.dp)
 
 @Composable

@@ -188,8 +188,9 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
             val linked = Focus.of(LockStyle.focus)
             Box(Modifier.align(Alignment.TopCenter)
                 .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2).dp)
-                .size(NcLayout.focusW.value.dp, NcLayout.focusH.value.dp)
-                .pullTap(CircleShape) { if (model.gallery.value > 0.5f) choosing = !choosing }.glassChip(CircleShape, rimTint),
+                .height(NcLayout.focusH.value.dp).widthIn(min = NcLayout.focusW.value.dp) // grows for "Do Not Disturb"
+                .pullTap(CircleShape) { if (model.gallery.value > 0.5f) choosing = !choosing }.glassChip(CircleShape, rimTint)
+                .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size(FOCUS_GLYPH.dp)) {
@@ -237,7 +238,8 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
 /** Edit view chrome on the sheet: Cancel / Done, the clock's box (→ Font & Colour), the widget box (→ Add Widgets). */
 @Composable
 fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopPt: Float, otherWidgetSlotPt: Float = widgetsTopPt,
-               /** the bottom slot's top: the clock handle may grow down to it */ lowSlotPt: Float = widgetsTopPt) {
+               /** the bottom slot's top: the clock handle may grow down to it */ lowSlotPt: Float = widgetsTopPt,
+               /** the bottom slot lies on the line of the flashlight / camera buttons */ lowBesideButtons: Boolean = false) {
     val context = LocalContext.current
     // Cancel / Done / boxes fade in where they are (M-NC-CHROME); a new face: a sideways swipe changes the variant
     val variants = LockWallpapers.variants(LockStyle.wallpaper)
@@ -285,7 +287,10 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         }
         // widget box (when empty: "+ ADD WIDGETS"; with widgets the row itself shows − badges and taps open the sheet too)
         if (LockStyle.widgets.isEmpty()) {
-            Box(Modifier.padding(horizontal = side).offset { IntOffset(0, ((widgetsTopPt + model.widgetDrag.value) * density).roundToInt()) }
+            // on the buttons' line the empty box stays between them
+            val boxSide = if (lowBesideButtons && LockStyle.widgetsLow)
+                (NcLayout.buttonX.value + NcLayout.button.value / 2 + CLOCK_WIDGET_GAP).dp else side
+            Box(Modifier.padding(horizontal = boxSide).offset { IntOffset(0, ((widgetsTopPt + model.widgetDrag.value) * density).roundToInt()) }
                 .fillMaxWidth().height(NcLayout.widgetSmall.value.dp).widgetDrag(model, widgetsTopPt, otherWidgetSlotPt)
                 .clip(RoundedCornerShape(EDIT_BOX_CORNER.dp)).background(Color.White.copy(alpha = 0.08f))
                 .border(1.5.dp, Color.White.copy(alpha = BOX_LINE), RoundedCornerShape(EDIT_BOX_CORNER.dp))
