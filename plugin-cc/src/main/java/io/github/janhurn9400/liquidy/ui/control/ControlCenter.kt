@@ -754,8 +754,9 @@ private fun Chrome(g: CcGrid, model: ControlCenterModel) {
     val by = g.buttonY - bs / 2
     val fill = Color.White.copy(alpha = DesignTokens.ccFill.value)
     Glyph(Modifier.at(PtRect(g.left - CcLayout.BUTTON_OUT, by, bs, bs)).ccGlassPress(CircleShape, fill, onTap = { model.enterEdit() }), Icons.plus, Color.White, 0.55f)
-    // power: Android's power menu (global actions)
-    Glyph(Modifier.at(PtRect(g.left + g.width - bs + CcLayout.BUTTON_OUT, by, bs, bs)).ccGlassPress(CircleShape, fill, onTap = { io.github.janhurn9400.liquidy.data.PowerMenu.show(context) }), Icons.power, Color.White, 0.6f)
+    // power: touch and hold until it vibrates [iPhone User Guide], then Android's power menu (global actions)
+    val view = androidx.compose.ui.platform.LocalView.current
+    Glyph(Modifier.at(PtRect(g.left + g.width - bs + CcLayout.BUTTON_OUT, by, bs, bs)).ccGlassPress(CircleShape, fill, onTap = {}, onLong = { io.github.janhurn9400.liquidy.data.Haptics.tick(view); io.github.janhurn9400.liquidy.data.PowerMenu.show(context) }), Icons.power, Color.White, 0.6f)
     if (!g.duo) StatusRow(Modifier.at(PtRect(g.left + 4f, DesignTokens.ccStatusY.value - 10f, g.width - 8f, 20f)))
 }
 
