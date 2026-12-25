@@ -100,6 +100,9 @@ class LockScreenActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.plugins.PluginInstaller.loadAll(this)
         val plugin = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[NcPlugin.ID] as? NcPlugin ?: run { close(); return }
         LockScreen.load(this)
+        // the service may wake this process for the lock screen alone: locked and hidden apps must be known here too
+        io.github.janhurn9400.liquidy.data.AppLocks.load(this)
+        io.github.janhurn9400.liquidy.data.AppSearch.load(this)
         lock()
         LockScreen.unlocker = { action -> unlock(action) }
         LockScreen.customise = { customise() }
@@ -177,6 +180,8 @@ class LockScreenActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent) // the screen went off again: fresh, fully down
         customising = false
+        // still in the gallery or an editor from before: those need the passcode again
+        model?.leaveEditing(this)
         LockScreen.load(this)
         lock()
         control?.takeIf { it.open }?.hide()

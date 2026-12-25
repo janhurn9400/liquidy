@@ -98,7 +98,7 @@ object Focuses {
     }
 
     private fun open(c: Context, action: String) {
-        runCatching { c.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        LockScreen.unlockThen { runCatching { c.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
     private fun rule(f: Focus) = "rule_${f.id}"

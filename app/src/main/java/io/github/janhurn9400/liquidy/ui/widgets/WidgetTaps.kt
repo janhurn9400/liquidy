@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import io.github.janhurn9400.liquidy.data.AppLocks
+import io.github.janhurn9400.liquidy.data.LockScreen
 
 /**
  * The parts of our own widgets that react to a tap. The home screen's gesture layer lies on top of the widgets, so a plain
@@ -51,9 +52,12 @@ internal fun openFromWidget(context: Context, intent: Intent) {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val start = { runCatching { context.startActivity(intent) }; Unit }
     val app = context.packageManager.resolveActivity(intent, 0)?.activityInfo
-    if (app != null && AppLocks.of(context, app.packageName, Process.myUserHandle()) != AppLocks.State.Open)
-        AppLocks.unlock(context, app.loadLabel(context.packageManager).toString(), start)
-    else start()
+    // on the Lock Screen (Today View) the passcode comes first
+    LockScreen.unlockThen {
+        if (app != null && AppLocks.of(context, app.packageName, Process.myUserHandle()) != AppLocks.State.Open)
+            AppLocks.unlock(context, app.loadLabel(context.packageManager).toString(), start)
+        else start()
+    }
 }
 
 internal fun openLink(context: Context, url: String) = openFromWidget(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))

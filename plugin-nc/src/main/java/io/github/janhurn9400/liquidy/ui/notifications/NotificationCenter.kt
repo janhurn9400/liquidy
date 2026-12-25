@@ -198,6 +198,14 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
 
     override fun openGallery() = enterGallery()
 
+    override fun leaveEditing(c: android.content.Context) {
+        if (editing || adding) before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }
+        editing = false; adding = false; pairOpen = false; sheet = null; deleteStep = 0
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f); pair.snapTo(0f); editFade.snapTo(0f)
+        }
+    }
+
     fun enterGallery() {
         actionsKey = null; replyKey = null; expanded = emptySet()
         scope.launch { gallery.animateTo(1f, Motion.ncGallery.spec()) }

@@ -1,5 +1,15 @@
 package io.github.janhurn9400.liquidy.ui.lock
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import io.github.janhurn9400.liquidy.ui.Inter
+import io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes
+import io.github.janhurn9400.liquidy.ui.widgets.widgetLabel
 import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -209,7 +219,15 @@ internal class LockToday(private val context: Context) : LockScreen.Pull {
         Box(Modifier.offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
             .size((r.width / density).dp, (r.height / density).dp)
             .clip(glassRect(DesignTokens.widgetCorner.dp))) {
-            WithWallpaperGlass(wallpaper) { IosWidget(spec.type, spec.cols, spec.rows, Modifier.fillMaxSize(), spec.config) }
+            WithWallpaperGlass(wallpaper) {
+                // locked without previews: personal widgets only say what they are, like the Lock Screen's own
+                if (LockScreen.redact && spec.type in PERSONAL) Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E)), Alignment.Center) {
+                    BasicText(widgetLabel(spec), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White))
+                } else IosWidget(spec.type, spec.cols, spec.rows, Modifier.fillMaxSize(), spec.config)
+            }
         }
     }
 }
+
+private val PERSONAL = setOf(IosWidgetTypes.CALENDAR, IosWidgetTypes.MONTH, IosWidgetTypes.REMINDERS, IosWidgetTypes.NOTES,
+    IosWidgetTypes.SCREEN_TIME, IosWidgetTypes.CONTACTS)

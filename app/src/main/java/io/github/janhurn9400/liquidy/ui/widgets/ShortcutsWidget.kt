@@ -102,7 +102,9 @@ private fun loadTiles(context: Context, count: Int): List<ShortcutTile>? {
             ?: runCatching { picture(context.packageManager.getApplicationIcon(s.`package`)) }.getOrNull())?.asImageBitmap()
         ShortcutTile((s.shortLabel ?: s.longLabel ?: "").toString(), icon) {
             val start = { runCatching { launcher.startShortcut(s, null, null) }; Unit }
-            if (AppLocks.of(context, s.`package`, me) == AppLocks.State.Open) start() else AppLocks.unlock(context, (s.shortLabel ?: "").toString(), start)
+            io.github.janhurn9400.liquidy.data.LockScreen.unlockThen {
+                if (AppLocks.of(context, s.`package`, me) == AppLocks.State.Open) start() else AppLocks.unlock(context, (s.shortLabel ?: "").toString(), start)
+            }
         }
     }
 }
