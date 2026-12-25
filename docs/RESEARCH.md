@@ -969,3 +969,15 @@ reachable. [SOURCED]
 - With notifications in the list, a drag down on them still pushes the list down (measured earlier), so Search is pulled
   from above the list, or anywhere when there is none. How the original splits these two is not documented. [ESTIMATED]
 - Android keeps pulls that start in its status bar.
+
+## Notification Center, Control Center and widgets against the iPhone User Guide (iOS 27), 2026-12-25
+
+- view-and-respond-to-notifications-iph6534c01bc and change-notification-settings-iph7c3d96bab: "Pinch the notifications
+  on the Lock Screen to change the layout" (count, stack, list). [SOURCED] Direction is not stated: fingers together for
+  more compact is a guess; the 0.75 threshold (M-NC-PINCH) is [ESTIMATED].
+- use-and-customize-control-center-iph59095ec58: the power button is touched and held until it vibrates. [SOURCED] A tap
+  no longer opens anything. The menu that follows is Android's (no slider).
+- add-edit-and-remove-widgets-iphb8f1bf206: a Smart Stack can be added from the widget gallery. [SOURCED] What a new one
+  holds (weather, calendar, reminders), its gallery glyph and its place in the list are our choice.
+- Not matched: muting an app keeps the original's notifications in Notification Center, ours are snoozed with Android and
+  come back afterwards (a listener cannot silence another app). Disconnecting Wi-Fi without turning it off is not open to apps.

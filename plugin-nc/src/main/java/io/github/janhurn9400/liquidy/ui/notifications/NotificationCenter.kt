@@ -615,6 +615,7 @@ fun NotificationCenter(
                     var horizontal = false
                     while (true) {
                         val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (pull == null && currentEvent.changes.count { it.pressed } > 1) break // two fingers: a pinch
                         val d = c.position - down.position
                         // the list takes every vertical drag, also when there is nothing in it to move
                         if (c.isConsumed && pull == null && !(model.listStill && d.y > 0 && d.y > 2 * abs(d.x))) break
@@ -653,6 +654,7 @@ fun NotificationCenter(
                         tracker.addPosition(c.uptimeMillis, c.position)
                         val d = c.position - down.position
                         endDy = d.y / density; endMs = c.uptimeMillis - down.uptimeMillis
+                        if (!taking && ev.changes.count { it.pressed } > 1) break
                         if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                             val fromBottom = down.position.y > size.height - NcLayout.edgeZone.value * density
                             if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!LockScreen.restricted && !model.listHidden && !listState.canScrollForward))) {
@@ -995,6 +997,40 @@ private fun NotificationList(
     }
     fun listShrink() = (model.listDrop.value / Motion.ncListGather.value).coerceIn(0f, 1f)
     Box(Modifier.fillMaxSize()
+        // Lock Screen: pinch the notifications to change the layout [iPhone User Guide]. The guide gives no direction:
+        // fingers together = more compact (list → stack → count) is our guess.
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var start = 0f
+                var done = false
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val fingers = ev.changes.filter { it.pressed }
+                    if (ev.changes.none { it.pressed }) break
+                    if (!LockScreen.restricted || !model.open || model.editing || model.gallery.value > 0f || nothing) continue
+                    if (fingers.size >= 2) {
+                        val apart = (fingers[0].position - fingers[1].position).getDistance()
+                        if (start == 0f) start = apart
+                        val ratio = if (start > 0f) apart / start else 1f
+                        if (!done && (ratio < Motion.ncPinch.value || ratio > 1f / Motion.ncPinch.value)) {
+                            done = true
+                            val layouts = io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.entries // list, stack, count
+                            val now = if (model.revealed) 0 else io.github.janhurn9400.liquidy.data.NotificationOptions.displayAs.ordinal
+                            val next = (now + if (ratio < 1f) 1 else -1).coerceIn(0, layouts.lastIndex)
+                            if (next != now) {
+                                model.revealed = false
+                                model.listHidden = false
+                                io.github.janhurn9400.liquidy.data.NotificationOptions.setDisplayAs(context, layouts[next])
+                                io.github.janhurn9400.liquidy.data.Haptics.tick(view)
+                            }
+                        }
+                    }
+                    // a second finger takes the touch away from cards and the list until all are up
+                    if (start > 0f) ev.changes.forEach { it.consume() }
+                }
+            }
+        }
         // long press on an empty spot (no card took the touch) → the gallery, like the original
         .pointerInput(Unit) {
             awaitEachGesture {
