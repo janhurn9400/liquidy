@@ -54,6 +54,12 @@ object LockScreen {
     /** Say that there is something, not what: on the lock screen unless Always, and without a screen lock only for Never. */
     val redact: Boolean get() = restricted && (previews == Previews.Never || secure && previews == Previews.WhenUnlocked)
 
+    /** A page of the launcher pulled in by a swipe on the Lock Screen: distance from the start and speed (pt, pt/s). */
+    interface Pull { fun pull(pt: Float); fun release(velocity: Float) }
+    /** Set by the lock screen: swipe down for Search, swipe right for Today View. */
+    var search: Pull? = null
+    var widgets: Pull? = null
+
     /** Set by the lock screen: asks Android to unlock, then runs the action. */
     var unlocker: ((() -> Unit) -> Unit)? = null
 

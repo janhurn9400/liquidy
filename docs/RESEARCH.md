@@ -948,3 +948,18 @@ Camera swipe distance (T-NC.cameraSwipe) and the delete button's look are [ESTIM
 Documented but not built: swipe right for widgets, Control Center and swipe-down Search on the Lock Screen, the Allow
 Access When Locked switches, pinching notifications to change the layout (the guide gives no direction), quick actions
 (timer, Focus) in Search.
+
+## What the Lock Screen reaches, 2026-12-25
+
+iPhone User Guide (iOS 27), access-features-from-the-lock-screen-iphcd5c65ccf: swipe right for widgets, swipe down for
+Search, swipe down from the top-right corner for Control Center, and "Allow Access When Locked" decides which of them are
+reachable. [SOURCED]
+
+- Our choice, not Apple's: Today View, Search and Control Center start switched off.
+- Search on the Lock Screen offers apps and the calculator only, and opening an app asks to unlock. Contacts, files,
+  photos, settings and shortcuts stay behind the unlock (our caution).
+- Today View on the Lock Screen draws the launcher's own widgets with their content, to look at. Android's widgets belong
+  to the Home Screen's widget host and are left out (our limit).
+- With notifications in the list, a drag down on them still pushes the list down (measured earlier), so Search is pulled
+  from above the list, or anywhere when there is none. How the original splits these two is not documented. [ESTIMATED]
+- Android keeps pulls that start in its status bar.

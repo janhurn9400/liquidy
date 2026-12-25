@@ -54,6 +54,8 @@ import kotlinx.coroutines.flow.filter
 class LockScreenActivity : ComponentActivity() {
     private var model: NcModel? = null
     private var control: CcModel? = null
+    private val search by lazy { LockSearch(this) }
+    private val today by lazy { LockToday(this) }
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
 
     /** Unlocked by fingerprint or face while we were up. */
@@ -73,11 +75,15 @@ class LockScreenActivity : ComponentActivity() {
         LockScreen.load(this)
         lock()
         LockScreen.unlocker = { action -> unlock(action) }
+        LockScreen.search = search; LockScreen.widgets = today
+        io.github.janhurn9400.liquidy.design.IconAppearance.load(this)
+        io.github.janhurn9400.liquidy.data.FontChoice.load(this)
+        io.github.janhurn9400.liquidy.data.FoldableStyle.load(this)
         // exported: USER_PRESENT comes from System UI (a protected broadcast, no app can fake it)
         registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_PRESENT), RECEIVER_EXPORTED)
         // Back closes nothing here but what was opened on top
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
-            control?.takeIf { it.visible }?.back()
+            if (!search.back() && !today.back()) control?.takeIf { it.visible }?.back()
         }
         val cc = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[CcPlugin.ID] as? CcPlugin
 
@@ -104,6 +110,8 @@ class LockScreenActivity : ComponentActivity() {
                         iconFor = { pkg, _ -> icons.getOrPut(pkg) { appIcon(pkg, d) } },
                         drawBackdrop = { drawImage(wall) }, onAddWallpaper = {})
                 }
+                today.Content(wall)
+                search.Content(wall)
                 // Control Center: pull down from the top right [iPhone User Guide], if allowed while locked. A pull that
                 // starts in the status bar itself is Android's and can't be taken over.
                 if (c != null && LockScreen.allows(LockScreen.Access.ControlCenter)) {
@@ -138,6 +146,7 @@ class LockScreenActivity : ComponentActivity() {
         LockScreen.load(this)
         lock()
         control?.takeIf { it.open }?.hide()
+        search.hide(); today.hide()
         model?.showNow()
     }
 
@@ -151,6 +160,7 @@ class LockScreenActivity : ComponentActivity() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(unlocked) }
         LockScreen.restricted = false; LockScreen.unlocker = null
+        LockScreen.search = null; LockScreen.widgets = null
         super.onDestroy()
     }
 
