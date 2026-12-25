@@ -799,7 +799,7 @@ fun NotificationCenter(
             io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
                 if (model.editing) {
                     EditChrome(model, clockBottomPt, widgetsTopPt, otherWidgetSlotPt = if (low) widgetsHighPt else widgetsLowPt,
-                        lowSlotPt = widgetsLowPt)
+                        lowSlotPt = widgetsLowPt, lowBesideButtons = besideButtons)
                     // above the edit chrome (its full-screen gestures took the touches): drag between the two places
                     LockWidgetRow(model, widgetsTopPt, otherSlotPt = if (low) widgetsHighPt else widgetsLowPt)
                 }

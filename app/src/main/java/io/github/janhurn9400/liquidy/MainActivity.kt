@@ -183,7 +183,9 @@ class MainActivity : ComponentActivity() {
             // Edit mode [MEASURED] IMG_3124 and open folder [MEASURED] IMG_3130: status bar gone
             // Own status bar (setting): Android bar permanently gone in the launcher (swiping from the top shows it briefly)
             val ownBar = io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled && !io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.active
-            val hideStatus = ownBar || homeModel.editing || homeModel.wallpaperEditorOpen || homeModel.stackEditKey != null
+            // Lock Screen gallery and editor keep Cancel / Done at the top, where the status bar would cover them
+            val hideStatus = ownBar || homeModel.editing || homeModel.wallpaperEditorOpen || homeModel.stackEditKey != null ||
+                homeModel.notifications?.customising == true
             // Folder: the status bar fades out/in in place with the folder (instead of sliding up)
             val statusFader = remember { io.github.janhurn9400.liquidy.ui.home.StatusBarFader(window.decorView) }
             LaunchedEffect(homeModel.openFolder) {

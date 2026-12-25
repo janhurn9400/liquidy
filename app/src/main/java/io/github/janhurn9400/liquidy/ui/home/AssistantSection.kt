@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -71,7 +72,7 @@ internal fun AssistantSection() {
             SearchSource.SearXng to R.string.assistant_web_searx)
         names.forEach { (source, label) ->
             Divider()
-            Row(Modifier.fillMaxWidth().height(ROW_H.dp)
+            Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
                 .clickable(remember { MutableInteractionSource() }, null) { AssistantSettings.setSearch(context, source) }
                 .padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(stringResource(label), Modifier.weight(1f), style = LABEL)
@@ -103,7 +104,7 @@ private fun PollDownloads() {
 
 @Composable
 private fun TextRow(value: String, hint: String, secret: Boolean, onChange: (String) -> Unit) {
-    Box(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
         if (value.isEmpty()) BasicText(hint, style = LABEL.copy(color = GREY))
         BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = LABEL,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
