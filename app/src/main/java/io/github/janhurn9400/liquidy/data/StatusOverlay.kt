@@ -164,6 +164,14 @@ object StatusOverlay {
     /** Phone style: no pull zones over Android's lock screen — its notifications must stay behind the lock. */
     private var locked by mutableStateOf(false)
     val screenLocked: Boolean get() = locked
+
+    /** The Lock Screen's gallery or editor is up after an unlock: its top buttons must not lie under a pull zone. */
+    private var lockEditing = false
+    fun setLockEditing(on: Boolean) {
+        if (lockEditing == on) return
+        lockEditing = on
+        host?.let { update(it) }
+    }
     private fun keyguardLocked(c: Context) = c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
     private val lockReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, i: android.content.Intent) {
@@ -316,7 +324,7 @@ object StatusOverlay {
         // the settings preview only counts while Liquidy itself is in front (the page stays composed in the background)
         val preview = previewing && home && !phone
         androidIcons(active() && !phone && (home || shownHere))
-        val usable = !phone || (!locked && roomy(s))
+        val usable = !phone || (!locked && !lockEditing && roomy(s))
         val inApp = !home && pkg != null && pkg != "android" && shownHere
         val show = active() && usable && !shadeOpen && (preview || inApp || (phone && home))
         if (show) { show(s); main.removeCallbacks(sampler); if (!phone) main.postDelayed(sampler, L.SAMPLE_DELAY_MS) } else hide()

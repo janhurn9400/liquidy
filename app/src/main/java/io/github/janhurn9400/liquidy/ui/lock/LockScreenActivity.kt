@@ -76,6 +76,14 @@ class LockScreenActivity : ComponentActivity() {
         })
     }
 
+    private fun editorBars(editing: Boolean) {
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (editing) bars.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        else bars.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        StatusOverlay.setLockEditing(editing)
+    }
+
     override fun onStop() {
         super.onStop()
         // left for somewhere else while changing it (Home): don't stay behind over the next lock
@@ -103,7 +111,10 @@ class LockScreenActivity : ComponentActivity() {
         registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_PRESENT), RECEIVER_EXPORTED)
         // Back closes nothing here but what was opened on top
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
-            if (!search.back() && !today.back()) control?.takeIf { it.visible }?.back()
+            // gallery or editor first: its own Back steps out one layer at a time
+            val editor = model?.takeIf { it.customising }
+            if (editor != null) editor.back(this)
+            else if (!search.back() && !today.back()) control?.takeIf { it.visible }?.back()
         }
         val cc = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[CcPlugin.ID] as? CcPlugin
 
@@ -152,6 +163,8 @@ class LockScreenActivity : ComponentActivity() {
                         })
                     if (c.visible) c.Content(d, w.toFloat(), h.toFloat(), drawBackdrop = { drawImage(wall) })
                 }
+                // gallery and editor put Cancel / Done at the top: the status bar makes way, like on the original
+                LaunchedEffect(m) { snapshotFlow { m.customising }.collect { editorBars(it) } }
                 LaunchedEffect(m) {
                     m.showNow()
                     // swiped away: unlock (and come back down if the PIN screen is cancelled)
@@ -181,6 +194,7 @@ class LockScreenActivity : ComponentActivity() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(unlocked) }
         LockScreen.restricted = false; LockScreen.unlocker = null; LockScreen.customise = null
+        StatusOverlay.setLockEditing(false)
         LockScreen.search = null; LockScreen.widgets = null
         super.onDestroy()
     }
