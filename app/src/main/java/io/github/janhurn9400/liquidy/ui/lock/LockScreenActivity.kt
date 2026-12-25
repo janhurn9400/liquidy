@@ -60,7 +60,26 @@ class LockScreenActivity : ComponentActivity() {
 
     /** Unlocked by fingerprint or face while we were up. */
     private val unlocked = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = close()
+        override fun onReceive(c: Context, i: Intent) { if (!customising) close() }
+    }
+    /** Unlocked from here to change the Lock Screen: it stays up for that. */
+    private var customising = false
+
+    private fun customise() {
+        customising = true
+        keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() { LockScreen.restricted = false; model?.openGallery() }
+            override fun onDismissCancelled() { customising = false; model?.showNow() }
+            override fun onDismissError() {
+                if (keyguard.isKeyguardLocked) { customising = false; model?.showNow() } else { LockScreen.restricted = false; model?.openGallery() }
+            }
+        })
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // left for somewhere else while changing it (Home): don't stay behind over the next lock
+        if (customising && !keyguard.isKeyguardLocked) close()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,6 +94,7 @@ class LockScreenActivity : ComponentActivity() {
         LockScreen.load(this)
         lock()
         LockScreen.unlocker = { action -> unlock(action) }
+        LockScreen.customise = { customise() }
         LockScreen.search = search; LockScreen.widgets = today
         io.github.janhurn9400.liquidy.design.IconAppearance.load(this)
         io.github.janhurn9400.liquidy.data.FontChoice.load(this)
@@ -143,6 +163,7 @@ class LockScreenActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent) // the screen went off again: fresh, fully down
+        customising = false
         LockScreen.load(this)
         lock()
         control?.takeIf { it.open }?.hide()
@@ -154,12 +175,12 @@ class LockScreenActivity : ComponentActivity() {
         super.onResume()
         NotificationStore.ensureBound(this)
         // woken within Android's "lock after" delay: there is no lock screen to stand in front of
-        if (!keyguard.isKeyguardLocked && getSystemService(PowerManager::class.java).isInteractive) close()
+        if (!customising && !keyguard.isKeyguardLocked && getSystemService(PowerManager::class.java).isInteractive) close()
     }
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(unlocked) }
-        LockScreen.restricted = false; LockScreen.unlocker = null
+        LockScreen.restricted = false; LockScreen.unlocker = null; LockScreen.customise = null
         LockScreen.search = null; LockScreen.widgets = null
         super.onDestroy()
     }

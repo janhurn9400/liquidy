@@ -196,6 +196,8 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     var sheet by mutableStateOf<String?>(null)
     private var before: io.github.janhurn9400.liquidy.data.LockStyle.Snapshot? = null
 
+    override fun openGallery() = enterGallery()
+
     fun enterGallery() {
         actionsKey = null; replyKey = null; expanded = emptySet()
         scope.launch { gallery.animateTo(1f, Motion.ncGallery.spec()) }
@@ -1006,9 +1008,10 @@ private fun NotificationList(
                     }
                     @Suppress("UNREACHABLE_CODE") false
                 } == null
-                if (longPress && model.gallery.value == 0f && !model.dragging && !LockScreen.restricted) {
+                if (longPress && model.gallery.value == 0f && !model.dragging) {
                     io.github.janhurn9400.liquidy.data.Haptics.tick(view)
-                    model.enterGallery()
+                    // locked: asks for the passcode first, then the gallery (iPhone User Guide, "Create a custom iPhone Lock Screen")
+                    if (LockScreen.restricted) LockScreen.customise?.invoke() else model.enterGallery()
                 }
             }
         }

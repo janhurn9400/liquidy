@@ -63,6 +63,9 @@ object LockScreen {
     /** Set by the lock screen: asks Android to unlock, then runs the action. */
     var unlocker: ((() -> Unit) -> Unit)? = null
 
+    /** Set by the lock screen: asks Android to unlock and then stays up with the gallery open. */
+    var customise: (() -> Unit)? = null
+
     fun unlockThen(action: () -> Unit) {
         val u = unlocker
         if (!restricted || u == null) action() else u(action)
