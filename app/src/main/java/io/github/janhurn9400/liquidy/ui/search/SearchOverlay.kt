@@ -102,6 +102,10 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
         }
         val colMod = if (columnWidth != null) Modifier.align(if (columnStart) Alignment.TopStart else Alignment.TopCenter).width(columnWidth) else Modifier
         val showResults = model.query.isNotBlank()
+        if (showResults && model.appsOnly) {
+            LockedResults(model, colMod, ::launch)
+            return@Box
+        }
         if (showResults) {
             // Global search: apps, calculator, contacts, web suggestions as scrollable sections above the search field
             UniversalResults(model, colMod, columnWidth == null, ::launch)
@@ -114,7 +118,7 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
 
         // shortcuts and recent searches, below the card (or in its place)
         val cardRows = if (rows == 0 || items.isEmpty()) 0 else if (items.size > COLUMNS) 2 else 1
-        BeforeSearching(model, colMod.then(if (columnWidth == null) Modifier.fillMaxWidth() else Modifier)
+        if (!model.appsOnly) BeforeSearching(model, colMod.then(if (columnWidth == null) Modifier.fillMaxWidth() else Modifier)
             .padding(horizontal = DesignTokens.searchCardSide.dp)
             .padding(top = DesignTokens.searchCardTop.dp + DesignTokens.searchCardHeight.dp * cardRows + if (cardRows > 0) DesignTokens.searchCardSide.dp else 0.dp)
             .then(blockLayer), maxRows = if (cardRows > 1) 2 else 4)
@@ -139,7 +143,7 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
                 style = headerStyle(),
                 modifier = Modifier.weight(1f),
             )
-            BasicText(stringResource(if (more) R.string.show_less else R.string.show_more), style = headerStyle(),
+            if (!model.appsOnly) BasicText(stringResource(if (more) R.string.show_less else R.string.show_more), style = headerStyle(),
                 modifier = Modifier.clickable(noRipple, null) { io.github.janhurn9400.liquidy.data.AppSearch.setSuggestionRows(context, if (more) 1 else 2) })
         }
 
@@ -176,6 +180,28 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
 }
 
 private const val COLUMNS = 4 // IMG_3131: 4 suggestions per row
+
+/** Typing on the Lock Screen: matching apps and a calculation, nothing that shows or does something private. */
+@Composable
+private fun LockedResults(model: SearchHost, colMod: Modifier, launch: (AppEntry, Rect) -> Unit) {
+    val q = model.query
+    val apps = model.searchResults(COLUMNS)
+    val calc = remember(q) { io.github.janhurn9400.liquidy.data.UniversalSearch.calculate(q) }
+    Column(colMod.fillMaxWidth().padding(top = RESULTS_TOP.dp)) {
+        if (apps.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.search_apps))
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                apps.forEach { app -> SearchAppCell(app) { b -> launch(app, b) } }
+                repeat(COLUMNS - apps.size) { Spacer(Modifier.width(DesignTokens.labelWidth.dp)) }
+            }
+        }
+        if (calc != null) {
+            SectionHeader(stringResource(R.string.search_calculator))
+            CalculatorRow(q, calc)
+        }
+    }
+}
 
 /** Results view while typing [iPhone 10-11 17:10]: apps, calculator, contacts, settings, photos, files, suggestions (web). */
 @Composable

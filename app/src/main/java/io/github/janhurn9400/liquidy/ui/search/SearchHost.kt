@@ -23,6 +23,8 @@ interface SearchHost {
     val searchableApps: Collection<AppEntry>
     /** Shown by an activity (which can ask for permissions). */
     val inActivity: Boolean
+    /** On the Lock Screen: apps and the calculator only, nothing from contacts, files or other apps. */
+    val appsOnly: Boolean get() = false
     /** Hands the question to the assistant on the phone; false where its answer cannot be shown (over another app). */
     fun askOnPhone(c: Context, question: String): Boolean = false
     /** The host is showing "Search or Ask". */
@@ -33,6 +35,10 @@ interface SearchHost {
 internal fun submitSearch(c: Context, host: SearchHost, onLaunch: (AppEntry, Rect) -> Unit) {
     val q = host.query
     if (q.isBlank()) { host.closeSearch(); return }
+    if (host.appsOnly) {
+        host.searchResults(1).firstOrNull()?.takeIf { it.label.startsWith(q.trim(), ignoreCase = true) }?.let { onLaunch(it, Rect.Zero) }
+        return
+    }
     AppSearch.remember(c, q)
     val assistant = AppSearch.current(c)
     val app = host.searchResults(1).firstOrNull()?.takeIf { it.label.startsWith(q.trim(), ignoreCase = true) }

@@ -185,6 +185,8 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     /** Edit view: the widget row dragged up / down (pt) between its two places. */
     val widgetDrag = Animatable(0f)
     var listHidden by mutableStateOf(false)
+    /** The list is empty or a closed pile: a drag down on it scrolls nothing and may pull Search in. */
+    var listStill = false
     /** Display As Stack / Count: the pile has been tapped open. */
     var revealed by mutableStateOf(false)
     /** The Customise view (Cancel / Done, boxes around clock and widgets). */
@@ -599,21 +601,36 @@ fun NotificationCenter(
     Box(
         Modifier
             .fillMaxSize()
-            // Lock Screen: swipe left opens the camera [iPhone User Guide]. Cards and widgets that take the drag keep it.
+            // Lock Screen: swipe left opens the camera, down Search, right Today View [iPhone User Guide]. Cards and widgets
+            // that take the drag keep it, and so does a list that can be pushed down.
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!LockScreen.restricted || down.isConsumed || model.editing || model.gallery.value > 0f) return@awaitEachGesture
+                    val tracker = VelocityTracker()
+                    tracker.addPosition(down.uptimeMillis, down.position)
+                    var pull: LockScreen.Pull? = null
+                    var horizontal = false
                     while (true) {
                         val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (c.isConsumed || !c.pressed) break
                         val d = c.position - down.position
-                        if (-d.x > NcLayout.cameraSwipe.value * density && -d.x > 2 * abs(d.y)) {
-                            c.consume()
-                            LockControls.secureCamera(context)
-                            break
+                        // the list takes every vertical drag, also when there is nothing in it to move
+                        if (c.isConsumed && pull == null && !(model.listStill && d.y > 0 && d.y > 2 * abs(d.x))) break
+                        tracker.addPosition(c.uptimeMillis, c.position)
+                        if (pull == null) {
+                            if (-d.x > NcLayout.cameraSwipe.value * density && -d.x > 2 * abs(d.y)) {
+                                c.consume()
+                                LockControls.secureCamera(context)
+                                break
+                            }
+                            val slop = viewConfiguration.touchSlop
+                            if (d.y > slop && d.y > 2 * abs(d.x)) pull = LockScreen.search
+                            else if (d.x > slop && d.x > 2 * abs(d.y)) { pull = LockScreen.widgets; horizontal = true }
                         }
+                        pull?.let { c.consume(); it.pull((if (horizontal) d.x else d.y).coerceAtLeast(0f) / density) }
+                        if (!c.pressed) break
                     }
+                    pull?.let { val v = tracker.calculateVelocity(); it.release((if (horizontal) v.x else v.y) / density) }
                 }
             }
             // swipe up from the bottom (or anywhere once the list can't scroll further) takes the sheet away with the finger
@@ -751,7 +768,7 @@ fun NotificationCenter(
             // the subject of the photo, exactly where the wallpaper has it, over the clock and under everything else
             subject?.let { cut -> SpatialSubject(cut, model.open, density, { -(p() - 1f) * sheetH }, sheetCover) }
             // under the clock the widgets scroll away with it; at the bottom they stay put
-            if (!model.editing) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
+            if (!model.editing && LockScreen.allows(LockScreen.Access.Widgets)) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalCardsOverLive provides !model.covered) {
                     NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt, clockStretchPx)
@@ -940,10 +957,15 @@ private fun NotificationList(
     val view = androidx.compose.ui.platform.LocalView.current
     val all = NotificationStore.items
     val redact = LockScreen.redact
-    val items = if (!LockScreen.restricted) all else remember(all, redact) { NotificationStore.forLockScreen(context, all) }
+    val earlier = LockScreen.allows(LockScreen.Access.NotificationCenter)
+    val items = if (!LockScreen.restricted) all else remember(all, redact, earlier, LockScreen.lockedSince) {
+        NotificationStore.forLockScreen(context, if (earlier) all else NotificationStore.since(all, LockScreen.lockedSince))
+    }
     // Now Playing and other Live Activities stand above the notifications (locked without previews: music and timers only)
-    val live = LiveActivities.onLockScreen.filter { !redact || it.kind == LiveActivities.Kind.Music || it.kind == LiveActivities.Kind.Timer }
+    val live = if (!LockScreen.allows(LockScreen.Access.LiveActivities)) emptyList()
+        else LiveActivities.onLockScreen.filter { !redact || it.kind == LiveActivities.Kind.Music || it.kind == LiveActivities.Kind.Timer }
     val nothing = items.isEmpty() && live.isEmpty()
+    androidx.compose.runtime.SideEffect { model.listStill = nothing || piled(model) }
     val stacks = remember(items) { items.groupBy { it.stackKey } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // nothing left: no hidden list to bring back

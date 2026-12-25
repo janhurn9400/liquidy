@@ -1,5 +1,19 @@
 package io.github.janhurn9400.liquidy.ui.lock
 
+import io.github.janhurn9400.liquidy.plugins.CcPlugin
+import io.github.janhurn9400.liquidy.plugins.CcModel
+import io.github.janhurn9400.liquidy.design.StatusOverlayLayout
+import io.github.janhurn9400.liquidy.design.DesignTokens
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -39,6 +53,9 @@ import kotlinx.coroutines.flow.filter
  */
 class LockScreenActivity : ComponentActivity() {
     private var model: NcModel? = null
+    private var control: CcModel? = null
+    private val search by lazy { LockSearch(this) }
+    private val today by lazy { LockToday(this) }
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
 
     /** Unlocked by fingerprint or face while we were up. */
@@ -58,10 +75,17 @@ class LockScreenActivity : ComponentActivity() {
         LockScreen.load(this)
         lock()
         LockScreen.unlocker = { action -> unlock(action) }
+        LockScreen.search = search; LockScreen.widgets = today
+        io.github.janhurn9400.liquidy.design.IconAppearance.load(this)
+        io.github.janhurn9400.liquidy.data.FontChoice.load(this)
+        io.github.janhurn9400.liquidy.data.FoldableStyle.load(this)
         // exported: USER_PRESENT comes from System UI (a protected broadcast, no app can fake it)
         registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_PRESENT), RECEIVER_EXPORTED)
-        // Back closes nothing here
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {}
+        // Back closes nothing here but what was opened on top
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
+            if (!search.back() && !today.back()) control?.takeIf { it.visible }?.back()
+        }
+        val cc = io.github.janhurn9400.liquidy.plugin.Plugins.loaded[CcPlugin.ID] as? CcPlugin
 
         val icons = HashMap<String, ImageBitmap?>()
         setContent {
@@ -75,10 +99,39 @@ class LockScreenActivity : ComponentActivity() {
                 }
                 val scope = rememberCoroutineScope()
                 val m = remember { plugin.createModel(scope, {}, {}).also { model = it } }
-                Box(Modifier.fillMaxSize().drawBehind { drawImage(wall) })
-                m.Content(d, w.toFloat(), h.toFloat(), wall,
-                    iconFor = { pkg, _ -> icons.getOrPut(pkg) { appIcon(pkg, d) } },
-                    drawBackdrop = { drawImage(wall) }, onAddWallpaper = {})
+                val c = remember { cc?.createModel(scope).also { control = it } }
+                // the Lock Screen blurs behind an open Control Center like the Home Screen does
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    val r = (c?.shown ?: 0f).coerceIn(0f, 1f) * DesignTokens.ccBlur.value * d
+                    renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
+                }) {
+                    Box(Modifier.fillMaxSize().drawBehind { drawImage(wall) })
+                    m.Content(d, w.toFloat(), h.toFloat(), wall,
+                        iconFor = { pkg, _ -> icons.getOrPut(pkg) { appIcon(pkg, d) } },
+                        drawBackdrop = { drawImage(wall) }, onAddWallpaper = {})
+                }
+                today.Content(wall)
+                search.Content(wall)
+                // Control Center: pull down from the top right [iPhone User Guide], if allowed while locked. A pull that
+                // starts in the status bar itself is Android's and can't be taken over.
+                if (c != null && LockScreen.allows(LockScreen.Access.ControlCenter)) {
+                    Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(StatusOverlayLayout.PHONE_ZONE_SHARE)
+                        .height(CC_ZONE_PT.dp).pointerInput(c) {
+                            var pulled = 0f
+                            val tracker = VelocityTracker()
+                            detectVerticalDragGestures(
+                                onDragStart = { pulled = 0f; tracker.resetTracking() },
+                                onDragEnd = { c.release(tracker.calculateVelocity().y / d) },
+                                onDragCancel = { c.release(0f) },
+                            ) { change, dy ->
+                                change.consume()
+                                pulled += dy
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                c.pull((pulled / d).coerceAtLeast(0f), h / d)
+                            }
+                        })
+                    if (c.visible) c.Content(d, w.toFloat(), h.toFloat(), drawBackdrop = { drawImage(wall) })
+                }
                 LaunchedEffect(m) {
                     m.showNow()
                     // swiped away: unlock (and come back down if the PIN screen is cancelled)
@@ -92,6 +145,8 @@ class LockScreenActivity : ComponentActivity() {
         super.onNewIntent(intent) // the screen went off again: fresh, fully down
         LockScreen.load(this)
         lock()
+        control?.takeIf { it.open }?.hide()
+        search.hide(); today.hide()
         model?.showNow()
     }
 
@@ -105,10 +160,13 @@ class LockScreenActivity : ComponentActivity() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(unlocked) }
         LockScreen.restricted = false; LockScreen.unlocker = null
+        LockScreen.search = null; LockScreen.widgets = null
         super.onDestroy()
     }
 
     private fun lock() {
+        // still up from before (screen off and on again): what was new stays new
+        if (!LockScreen.restricted) LockScreen.lockedSince = System.currentTimeMillis()
         LockScreen.secure = keyguard.isDeviceSecure
         LockScreen.restricted = true
     }
@@ -138,5 +196,9 @@ class LockScreenActivity : ComponentActivity() {
         packageManager.getApplicationIcon(pkg).toBitmap(size, size).asImageBitmap()
     }.getOrNull()
 
-    private companion object { const val ICON_PT = 40f }
+    private companion object {
+        const val ICON_PT = 40f
+        /** How far down from the top a pull for the Control Center may start: below Android's status bar. */
+        const val CC_ZONE_PT = 90
+    }
 }

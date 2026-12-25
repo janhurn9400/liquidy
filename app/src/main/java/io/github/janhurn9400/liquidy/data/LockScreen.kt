@@ -20,6 +20,29 @@ object LockScreen {
     /** The original's "Show Previews" choices; [WhenUnlocked] is the default here. */
     enum class Previews { Always, WhenUnlocked, Never }
 
+    /**
+     * The original's "Allow Access When Locked". What Liquidy already showed on the lock screen starts on; the two that
+     * would newly make things reachable while locked start off.
+     */
+    enum class Access(val onByDefault: Boolean) {
+        TodayAndSearch(false), NotificationCenter(true), ControlCenter(false), Widgets(true), LiveActivities(true)
+    }
+
+    private var allowed by mutableStateOf(Access.entries.filter { it.onByDefault }.toSet())
+
+    fun switchedOn(a: Access) = a in allowed
+
+    /** May [a] be reached right now? Always when not on the lock screen or without a screen lock. */
+    fun allows(a: Access) = !restricted || !secure || a in allowed
+
+    /** Wall-clock time the lock screen came up: what arrives from then on is new, everything older is "earlier". */
+    var lockedSince = 0L
+
+    fun setAccess(c: Context, a: Access, on: Boolean) {
+        allowed = if (on) allowed + a else allowed - a
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("access" + a.name, on).apply()
+    }
+
     /** Whether notification texts and personal widgets show on the lock screen. */
     var previews by mutableStateOf(Previews.WhenUnlocked)
         private set
@@ -31,6 +54,12 @@ object LockScreen {
     /** Say that there is something, not what: on the lock screen unless Always, and without a screen lock only for Never. */
     val redact: Boolean get() = restricted && (previews == Previews.Never || secure && previews == Previews.WhenUnlocked)
 
+    /** A page of the launcher pulled in by a swipe on the Lock Screen: distance from the start and speed (pt, pt/s). */
+    interface Pull { fun pull(pt: Float); fun release(velocity: Float) }
+    /** Set by the lock screen: swipe down for Search, swipe right for Today View. */
+    var search: Pull? = null
+    var widgets: Pull? = null
+
     /** Set by the lock screen: asks Android to unlock, then runs the action. */
     var unlocker: ((() -> Unit) -> Unit)? = null
 
@@ -41,7 +70,8 @@ object LockScreen {
 
     fun load(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        enabled = p.getBoolean("on", false); // "previews" was an on / off switch before
+        enabled = p.getBoolean("on", false)
+        allowed = Access.entries.filter { p.getBoolean("access" + it.name, it.onByDefault) }.toSet(); // "previews" was an on / off switch before
         previews = Previews.entries.firstOrNull { it.name == p.getString("showPreviews", null) }
             ?: if (p.getBoolean("previews", false)) Previews.Always else Previews.WhenUnlocked
     }

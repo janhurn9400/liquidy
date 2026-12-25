@@ -327,7 +327,8 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
     val galleryAmount = Animatable(0f)
 
     fun enterEdit() {
-        if (editing) return
+        // nothing is rearranged or added while the phone is locked
+        if (editing || io.github.janhurn9400.liquidy.data.LockScreen.restricted) return
         if (expanded != null) collapse()
         editing = true
         scope.launch { edit.animateTo(1f, Motion.ccEdit.spec()) }
@@ -878,8 +879,11 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
             else {
                 val t = remember(id) { io.github.janhurn9400.liquidy.data.QsTiles.find(context, id) }
                 if (t != null) ControlModule(full, g, CcIcon.Bitmap(t.icon), t.label, false, Color.Black) {
-                    if (!io.github.janhurn9400.liquidy.data.QsTiles.click(t))
-                        android.widget.Toast.makeText(context, R.string.cc_no_root, android.widget.Toast.LENGTH_SHORT).show()
+                    // another app's tile can do anything: unlock first
+                    io.github.janhurn9400.liquidy.data.LockScreen.unlockThen {
+                        if (!io.github.janhurn9400.liquidy.data.QsTiles.click(t))
+                            android.widget.Toast.makeText(context, R.string.cc_no_root, android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
@@ -1747,7 +1751,7 @@ private fun ChevronUpDown(m: Modifier, color: Color) = Canvas(m) {
 }
 
 private fun launch(context: Context, intent: Intent) {
-    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    io.github.janhurn9400.liquidy.data.LockScreen.unlockThen { runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }
 
 /** Translucent module glass: light veil, hairline and the object light rim (the blurred home screen shows through). */

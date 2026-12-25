@@ -441,6 +441,21 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                             }
                         }
                     }
+                if (io.github.janhurn9400.liquidy.data.LockScreen.enabled &&
+                    io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.NcPlugin.ID))
+                    Section(stringResource(R.string.settings_sec_lock_access), footer = stringResource(R.string.settings_lock_access_footer)) {
+                        val lock = io.github.janhurn9400.liquidy.data.LockScreen
+                        listOf(
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.TodayAndSearch to R.string.settings_access_today,
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.NotificationCenter to R.string.settings_access_nc,
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.ControlCenter to R.string.settings_access_cc,
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.Widgets to R.string.settings_access_widgets,
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.LiveActivities to R.string.settings_access_live,
+                        ).forEachIndexed { i, (access, label) ->
+                            if (i > 0) Divider()
+                            ToggleRow(stringResource(label), lock.switchedOn(access)) { lock.setAccess(context, access, it) }
+                        }
+                    }
             }
             Category.HomeScreen -> {
                 if (FoldableStyle.supportsDuo(context)) Section(stringResource(R.string.settings_sec_layout), footer = stringResource(R.string.settings_duo_footer)) {

@@ -196,7 +196,10 @@ object SearchOverApps {
     }
 
     // ── Page ─────────────────────────────────────────────────────────────────────
-    private class State(val c: Context) : SearchHost {
+    internal class State(val c: Context, override val appsOnly: Boolean = false,
+                         private val onClosed: () -> Unit, private val onLaunch: (State, AppEntry) -> Unit) : SearchHost {
+        fun closed() = onClosed()
+        fun open(app: AppEntry) = onLaunch(this, app)
         override var query by mutableStateOf("")
         override var searchOpen by mutableStateOf(false)
         var closing by mutableStateOf(false)
@@ -253,7 +256,7 @@ object SearchOverApps {
     private fun show() {
         val s = host ?: return
         val wm = s.getSystemService(WindowManager::class.java)
-        val st = State(s).also { state = it }
+        val st = State(s, onClosed = ::remove, onLaunch = ::launch).also { state = it }
         ScreenBackdrop.capture(s) { st.backdrop = it }
         if (AppRepository.latest == null) st.searchRepository.reload()
         val o = OverlayOwner().also { owner = it; it.start() }
@@ -290,7 +293,7 @@ object SearchOverApps {
     }
 
     @Composable
-    private fun Page(st: State) {
+    internal fun Page(st: State) {
         val density = LocalDensity.current
         val focus = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
@@ -303,7 +306,7 @@ object SearchOverApps {
                 st.closing -> {
                     keyboard?.hide()
                     if (!st.instant) { if (!st.shownOnce()) st.shown.snapTo(1f); st.shown.animateTo(0f, Motion.searchClose.spec()) }
-                    remove()
+                    st.closed()
                 }
                 st.searchOpen -> {
                     st.offset.snapTo(st.atRelease + Motion.searchBlockBase.value)
@@ -326,7 +329,7 @@ object SearchOverApps {
                 renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
             }.drawBehind { st.backdrop?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt())) } })
             Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = DesignTokens.searchDimMax.value * st.backdropAmount())) })
-            SearchOverlay(st, { app, _ -> launch(st, app) })
+            SearchOverlay(st, { app, _ -> st.open(app) })
             Field(st, focus)
         }
     }
@@ -345,11 +348,11 @@ object SearchOverApps {
                     Spacer(Modifier.width(DesignTokens.searchFieldIconGap.dp))
                     val style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.searchFieldFontSize.value.sp, color = DesignTokens.searchTextColor)
                     Box(Modifier.weight(1f)) {
-                        if (st.query.isEmpty()) BasicText(searchPlaceholder(), style = style.copy(color = DesignTokens.searchPlaceholderColor), maxLines = 1)
+                        if (st.query.isEmpty()) BasicText(if (st.appsOnly) androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.search) else searchPlaceholder(), style = style.copy(color = DesignTokens.searchPlaceholderColor), maxLines = 1)
                         BasicTextField(st.query, { st.query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, textStyle = style,
                             cursorBrush = SolidColor(Color.White),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { submitSearch(st.c, st) { app, _ -> launch(st, app) } }))
+                            keyboardActions = KeyboardActions(onSearch = { submitSearch(st.c, st) { app, _ -> st.open(app) } }))
                     }
                 }
             }
