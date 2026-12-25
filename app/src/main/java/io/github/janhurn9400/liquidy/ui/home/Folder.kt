@@ -103,9 +103,9 @@ fun FolderIconView(
                 // Read the jiggle → glass redraws every frame (background stays still)
                 jiggleValues(jiggle(), clockSeconds(), phases, density)
             }.drawWithContent {
-                // Light rim top/bottom like every app icon (T-OBJ-RIM) — the folder is an icon too
+                // Glass edge like every app icon (T-ICON-GLASS) — the folder is an icon too
                 drawContent()
-                io.github.janhurn9400.liquidy.glass.drawObjectRim(this, io.github.janhurn9400.liquidy.design.ContinuousRoundedShape(DesignTokens.iconCorner.dp))
+                with(io.github.janhurn9400.liquidy.glass.IconGlass) { drawSheen() }
             }) {
                 io.github.janhurn9400.liquidy.glass.LiquidGlass(
                     shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.iconCorner.dp),
@@ -139,6 +139,7 @@ private fun MiniGrid(apps: List<AppEntry?>) {
                 )
                 .size(mini),
             shape = miniShape,
+            glass = false,
         )
     }
 }
@@ -264,18 +265,20 @@ fun FolderOverlay(
 ) {
     val folder = model.folderFor(open.id) ?: return
     val panel = geo.panel
-    val apps = folder.apps.mapNotNull { model.apps[it] }
+    val apps = folder.apps.mapNotNull { model.tiles[it] }
 
     // Edit mode: title as a glass capsule with text field + clear button (rename) [video 1, 4.1 s]
     if (model.editing) FolderNameField(model, open, geo, density, folder.name)
     // Title: large, bold, white, left-aligned above the panel; fades in with progress
     else Layout(
         content = {
-            BasicText(
-                folder.name,
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = DesignTokens.folderTitleSize.value.sp, color = Color.White),
-                maxLines = 1,
-            )
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                BasicText(
+                    folder.name,
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = DesignTokens.folderTitleSize.value.sp, color = Color.White),
+                    maxLines = 1,
+                )
+            }
         },
         modifier = Modifier.graphicsLayer { alpha = open.progress.value.coerceIn(0f, 1f) },
     ) { m, c ->
@@ -367,7 +370,12 @@ fun FolderOverlay(
 
     // Icons: scaled out of the folder icon (M-FOLDER, progress 0…1)
     // Folder pages: icons are clipped at the panel edge [MEASURED user iPhone 10-14, 17 s]
-    Box(Modifier.atRect().graphicsLayer { alpha = model.folderVisible(open); clip = true }) {
+    Box(Modifier.atRect().graphicsLayer {
+        // moving into or out of a folder inside: the new content grows in
+        val s = open.swap.value
+        alpha = model.folderVisible(open) * s.coerceIn(0f, 1f); clip = true
+        scaleX = DesignTokens.SUBFOLDER_FROM + (1f - DesignTokens.SUBFOLDER_FROM) * s; scaleY = scaleX
+    }) {
         // Page dots at the bottom of the panel: one page per 9 apps, in edit mode one more empty page (iOS) [video 1, 4.1 s]
         val perPage = DesignTokens.FOLDER_COLUMNS * DesignTokens.FOLDER_ROWS
         val pageCount = (apps.size + perPage - 1) / perPage + (if (model.editing) 1 else 0)
@@ -384,7 +392,7 @@ fun FolderOverlay(
         val iconPx = DesignTokens.iconSize.value * density
         // Reordering: order without the dragged icon, a gap at its insertion slot — the others make way
         val fd = model.folderDrag
-        val order = folder.apps.filter { model.apps[it] != null }.let { keys ->
+        val order = folder.apps.filter { model.tiles[it] != null }.let { keys ->
             if (fd == null || fd.hoverIndex < 0) keys else (keys - fd.key).toMutableList().apply { add(fd.hoverIndex.coerceIn(0, size), fd.key) }
         }
         apps.forEachIndexed { i0, app -> androidx.compose.runtime.key(app.key) {
@@ -407,7 +415,7 @@ fun FolderOverlay(
                 jiggle = { model.jiggleAmount.value },
                 clockSeconds = clockSeconds, // the same clock as the home screen — otherwise the icons just stand still at an angle
                 badgeScale = { model.badgeScale.value },
-                showBadge = model.editing || model.badgeScale.value > 0f, // editing: minus like on the home screen
+                showBadge = !isFolder(app.key) && (model.editing || model.badgeScale.value > 0f), // editing: minus like on the home screen
                 badgeOnGlass = true, // frosted glass from what lies behind the folder
                 labelAlpha = { (open.progress.value / LABEL_FADE_UNTIL).coerceIn(0f, 1f) }, // mini icons have no names
                 modifier = Modifier
@@ -436,7 +444,7 @@ fun FolderOverlay(
 @Composable
 fun FolderDragCopy(model: HomeModel, density: Float, wallpaper: ImageBitmap) {
     val fd = model.folderDrag ?: return
-    val app = model.apps[fd.key] ?: return
+    val app = model.tiles[fd.key] ?: return
     val lift = androidx.compose.runtime.remember(fd) { Animatable(1f) }
     androidx.compose.runtime.LaunchedEffect(fd) { lift.animateTo(DesignTokens.dragScale.value, Motion.dragLift.spec()) }
     // Released: fly from the finger position into the slot (M-DROP), the lift goes back, then show the real icon

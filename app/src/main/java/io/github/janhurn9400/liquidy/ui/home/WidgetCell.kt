@@ -75,7 +75,6 @@ fun WidgetCell(
                     .clip(shape)
                     .drawWithContent {
                         drawContent()
-                        if (spec.type != STACK) io.github.janhurn9400.liquidy.glass.drawObjectRim(this, shape) // stacks have their own rim
                         val a = pressAlpha()
                         if (a > 0f) drawRect(Color.Black.copy(alpha = a))
                     }
@@ -90,15 +89,17 @@ fun WidgetCell(
                     else WithWallpaperGlass(wallpaper) { IosWidget(spec.type, spec.cols, spec.rows, Modifier.fillMaxSize(), spec.config) }
                 }
             }
-            if (showLabel) BasicText(
-                label,
-                style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = DesignTokens.labelColor, shadow = DesignTokens.labelShadow),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            if (showLabel) io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                BasicText(
+                    label,
+                    style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = DesignTokens.labelColor, shadow = DesignTokens.labelShadow),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (showBadge) MinusBadge(wallpaper, Modifier.graphicsLayer { val s = badgeScale(); scaleX = s; scaleY = s })
             // at the screen edge: exclude the handle from the Android back gesture (otherwise the system intercepts the drag)
             if (showBadge) ResizeHandle(Modifier.systemGestureExclusion().graphicsLayer { alpha = badgeScale().coerceIn(0f, 1f) })
-            if (spec.type == STACK && stackModel != null) StackDots(key, spec.stack.size, stackModel, Modifier)
+            if (spec.type == STACK && stackModel != null) StackDots(key, stackModel.stackItems(key, spec).size, stackModel, Modifier)
         },
     ) { ms, _ ->
         val w = ms[0].measure(Constraints())

@@ -52,8 +52,9 @@ fun WidgetStackContent(key: String, spec: WidgetSpec, model: HomeModel, wallpape
             }
         ) {
             val p = pos.value
+            val items = model.stackItems(key, spec)
             for (i in floor(p).toInt()..ceil(p).toInt()) {
-                val child = spec.stack.getOrNull(i) ?: continue
+                val child = items.getOrNull(i) ?: continue
                 key(i) {
                     Box(Modifier.fillMaxSize().graphicsLayer {
                         val d = i - pos.value

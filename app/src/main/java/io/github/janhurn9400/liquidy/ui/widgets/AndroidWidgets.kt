@@ -14,9 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import io.github.janhurn9400.liquidy.glass.widgetGlass
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,7 +60,7 @@ class AndroidWidgetHost(private val context: Context) {
     }
 
     /**
-     * All iOS sizes (small 2×2, medium 4×2, large 4×4) the widget fits into — like iOS offers several sizes per widget.
+     * All iOS sizes (small 2×2, medium 4×2, large 4×4, extra large 4×6) the widget fits into — like iOS offers several sizes per widget.
      * Measure: the smallest size the provider may shrink to (minResize…, otherwise min…), and the largest
      * (maxResize…, for a non-resizable axis not much larger than the minimum). Slightly too large is allowed —
      * [AndroidWidget] then shrinks uniformly down to [MIN_FIT_SCALE].
@@ -73,7 +74,8 @@ class AndroidWidgetHost(private val context: Context) {
         val maxW = if (rh) (if (p.maxResizeWidth > 0) p.maxResizeWidth / d else Float.MAX_VALUE) else p.minWidth / d * NON_RESIZABLE_STRETCH
         val maxH = if (rv) (if (p.maxResizeHeight > 0) p.maxResizeHeight / d else Float.MAX_VALUE) else p.minHeight / d * NON_RESIZABLE_STRETCH
         fun fits(w: Float, h: Float) = minW * MIN_FIT_SCALE <= w && minH * MIN_FIT_SCALE <= h && w <= maxW * 1.15f && h <= maxH * 1.15f
-        val all = listOf(Triple(2, 2, SLOT_SMALL to SLOT_SMALL), Triple(4, 2, SLOT_WIDE to SLOT_SMALL), Triple(4, 4, SLOT_WIDE to SLOT_LARGE_H))
+        val all = listOf(Triple(2, 2, SLOT_SMALL to SLOT_SMALL), Triple(4, 2, SLOT_WIDE to SLOT_SMALL), Triple(4, 4, SLOT_WIDE to SLOT_LARGE_H),
+            Triple(4, 6, SLOT_WIDE to SLOT_XL_H))
         val ok = all.filter { (_, _, wh) -> fits(wh.first, wh.second) }.map { it.first to it.second }
         return ok.ifEmpty { listOf(iosSize(p)) }
     }
@@ -103,6 +105,16 @@ class AndroidWidgetHost(private val context: Context) {
             runCatching { host.startAppWidgetConfigureActivityForResult(activity, id, 0, REQ_CONFIGURE, null) }
                 .onFailure { finish(true) }
         } else finish(true)
+    }
+
+    /** The provider lets its settings be changed after the widget is placed. */
+    fun canReconfigure(id: Int): Boolean = manager.getAppWidgetInfo(id)?.let {
+        it.configure != null && (it.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE) != 0
+    } == true
+
+    /** "Edit Widget": the provider's settings screen; the widget stays whatever the result is. */
+    fun reconfigure(activity: Activity, id: Int) {
+        runCatching { host.startAppWidgetConfigureActivityForResult(activity, id, 0, REQ_RECONFIGURE, null) }
     }
 
     private fun finish(ok: Boolean) {
@@ -169,11 +181,13 @@ class AndroidWidgetHost(private val context: Context) {
         const val HOST_ID = 1024
         const val REQ_BIND = 7101
         const val REQ_CONFIGURE = 7102
+        const val REQ_RECONFIGURE = 7103
         private const val SMALL_MAX_DP = 180f
         /** Approximate iOS widget areas in dp (small, medium/large wide, large tall) — only for the size selection. */
         private const val SLOT_SMALL = 158f
         private const val SLOT_WIDE = 338f
         private const val SLOT_LARGE_H = 354f
+        private const val SLOT_XL_H = 555f
         /** A too-large widget isn't shrunk below 72 % (unreadable otherwise) → don't offer the size. */
         const val MIN_FIT_SCALE = 0.72f
         /** Non-resizable axis: offer at most this much larger than the minimum (the rest would stay empty). */
@@ -197,13 +211,29 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         Box(modifier.background(Color(0xFF1C1C1E)))
         return
     }
+    // widget of a locked or hidden app: a cover instead of its content (no view, so taps don't reach it either)
+    val context = LocalContext.current
+    val covered = remember(io.github.janhurn9400.liquidy.data.AppLocks.states, info.provider) {
+        io.github.janhurn9400.liquidy.data.AppLocks.of(context, info.provider.packageName, info.profile) != io.github.janhurn9400.liquidy.data.AppLocks.State.Open
+    }
+    if (covered) { LockedWidget(modifier); return }
     val density = LocalDensity.current.density
-    // Tinted icon style: like iOS for third-party widgets the whole widget is mapped by brightness — dark → deep tint,
-    // middle → muted tint, light → almost white (measured on the user's iPhone 10-18, Spotify/Tesla widgets)
+    // Clear and Tinted: the folder's glass behind the widget, its own plate taken out (widgetStyleEffect)
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
-    val tinted = ia.effective == io.github.janhurn9400.liquidy.design.IconStyle.Tinted && !ia.dark
-    val tintEffect = if (!tinted) null else remember(ia.hue, ia.saturation) { widgetTintEffect(ia.hue, ia.saturation) }
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    val look = WidgetLook.current()
+    // the widget's own background inside its view (android:id/background), in view pixels — where the plate colour is read
+    var plateArea by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    var viewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    // Default keeps the widget exactly as its app draws it
+    val styleEffect = if (look == WidgetLook.Original || viewSize.width == 0) null else {
+        val ink = widgetInk(look)
+        remember(look, ink, plateArea, viewSize) {
+            val a = plateArea?.takeIf { it.width() > 0 && it.height() > 0 } ?: android.graphics.Rect(0, 0, viewSize.width, viewSize.height)
+            widgetStyleEffect(look, floatArrayOf(a.left.toFloat(), a.top.toFloat(), a.right.toFloat(), a.bottom.toFloat()), ink,
+                io.github.janhurn9400.liquidy.design.DesignTokens.WIDGET_BUTTON_REACH * density)
+        }
+    }
+    BoxWithConstraints(modifier.widgetGlass(), contentAlignment = Alignment.Center) {
         val slotW = constraints.maxWidth / density
         val slotH = constraints.maxHeight / density
         val rh = info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
@@ -217,12 +247,21 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         // — iOS widgets fill the frame. So measure the area and scale it up to the frame + centre it.
         var fit by remember { mutableStateOf(Triple(1f, 0f, 0f)) }
         var view by remember { mutableStateOf<android.appwidget.AppWidgetHostView?>(null) }
+        val wallpaper = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
+        when (look) {
+            WidgetLook.Original -> Unit
+            WidgetLook.Dark -> Box(Modifier.matchParentSize().background(Color(0xFF1C1C1E)))
+            else -> if (wallpaper == null) WidgetGlassPlate(look, Modifier.matchParentSize())
+                else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, Modifier.matchParentSize()) }
+        }
         AndroidView(
             factory = { ctx ->
                 host.host.createView(ctx, spec.appWidgetId, info).also { view = it }.apply {
                     setPadding(0, 0, 0, 0)
                     viewTreeObserver.addOnGlobalLayoutListener {
                         val bg = findViewById<android.view.View>(android.R.id.background)
+                        plateArea = if (bg == null || bg === this || bg.width == 0) null else android.graphics.Rect(0, 0, bg.width, bg.height)
+                            .also { runCatching { offsetDescendantRectToMyCoords(bg, it) } }
                         fit = if (bg == null || bg === this || width == 0 || bg.width == 0 || drawsOutside(this, bg)) Triple(1f, 0f, 0f) else {
                             val r = android.graphics.Rect(0, 0, bg.width, bg.height)
                             runCatching { offsetDescendantRectToMyCoords(bg, r) }
@@ -243,11 +282,24 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                 val k = scale * fit.first
                 scaleX = k; scaleY = k
                 translationX = k * fit.second; translationY = k * fit.third
-                renderEffect = tintEffect
-            }.onGloballyPositioned { c -> view?.let { AndroidWidgetTaps.register(spec.appWidgetId, it, c) } },
+                renderEffect = styleEffect
+            }.onSizeChanged { viewSize = it }.onGloballyPositioned { c -> view?.let { AndroidWidgetTaps.register(spec.appWidgetId, it, c) } },
         )
     }
 }
+
+/** Padlock on a dark card. */
+@Composable
+private fun LockedWidget(modifier: Modifier) = Box(modifier.background(Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.Canvas(Modifier.requiredSize(LOCK_GLYPH.dp)) {
+        val w = size.width; val ink = Color.White.copy(alpha = 0.55f)
+        val line = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.1f)
+        drawArc(ink, 180f, 180f, false, androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.08f), androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.6f), style = line)
+        drawRoundRect(ink, androidx.compose.ui.geometry.Offset(w * 0.14f, w * 0.42f), androidx.compose.ui.geometry.Size(w * 0.72f, w * 0.52f),
+            androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
+    }
+}
+private const val LOCK_GLYPH = 34f
 
 /**
  * The home screen's gesture layer lies above all widgets and intercepts every touch — Android widgets would
@@ -353,42 +405,6 @@ private fun drawsOutside(root: android.view.View, bg: android.view.View): Boolea
     return walk(root)
 }
 
-/**
- * Tinted third-party widget (iOS 27): brightness → HSV in the chosen hue. Fitted to the user's iPhone 10-18
- * (Spotify/Tesla, purple tint): L 0.02 → V 0.31 S 1.0, L 0.42 → V 0.57 S 0.51, light → V 1.0 S ≈ 0.03.
- */
-private fun widgetTintEffect(hue: Float, saturation: Float): androidx.compose.ui.graphics.RenderEffect {
-    val sh = android.graphics.RuntimeShader(WIDGET_TINT_AGSL)
-    sh.setFloatUniform("hue", hue / 360f)
-    sh.setFloatUniform("sat", saturation)
-    sh.setFloatUniform("v", TINT_V_DARK, 1f - TINT_V_DARK)
-    sh.setFloatUniform("s", TINT_S_DARK, TINT_S_FALL, TINT_S_EXP)
-    return android.graphics.RenderEffect.createRuntimeShaderEffect(sh, "content").asComposeRenderEffect()
-}
-
-private const val WIDGET_TINT_AGSL = """
-uniform shader content;
-uniform float hue;
-uniform float sat;
-uniform float2 v;   // value = v.x + v.y · L
-uniform float3 s;   // saturation = (s.x − s.y · L^s.z) · sat
-half4 main(float2 p) {
-    half4 c = content.eval(p);
-    if (c.a < 0.004) return c;
-    float3 col = float3(c.rgb) / float(c.a);
-    float l = dot(col, float3(0.299, 0.587, 0.114));
-    float val = clamp(v.x + v.y * l, 0.0, 1.0);
-    float sa = clamp((s.x - s.y * pow(l, s.z)) * sat, 0.0, 1.0);
-    float3 k = clamp(abs(fract(hue + float3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-    float3 rgb = val * mix(float3(1.0), k, sa);
-    return half4(half3(rgb) * c.a, c.a);
-}
-"""
-private const val TINT_V_DARK = 0.3f   // value of black content
-private const val TINT_S_DARK = 1.15f  // saturation curve: S = 1.15 − 1.12 · L^0.8 (clamped)
-private const val TINT_S_FALL = 1.12f
-private const val TINT_S_EXP = 0.8f
-
 /** The widget area is scaled up at most this far to compensate for the launcher margin. */
 private const val MAX_FILL_SCALE = 1.3f
 
@@ -403,6 +419,14 @@ fun widgetLabel(spec: WidgetSpec): String {
         IosWidgetTypes.WEATHER -> stringResource(R.string.widget_weather)
         IosWidgetTypes.PHOTOS -> stringResource(R.string.widget_photos)
         IosWidgetTypes.REMINDERS -> stringResource(R.string.widget_reminders)
+        IosWidgetTypes.SCREEN_TIME -> stringResource(R.string.widget_screen_time)
+        IosWidgetTypes.MUSIC -> stringResource(R.string.widget_music)
+        IosWidgetTypes.SHORTCUTS -> stringResource(R.string.widget_shortcuts)
+        IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
+        IosWidgetTypes.STOCKS -> stringResource(R.string.widget_stocks)
+        IosWidgetTypes.NEWS -> stringResource(R.string.widget_news)
+        IosWidgetTypes.MONTH -> stringResource(R.string.widget_month)
+        IosWidgetTypes.CONTACTS -> stringResource(R.string.widget_contacts)
         else -> spec.provider?.let { ComponentName.unflattenFromString(it) }?.let { cn ->
             runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(cn.packageName, 0)).toString() }.getOrNull()
         } ?: ""

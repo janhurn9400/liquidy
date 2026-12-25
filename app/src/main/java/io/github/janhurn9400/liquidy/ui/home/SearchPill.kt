@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -103,7 +107,8 @@ fun SearchPill(
         }
     }
     val dotsAlpha by animateFloatAsState(
-        targetValue = if (showDots) 1f else 0f,
+        // Search not shown on the Home Screen: the dots stay
+        targetValue = if (showDots || !io.github.janhurn9400.liquidy.data.HomeOptions.searchOnHome) 1f else 0f,
         animationSpec = tween(Motion.pillCrossfade.value.roundToInt()),
         label = "pillDots",
     )
@@ -240,10 +245,12 @@ fun SearchPill(
                 if (duoButton != null) MagnifierGlyph(DUO_LUPE.dp, DesignTokens.pillContentColor) else {
                 MagnifierGlyph(DesignTokens.pillIconSize.dp, DesignTokens.pillContentColor)
                 Spacer(Modifier.width(DesignTokens.pillIconSize.dp * PILL_ICON_GAP))
-                BasicText(
-                    text = stringResource(R.string.search),
-                    style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.pillFontSize.value.sp, color = DesignTokens.pillContentColor),
-                )
+                io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                    BasicText(
+                        text = stringResource(R.string.search),
+                        style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.pillFontSize.value.sp, color = DesignTokens.pillContentColor),
+                    )
+                }
                 }
             }
             if (duoButton == null) Box(Modifier.fillMaxSize().graphicsLayer { alpha = dotsAlpha * pillAlpha }) {
@@ -274,7 +281,7 @@ fun SearchPill(
                 Box(Modifier.weight(1f)) {
                     val style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.searchFieldFontSize.value.sp, color = DesignTokens.searchTextColor)
                     if (model.query.isEmpty()) {
-                        BasicText(stringResource(R.string.search), style = style.copy(color = DesignTokens.searchPlaceholderColor), maxLines = 1)
+                        BasicText(io.github.janhurn9400.liquidy.ui.search.searchPlaceholder(), style = style.copy(color = DesignTokens.searchPlaceholderColor), maxLines = 1)
                     }
                     BasicTextField(
                         value = model.query,
@@ -285,16 +292,22 @@ fun SearchPill(
                         // Focus without opening automatically — the KeyboardDriver controls the keyboard
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = false),
                         keyboardActions = KeyboardActions(onSearch = {
-                            // iOS: input opens the best match — an app whose name starts like that, otherwise the web search
-                            val app = model.searchResults(1).firstOrNull()?.takeIf { it.label.startsWith(model.query.trim(), ignoreCase = true) }
-                            if (app != null) onLaunch(app, Rect.Zero)
-                            else if (model.query.isNotBlank()) io.github.janhurn9400.liquidy.data.UniversalSearch.searchWeb(context, model.query)
-                            model.closeSearch(animated = false)
+                            io.github.janhurn9400.liquidy.ui.search.submitSearch(context, model, onLaunch)
                         }),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
                 }
-                MicGlyph(DesignTokens.searchMicSize.dp, glyph)
+                // typed something: the microphone makes way for the clear button [iPhone User Guide, "Start a new search"]
+                if (model.query.isEmpty()) MicGlyph(DesignTokens.searchMicSize.dp, glyph)
+                else Canvas(Modifier.size(DesignTokens.searchMicSize.dp)
+                    .semantics { contentDescription = "Clear text" }
+                    .pointerInput(Unit) { detectTapGestures { model.query = "" } }) {
+                    val r = size.minDimension / 2
+                    drawCircle(glyph, r)
+                    val a = r * 0.36f; val sw = r * 0.18f
+                    drawLine(Color.Black.copy(alpha = 0.6f), center + Offset(-a, -a), center + Offset(a, a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(Color.Black.copy(alpha = 0.6f), center + Offset(a, -a), center + Offset(-a, a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                }
             }
         }
     }
@@ -310,7 +323,7 @@ private const val PILL_ICON_GAP = 0.5f // magnifier → "Search" = half the magn
  * outlined capsule, U-bracket as one continuous path, stem and horizontal foot. Proportions after IMG_3131 [MEASURED roughly].
  */
 @Composable
-private fun MicGlyph(size: Dp, color: Color) {
+internal fun MicGlyph(size: Dp, color: Color) {
     Canvas(Modifier.size(size)) {
         val h = this.size.height
         val cx = this.size.width / 2

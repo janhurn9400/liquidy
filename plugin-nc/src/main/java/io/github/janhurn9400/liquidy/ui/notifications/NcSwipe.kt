@@ -71,7 +71,8 @@ fun NcSwipe(
     wallpaper: ImageBitmap,
     clearLabel: String,
     onClear: () -> Unit,
-    onOptions: () -> Unit,
+    /** null = only Clear (Live Activities) */
+    onOptions: (() -> Unit)?,
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
@@ -87,9 +88,9 @@ fun NcSwipe(
     val me = remember { Any() }
     val rowBounds = remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { NcSwipeOpen.release(me) } }
-    val optW = NcLayout.swipeOptions.value * density
+    val optW = if (onOptions == null) 0f else NcLayout.swipeOptions.value * density
     val clearW = NcLayout.swipeClear.value * density
-    val gap = NcLayout.swipeGap.value * density
+    val gap = if (onOptions == null) 0f else NcLayout.swipeGap.value * density
     val cardGap = NcLayout.swipeCardGap.value * density
     val side = NcLayout.side.value * density
     val openShift = optW + gap + clearW + cardGap
@@ -144,7 +145,7 @@ fun NcSwipe(
         }
         val right = { rowW - side }
         SwipeButton(clearLabel, ::clearWidth, right) { clear() }
-        SwipeButton("Options", ::optWidth, { right() - clearWidth() - gap }) { close(); onOptions() }
+        if (onOptions != null) SwipeButton("Options", ::optWidth, { right() - clearWidth() - gap }) { close(); onOptions() }
 
         // ── the card ──
         Box(Modifier

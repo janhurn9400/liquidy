@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.glass
 
+import io.github.janhurn9400.liquidy.data.frozen
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -47,6 +48,8 @@ data class WallpaperSettings(
 object WallpaperStore {
     /** Debug: test wallpaper set via adb → don't overwrite it with ours. */
     @Volatile var testSuppressSync = false
+    /** The user just chose a wallpaper in our editor: it may replace a live wallpaper. */
+    @Volatile var replaceLive = false
     private const val PREFS = "wallpaper"
 
     /**
@@ -64,10 +67,14 @@ object WallpaperStore {
         val key = "${s.hashCode()}@${bmp.width}x${bmp.height}:plain"
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val wm = android.app.WallpaperManager.getInstance(context)
+        // never end a live wallpaper on our own (app start, unfolding) — only when the user chooses a new one
+        SystemWallpaper.refreshLive(context)
+        if (SystemWallpaper.isLive && !replaceLive) return@withContext
         if (p.getString("systemSynced", null) == key && p.getInt("systemSyncedId", -1) == wm.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM)) return@withContext
         runCatching {
             val b = if (pair) shownAs(context, bmp.asAndroidBitmap()) else bmp.asAndroidBitmap()
             val id = wm.setBitmap(b, android.graphics.Rect(0, 0, b.width, b.height), true, android.app.WallpaperManager.FLAG_SYSTEM)
+            replaceLive = false
             p.edit().putString("systemSynced", key).putInt("systemSyncedId", id).apply()
         }.onFailure { android.util.Log.w("WallpaperStore", "System wallpaper not set", it) }
     }
@@ -82,7 +89,7 @@ object WallpaperStore {
         android.graphics.Canvas(out).drawBitmap(bmp.asAndroidBitmap(),
             android.graphics.Rect(kotlin.math.round(r.left).toInt(), kotlin.math.round(r.top).toInt(), kotlin.math.round(r.right).toInt(), kotlin.math.round(r.bottom).toInt()),
             android.graphics.Rect(0, 0, bmp.width, bmp.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-        return out.asImageBitmap()
+        return out.frozen().asImageBitmap()
     }
 
     /**
@@ -187,7 +194,8 @@ object WallpaperRenderer {
             WallpaperKind.Colour -> solid(toned(s.color, s.tone), w, h)
             WallpaperKind.Gradient -> gradient(toned(s.color, s.tone), w, h)
             WallpaperKind.Photo -> photo(context, s, w, h) ?: Wallpaper.generate(w, h)
-        }
+        // immutable, or the home screen makes a second screen-sized copy of it (gpuCacheable)
+        }.let { it.asAndroidBitmap().frozen().asImageBitmap() }
     }
 
     private fun solid(c: Int, w: Int, h: Int): ImageBitmap {
@@ -249,17 +257,22 @@ object WallpaperRenderer {
     }
 
     private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
+        // averaged premultiplied and with alpha: the folder blurs a picture of the icons alone (Android blurs its own
+        // wallpaper behind it), and forcing that opaque turned everything around the icons black
+        val seeThrough = px.any { it ushr 24 != 0xFF }
+        if (seeThrough) for (i in px.indices) px[i] = scaleRgb(px[i]) { c, al -> c * al / 255 }
         val tmp = IntArray(px.size)
         fun pass(src: IntArray, dst: IntArray, len: Int, lines: Int, step: Int, lineStep: Int) {
             for (l in 0 until lines) {
-                var ra = 0; var ga = 0; var ba = 0
+                var aa = 0; var ra = 0; var ga = 0; var ba = 0
                 val base = l * lineStep
                 fun at(i: Int) = src[base + i.coerceIn(0, len - 1) * step]
-                for (i in -r..r) { val c = at(i); ra += (c shr 16) and 0xFF; ga += (c shr 8) and 0xFF; ba += c and 0xFF }
+                for (i in -r..r) { val c = at(i); aa += c ushr 24; ra += (c shr 16) and 0xFF; ga += (c shr 8) and 0xFF; ba += c and 0xFF }
                 val n = 2 * r + 1
                 for (i in 0 until len) {
-                    dst[base + i * step] = (0xFF shl 24) or ((ra / n) shl 16) or ((ga / n) shl 8) or (ba / n)
+                    dst[base + i * step] = ((aa / n) shl 24) or ((ra / n) shl 16) or ((ga / n) shl 8) or (ba / n)
                     val add = at(i + r + 1); val sub = at(i - r)
+                    aa += (add ushr 24) - (sub ushr 24)
                     ra += ((add shr 16) and 0xFF) - ((sub shr 16) and 0xFF)
                     ga += ((add shr 8) and 0xFF) - ((sub shr 8) and 0xFF)
                     ba += (add and 0xFF) - (sub and 0xFF)
@@ -268,16 +281,24 @@ object WallpaperRenderer {
         }
         pass(px, tmp, w, h, 1, w)   // horizontal
         pass(tmp, px, h, w, w, 1)   // vertical
+        if (seeThrough) for (i in px.indices) px[i] = scaleRgb(px[i]) { c, al -> if (al == 0) 0 else minOf(255, c * 255 / al) }
+    }
+
+    private inline fun scaleRgb(c: Int, f: (Int, Int) -> Int): Int {
+        val al = c ushr 24
+        return (al shl 24) or (f((c shr 16) and 0xFF, al) shl 16) or (f((c shr 8) and 0xFF, al) shl 8) or f(c and 0xFF, al)
     }
 
     /**
      * Softly blurred copy of the wallpaper for glass sources (Today view/App Library): the glass should refract the same blurred
      * background you see. Shrink, 3× box blur, scale up again.
      */
-    suspend fun softBlur(src: ImageBitmap, radiusPx: Float): ImageBitmap = withContext(Dispatchers.Default) {
+    suspend fun softBlur(src: ImageBitmap, radiusPx: Float, fullSize: Boolean = true): ImageBitmap = withContext(Dispatchers.Default) {
         val b = src.asAndroidBitmap()
         val sw = (b.width / SOFT_DOWNSCALE).coerceAtLeast(1); val sh = (b.height / SOFT_DOWNSCALE).coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(b, sw, sh, true)
+        // Android hands [b] itself back when the size doesn't change (the 1×1 empty picture over a live wallpaper),
+        // and that one is read-only: setPixels below threw, and the home screen crashed again on every restart
+        val small = Bitmap.createScaledBitmap(b, sw, sh, true).let { if (it.isMutable) it else it.copy(Bitmap.Config.ARGB_8888, true) }
         val px = IntArray(sw * sh).also { small.getPixels(it, 0, sw, 0, 0, sw, sh) }
         // same strength as RenderEffect/BlurEffect(radiusPx): σ = 0.57735·r + 0.5 (Skia). 3 box passes of half-width k
         // have σ = √(k(k+1)) → solve for k at the downscaled size
@@ -285,8 +306,9 @@ object WallpaperRenderer {
         val r = ((-1f + kotlin.math.sqrt(1f + 4f * sigma * sigma)) / 2f).roundToInt().coerceAtLeast(1)
         repeat(3) { boxBlur(px, sw, sh, r) }
         small.setPixels(px, 0, sw, 0, 0, sw, sh)
+        // [fullSize] false: left small (a sixteenth of the memory), for callers that stretch it over [src]'s size as they draw
         // immutable → cached on the GPU instead of uploaded on every draw
-        Bitmap.createScaledBitmap(small, b.width, b.height, true).let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }.asImageBitmap()
+        (if (fullSize) Bitmap.createScaledBitmap(small, b.width, b.height, true) else small).let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }.asImageBitmap()
     }
 
     private const val SOFT_DOWNSCALE = 4 // 8 rounded the radius too coarsely (folder background ≈ 20 % too blurred)
@@ -366,7 +388,7 @@ object SystemWallpaper {
                 c.scale(correction.zoom, correction.zoom, w / 2f, h / 2f)
             }
             d.draw(c)
-            out.asImageBitmap()
+            out.frozen().asImageBitmap()
         }.onFailure { android.util.Log.w("SystemWallpaper", "not readable", it) }.getOrNull()
     }
 }

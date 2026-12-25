@@ -74,6 +74,7 @@ object SystemControls {
         read {
             val nm = c.getSystemService(android.app.NotificationManager::class.java)
             dnd.value = (nm?.currentInterruptionFilter ?: 1) > android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            FocusState.refresh(c)
         }
         read {
             val am = c.getSystemService(AudioManager::class.java) ?: return@read
@@ -109,7 +110,7 @@ object SystemControls {
         }
         read { nightLight.value = Settings.Secure.getInt(cr, "night_display_activated", 0) != 0 }
         read { autoBrightness.value = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC }
-        read { carrier.value = c.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName.orEmpty() }
+        read { carrier.value = Tweaks.carrier.ifBlank { c.getSystemService(android.telephony.TelephonyManager::class.java)?.networkOperatorName.orEmpty() } }
         read { refreshMedia(c) }
         read { watchTorch(c) }
     }
@@ -205,15 +206,35 @@ object SystemControls {
         flip(c, nightLight, ACTION_NIGHT_LIGHT) { "settings put secure night_display_activated ${if (it) 1 else 0}" }
     }
 
+    /** The Do Not Disturb switch: ends whichever Focus is on, else turns Do Not Disturb on. */
+    fun toggleDnd(c: Context) = if (dnd.value) Focuses.off(c) else Focuses.on(c, Focus.Dnd)
+
     /** DND: public API with "Do Not Disturb" access (the user grants it once); else root/Shizuku; else that settings page. */
-    fun toggleDnd(c: Context) {
-        val on = !dnd.value
+    fun setDnd(c: Context, on: Boolean) {
         val nm = c.getSystemService(android.app.NotificationManager::class.java)
         val ok = nm?.isNotificationPolicyAccessGranted == true && runCatching {
             nm.setInterruptionFilter(if (on) android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY else android.app.NotificationManager.INTERRUPTION_FILTER_ALL)
         }.isSuccess
         if (ok || Privileged.run("cmd notification set_dnd ${if (on) "priority" else "off"}")) { dnd.value = on; recheck(c) }
         else openSystem(c, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+    }
+
+    /** Android's output switcher (14+), else the volume panel. */
+    fun openOutput(c: Context) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            runCatching { android.media.MediaRouter2.getInstance(c).showSystemOutputSwitcher() }.getOrDefault(false)) return
+        openSystem(c, Settings.Panel.ACTION_VOLUME)
+    }
+
+    /** How many brightness steps the flashlight has (1 = only on / off). */
+    fun torchLevels(c: Context): Int = torchId?.let { id ->
+        runCatching { c.getSystemService(CameraManager::class.java)?.getCameraCharacteristics(id)?.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) }.getOrNull()
+    } ?: 1
+
+    fun torchAt(c: Context, level: Int) {
+        val id = torchId ?: return
+        runCatching { c.getSystemService(CameraManager::class.java)?.turnOnTorchWithStrengthLevel(id, level.coerceAtLeast(1)) }
+            .onSuccess { torch.value = true }
     }
 
     fun toggleSilent(c: Context) {

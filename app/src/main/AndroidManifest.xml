@@ -4,6 +4,8 @@
 
     <!-- "Delete App" in edit mode (system uninstall dialog) -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Locked and hidden apps: fingerprint / face prompt -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Bug report screen recording (Settings › Advanced › Report a Problem): foreground service + its notification -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
@@ -11,6 +13,10 @@
 
     <!-- App list via LauncherApps; package visibility for all launcher activities -->
     <queries>
+        <!-- Settings › Appearance › Live Wallpaper lists the installed ones -->
+        <intent>
+            <action android:name="android.service.wallpaper.WallpaperService" />
+        </intent>
         <!-- Shizuku (ADB-level rights without root for the Control Center switches) -->
         <package android:name="moe.shizuku.privileged.api" />
         <!-- Mail apps for the bug report by email -->
@@ -54,6 +60,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- with our own status bar: pulling down from the top left opens Android's notifications -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- own status bar: Wi-Fi signal of the active network -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Weather widget: Open-Meteo + coarse location -->
@@ -73,12 +80,20 @@
     <uses-permission android:name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Video wallpaper (our own live wallpaper) -->
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+
     <application
         android:label="Liquidy"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.IosHome"
-        android:supportsRtl="false">
+        android:supportsRtl="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+
+        <!-- the on-phone assistant runs on the graphics chip when the phone lets it -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <!-- Release builds can be CPU-profiled with simpleperf from adb (performance work on real phones); no other effect -->
         <profileable android:shell="true" />
 
@@ -101,6 +116,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- "Show on Wake": the Notification Center in front of Android's lock screen -->
+        <activity
+            android:name=".ui.lock.LockScreenActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
+            android:theme="@style/Theme.LockScreen" />
         <!-- Shizuku hands its binder to the app through this provider (shizuku.rikka.app, API 13) -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
@@ -132,6 +158,18 @@
         </service>
         <!-- In-app update: PackageInstaller result (confirmation dialog / outcome), see data/AppUpdater -->
         <receiver android:name=".data.InstallResultReceiver" android:exported="false" />
+        <receiver android:name=".data.FocusTimer$Receiver" android:exported="false" />
+        <!-- StandBy: Android's screen saver -->
+        <service
+            android:name=".data.StandByService"
+            android:exported="true"
+            android:label="@string/standby_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
         <!-- Debug test: quick reply target for the Notification Center's test notification -->
         <receiver android:name=".data.TestNotifications" android:exported="false" />
         <!-- Bug report screen recording + the invisible step that opens the GitHub issue after stopping -->
@@ -140,11 +178,30 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
         <activity
+            android:name=".data.UnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
             android:name=".data.BugReportActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".data.VideoWallpaperService"
+            android:exported="true"
+            android:label="@string/video_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/video_wallpaper" />
+        </service>
     </application>
 </manifest>

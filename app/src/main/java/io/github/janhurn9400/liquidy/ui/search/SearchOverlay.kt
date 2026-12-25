@@ -65,7 +65,6 @@ import io.github.janhurn9400.liquidy.design.ContinuousRoundedShape
 import io.github.janhurn9400.liquidy.design.DesignTokens
 import io.github.janhurn9400.liquidy.glass.GlassRim
 import io.github.janhurn9400.liquidy.ui.Inter
-import io.github.janhurn9400.liquidy.ui.home.HomeModel
 import io.github.janhurn9400.liquidy.motion.Motion
 
 /**
@@ -74,7 +73,7 @@ import io.github.janhurn9400.liquidy.motion.Motion
  * The keyboard animation belongs to the system (RESEARCH M-SEARCH-KB); the field hangs on WindowInsets.ime.
  */
 @Composable
-fun SearchOverlay(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit,
+fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
     /** Duo unfolded: suggestions as a centred column of this width (dp), otherwise full width. */
     columnWidth: androidx.compose.ui.unit.Dp? = null,
     /** Duo folded: column aligned left (the dock column to the right of it stays free). */
@@ -96,19 +95,34 @@ fun SearchOverlay(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit,
         // Suggestions block: fades in with p and follows the finger (M-SEARCH-BLOCK), springs back after release
         val blockLayer = Modifier.graphicsLayer {
             alpha = model.searchBlockAlpha()
-            translationY = model.searchBlockOffset.value * density.density
+            translationY = model.blockOffset * density.density
             // fades in blurred and sharpens with the pull distance (measured)
             val r = model.searchBlockBlurFraction() * DesignTokens.searchBlockBlur.value * density.density
             renderEffect = if (r > 0.5f) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal) else null
         }
         val colMod = if (columnWidth != null) Modifier.align(if (columnStart) Alignment.TopStart else Alignment.TopCenter).width(columnWidth) else Modifier
         val showResults = model.query.isNotBlank()
+        if (showResults && model.appsOnly) {
+            LockedResults(model, colMod, ::launch)
+            return@Box
+        }
         if (showResults) {
             // Global search: apps, calculator, contacts, web suggestions as scrollable sections above the search field
             UniversalResults(model, colMod, columnWidth == null, ::launch)
             return@Box
         }
-        val items = model.suggestions(COLUMNS)
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val rows = io.github.janhurn9400.liquidy.data.AppSearch.suggestionRows
+        val more = rows > 1
+        val items = model.searchSuggestions(COLUMNS * rows)
+
+        // shortcuts and recent searches, below the card (or in its place)
+        val cardRows = if (rows == 0 || items.isEmpty()) 0 else if (items.size > COLUMNS) 2 else 1
+        if (!model.appsOnly) BeforeSearching(model, colMod.then(if (columnWidth == null) Modifier.fillMaxWidth() else Modifier)
+            .padding(horizontal = DesignTokens.searchCardSide.dp)
+            .padding(top = DesignTokens.searchCardTop.dp + DesignTokens.searchCardHeight.dp * cardRows + if (cardRows > 0) DesignTokens.searchCardSide.dp else 0.dp)
+            .then(blockLayer), maxRows = if (cardRows > 1) 2 else 4)
+        if (rows == 0) return@Box // the user wants no suggested apps
 
         // Suggestions block as ONE layer; its height covers header + card, so blur/offset don't clip anything
         Box(
@@ -129,7 +143,8 @@ fun SearchOverlay(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit,
                 style = headerStyle(),
                 modifier = Modifier.weight(1f),
             )
-            if (!showResults) BasicText(stringResource(R.string.show_more), style = headerStyle())
+            if (!model.appsOnly) BasicText(stringResource(if (more) R.string.show_less else R.string.show_more), style = headerStyle(),
+                modifier = Modifier.clickable(noRipple, null) { io.github.janhurn9400.liquidy.data.AppSearch.setSuggestionRows(context, if (more) 1 else 2) })
         }
 
         // card
@@ -139,7 +154,7 @@ fun SearchOverlay(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit,
                 .offset(x = DesignTokens.searchCardSide.dp, y = DesignTokens.searchCardTop.dp)
                 .fillMaxWidth()
                 .padding(end = DesignTokens.searchCardSide.dp * 2)
-                .height(DesignTokens.searchCardHeight.dp * if (showResults && items.size > COLUMNS) 2 else 1)
+                .height(DesignTokens.searchCardHeight.dp * if (items.size > COLUMNS) 2 else 1)
                 .clip(cardShape)
                 .background(DesignTokens.searchCardFill)
                 .clickable(interactionSource = noRipple, indication = null) { },
@@ -166,16 +181,57 @@ fun SearchOverlay(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit,
 
 private const val COLUMNS = 4 // IMG_3131: 4 suggestions per row
 
+/** Typing on the Lock Screen: matching apps and a calculation, nothing that shows or does something private. */
+@Composable
+private fun LockedResults(model: SearchHost, colMod: Modifier, launch: (AppEntry, Rect) -> Unit) {
+    val q = model.query
+    val apps = model.searchResults(COLUMNS)
+    val calc = remember(q) { io.github.janhurn9400.liquidy.data.UniversalSearch.calculate(q) }
+    Column(colMod.fillMaxWidth().padding(top = RESULTS_TOP.dp)) {
+        if (apps.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.search_apps))
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                apps.forEach { app -> SearchAppCell(app) { b -> launch(app, b) } }
+                repeat(COLUMNS - apps.size) { Spacer(Modifier.width(DesignTokens.labelWidth.dp)) }
+            }
+        }
+        if (calc != null) {
+            SectionHeader(stringResource(R.string.search_calculator))
+            CalculatorRow(q, calc)
+        }
+    }
+}
+
 /** Results view while typing [iPhone 10-11 17:10]: apps, calculator, contacts, settings, photos, files, suggestions (web). */
 @Composable
-private fun UniversalResults(model: HomeModel, colMod: Modifier, fullWidth: Boolean, launch: (AppEntry, Rect) -> Unit) {
+internal fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Boolean, launch: (AppEntry, Rect) -> Unit,
+    /** dp above the first section; "Search or Ask" has its field up there. */
+    top: Float = RESULTS_TOP) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val q = model.query
     val apps = model.searchResults(COLUMNS)
     val calc = remember(q) { io.github.janhurn9400.liquidy.data.UniversalSearch.calculate(q) }
     var contactsTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    val contactPerm = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { contactsTick++ }
+    // over another app there is no activity to ask from: the hint only shows on the home screen
+    val contactPerm = if (model.inActivity) androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { contactsTick++ } else null
+    val assistant = remember {
+        io.github.janhurn9400.liquidy.data.AppSearch.current(context)
+            ?.takeUnless { !model.inActivity && io.github.janhurn9400.liquidy.data.AppSearch.isOnPhone(context, it) }
+    }
+    val asks = assistant != null && calc == null && io.github.janhurn9400.liquidy.data.AppSearch.isQuestion(q)
+    val glyphPx = with(LocalDensity.current) { SHORTCUT_GLYPH.dp.roundToPx() }
+    val shortcutIndex by androidx.compose.runtime.produceState(emptyList<Triple<AppEntry, String, android.content.pm.ShortcutInfo>>(), model.searchableApps) {
+        val apps = model.searchableApps.toList()
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { model.searchRepository.shortcutIndex(apps) }
+    }
+    val shortcuts by androidx.compose.runtime.produceState(emptyList<io.github.janhurn9400.liquidy.data.AppSearch.Hit>(), q, shortcutIndex) {
+        val hits = io.github.janhurn9400.liquidy.data.AppSearch.matchShortcuts(shortcutIndex, q)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            hits.map { (app, label, info) -> io.github.janhurn9400.liquidy.data.AppSearch.Hit(app, model.searchRepository.shortcut(label, info, glyphPx)) }
+        }
+    }
     val contacts by androidx.compose.runtime.produceState(emptyList<io.github.janhurn9400.liquidy.data.UniversalSearch.Contact>(), q, contactsTick) {
         kotlinx.coroutines.delay(SEARCH_DEBOUNCE_MS)
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.janhurn9400.liquidy.data.UniversalSearch.contacts(context, q) }
@@ -218,11 +274,21 @@ private fun UniversalResults(model: HomeModel, colMod: Modifier, fullWidth: Bool
     Column(
         colMod.then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .fillMaxSize()
-            .padding(top = RESULTS_TOP.dp, bottom = bottom)
+            .padding(top = top.dp, bottom = bottom)
             .nestedScroll(closeConn)
             .androidx_verticalScroll()
             .clickable(interactionSource = noRipple, indication = null) { },
     ) {
+        val askRow: @Composable () -> Unit = {
+            assistant?.let { a ->
+                AskRow(a, q) {
+                    if (!io.github.janhurn9400.liquidy.data.AppSearch.isOnPhone(context, a)) {
+                        io.github.janhurn9400.liquidy.data.AppSearch.ask(context, a, q); model.closeSearch(animated = false)
+                    } else model.askOnPhone(context, q)
+                }
+            }
+        }
+        if (asks) askRow() // a question: asking comes first
         if (apps.isNotEmpty()) {
             SectionHeader(stringResource(R.string.search_apps))
             Spacer(Modifier.height(10.dp))
@@ -231,14 +297,20 @@ private fun UniversalResults(model: HomeModel, colMod: Modifier, fullWidth: Bool
                 repeat(COLUMNS - apps.size) { Spacer(Modifier.width(DesignTokens.labelWidth.dp)) }
             }
         }
+        if (shortcuts.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.search_shortcuts))
+            shortcuts.forEachIndexed { i, hit ->
+                ShortcutRow(hit, i == shortcuts.lastIndex) { model.searchRepository.startShortcut(hit.shortcut, android.graphics.Rect()); model.closeSearch(animated = false) }
+            }
+        }
         if (calc != null) {
             SectionHeader(stringResource(R.string.search_calculator))
             CalculatorRow(q, calc)
         }
         if (q.trim().length >= 2) {
             val hasPerm = io.github.janhurn9400.liquidy.data.UniversalSearch.hasContacts(context)
-            if (contacts.isNotEmpty() || !hasPerm) SectionHeader(stringResource(R.string.search_contacts))
-            if (!hasPerm) HintRow(stringResource(R.string.search_allow_contacts)) { contactPerm.launch(android.Manifest.permission.READ_CONTACTS) }
+            if (contacts.isNotEmpty() || !hasPerm && contactPerm != null) SectionHeader(stringResource(R.string.search_contacts))
+            if (!hasPerm && contactPerm != null) HintRow(stringResource(R.string.search_allow_contacts)) { contactPerm.launch(android.Manifest.permission.READ_CONTACTS) }
             contacts.forEachIndexed { i, c ->
                 ContactRow(c, i == contacts.lastIndex,
                     onOpen = { io.github.janhurn9400.liquidy.data.UniversalSearch.openContact(context, c); model.closeSearch(animated = false) },
@@ -262,9 +334,11 @@ private fun UniversalResults(model: HomeModel, colMod: Modifier, fullWidth: Bool
             }
         }
         SectionHeader(stringResource(R.string.search_suggestions))
+        if (!asks && calc == null) askRow()
         // for a calculation only the "search for" row — Google's completions ("12*75") make no sense there
         (if (calc != null) web.take(1) else web).let { w -> w.forEachIndexed { i, sgg ->
             WebRow(q, sgg, i == w.lastIndex) {
+                io.github.janhurn9400.liquidy.data.AppSearch.remember(context, sgg)
                 io.github.janhurn9400.liquidy.data.UniversalSearch.searchWeb(context, sgg); model.closeSearch(animated = false)
             }
         } }
@@ -274,6 +348,17 @@ private fun UniversalResults(model: HomeModel, colMod: Modifier, fullWidth: Bool
 
 @Composable
 private fun Modifier.androidx_verticalScroll(): Modifier = this.verticalScroll(androidx.compose.foundation.rememberScrollState())
+
+private const val SHORTCUT_GLYPH = 18f
+
+/** "Search or Ask" once an assistant is chosen. */
+@Composable
+internal fun searchPlaceholder(): String {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    val pkg = io.github.janhurn9400.liquidy.data.AppSearch.assistant
+    val asks = remember(pkg) { io.github.janhurn9400.liquidy.data.AppSearch.current(c) != null }
+    return stringResource(if (asks) R.string.search_or_ask else R.string.search)
+}
 
 private const val SEARCH_DEBOUNCE_MS = 160L
 private const val RESULTS_TOP = 40f // below the status bar
@@ -289,7 +374,7 @@ private fun headerStyle() = TextStyle(
 private fun fieldStyle() = TextStyle(fontFamily = Inter, fontSize = DesignTokens.searchFieldFontSize.value.sp, color = DesignTokens.searchTextColor)
 
 @Composable
-private fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
+internal fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
     val bounds = remember { arrayOf(Rect.Zero) }
     Column(
         Modifier
@@ -305,11 +390,13 @@ private fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
             shape = ContinuousRoundedShape(DesignTokens.iconCorner.dp),
         )
         Spacer(Modifier.height(DesignTokens.searchLabelGap.dp))
-        BasicText(
-            app.label,
-            style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = Color.White, textAlign = TextAlign.Center),
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            BasicText(
+                app.label,
+                style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = Color.White, textAlign = TextAlign.Center),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

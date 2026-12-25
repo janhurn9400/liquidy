@@ -105,6 +105,7 @@ internal fun DuoWidgetPicker(
         val sheetW = minOf(SHEET_W, screenW - 2 * MIN_SIDE)
         val left = (screenW - sheetW) / 2
         val top = minOf(SHEET_TOP, screenH * 0.14f)
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
         // Dimming + tapping beside it closes
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear() }.background(Color.Black.copy(alpha = DIM))
             .pointerInput(Unit) { detectTapGestures { close() } })
@@ -125,7 +126,7 @@ internal fun DuoWidgetPicker(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(groups, key = { it.first + "|" + (it.second.first().provider?.provider?.packageName ?: "") }) { (name, entries) ->
-                        AppRow(name, entries.first(), last = entries === groups.last().second) { detailOut = false; detail = entries }
+                        AppRow(name, entries.first(), last = entries === groups.last().second) { focus.clearFocus(); detailOut = false; detail = entries }
                     }
                 }
                 // Scroll edge: above the field the list fades into the sheet colour, below the field it fades out softly
@@ -253,6 +254,10 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.width
             when (e.iosType) {
+                io.github.janhurn9400.liquidy.ui.home.STACK -> { // two cards behind one another
+                    drawRoundRect(Color.Black.copy(alpha = 0.25f), Offset(s * 0.28f, s * 0.2f), Size(s * 0.44f, s * 0.14f), androidx.compose.ui.geometry.CornerRadius(s * 0.05f))
+                    drawRoundRect(Color.Black.copy(alpha = 0.6f), Offset(s * 0.2f, s * 0.38f), Size(s * 0.6f, s * 0.42f), androidx.compose.ui.geometry.CornerRadius(s * 0.08f))
+                }
                 IosWidgetTypes.BATTERY -> {
                     drawRoundRect(Color.White, Offset(s * 0.2f, s * 0.36f), Size(s * 0.54f, s * 0.28f), androidx.compose.ui.geometry.CornerRadius(s * 0.07f), style = Stroke(s * 0.05f))
                     drawRoundRect(Color.White, Offset(s * 0.25f, s * 0.41f), Size(s * 0.44f, s * 0.18f), androidx.compose.ui.geometry.CornerRadius(s * 0.04f))
@@ -268,6 +273,38 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     drawCircle(Color(0xFFFFB300), s * 0.06f, Offset(s * 0.36f, s * 0.4f))
                     val m = androidx.compose.ui.graphics.Path().apply { moveTo(s * 0.24f, s * 0.7f); lineTo(s * 0.44f, s * 0.48f); lineTo(s * 0.56f, s * 0.6f); lineTo(s * 0.64f, s * 0.52f); lineTo(s * 0.76f, s * 0.7f); close() }
                     drawPath(m, Color(0xFF34C759))
+                }
+                IosWidgetTypes.SCREEN_TIME -> listOf(0.3f, 0.5f, 0.38f).forEachIndexed { i, h -> // three bars
+                    drawRoundRect(Color(0xFF5E5CE6), Offset(s * (0.24f + 0.2f * i), s * (0.74f - h)), Size(s * 0.13f, s * h), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
+                }
+                IosWidgetTypes.SHORTCUTS -> listOf(Color(0xFFFF5A5F), Color(0xFF2F7CF6), Color(0xFF1FA67A), Color(0xFFF08A00)).forEachIndexed { i, tile ->
+                    drawRoundRect(tile, Offset(s * (0.2f + 0.32f * (i % 2)), s * (0.2f + 0.32f * (i / 2))), Size(s * 0.28f, s * 0.28f), androidx.compose.ui.geometry.CornerRadius(s * 0.07f))
+                }
+                IosWidgetTypes.NOTES -> { // a yellow-topped page
+                    drawRect(Color(0xFFFFD60A), Offset.Zero, Size(s, s * 0.26f))
+                    for (i in 0..2) drawLine(Color(0xFFC7C7CC), Offset(s * 0.18f, s * (0.44f + 0.17f * i)), Offset(s * 0.82f, s * (0.44f + 0.17f * i)), s * 0.05f, StrokeCap.Round)
+                }
+                IosWidgetTypes.STOCKS -> { // a rising line on black
+                    drawRect(Color(0xFF1C1C1E))
+                    val p = listOf(0.16f to 0.7f, 0.34f to 0.52f, 0.48f to 0.62f, 0.66f to 0.36f, 0.84f to 0.28f)
+                    p.zipWithNext { a, b -> drawLine(Color(0xFF30D158), Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.06f, StrokeCap.Round) }
+                }
+                IosWidgetTypes.MONTH -> { // a page of days under a red head
+                    drawRect(Color(0xFFFF453A), Offset.Zero, Size(s, s * 0.26f))
+                    for (i in 0 until 12) drawCircle(Color(0xFF3A3A3C), s * 0.045f, Offset(s * (0.23f + 0.18f * (i % 4)), s * (0.45f + 0.18f * (i / 4))))
+                }
+                IosWidgetTypes.NEWS -> { // a red page with headlines
+                    drawRect(Color(0xFFFF375F))
+                    for (i in 0..3) drawLine(Color.White, Offset(s * 0.22f, s * (0.28f + 0.15f * i)), Offset(s * (if (i == 3) 0.56f else 0.78f), s * (0.28f + 0.15f * i)), s * (if (i == 0) 0.1f else 0.05f), StrokeCap.Round)
+                }
+                IosWidgetTypes.CONTACTS -> { // head and shoulders
+                    drawCircle(Color(0xFF8E8E93), s * 0.15f, Offset(s * 0.5f, s * 0.36f))
+                    drawArc(Color(0xFF8E8E93), 180f, 180f, true, Offset(s * 0.22f, s * 0.57f), Size(s * 0.56f, s * 0.44f))
+                }
+                IosWidgetTypes.MUSIC -> { // a note
+                    drawCircle(Color(0xFFFF2D55), s * 0.1f, Offset(s * 0.38f, s * 0.68f))
+                    drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
+                    drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.28f), Offset(s * 0.66f, s * 0.38f), s * 0.09f)
                 }
                 else -> { // calendar: red header bar + day number
                     drawRect(Color(0xFFFF3B30), Offset.Zero, Size(s, s * 0.28f))
@@ -297,6 +334,7 @@ private fun DetailSheet(
     val drag = remember { Animatable(0f) }
     val pager = rememberPagerState { entries.size }
     val e = entries[pager.currentPage.coerceIn(0, entries.lastIndex)]
+    val accent = addColour(e.iosType)
     val density = LocalDensity.current.density
     // Button: 448 pt below the sheet edge (Duo), kept above the bottom edge on short displays
     val buttonY = minOf(BUTTON_Y, screenH - top - BUTTON_H - BUTTON_BOTTOM)
@@ -324,10 +362,15 @@ private fun DetailSheet(
             drawLine(Color.Black, Offset(a, a), Offset(size.width - a, size.height - a), sw, StrokeCap.Round)
             drawLine(Color.Black, Offset(size.width - a, a), Offset(a, size.height - a), sw, StrokeCap.Round)
         }
-        Column(Modifier.fillMaxWidth().padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(e.subtitle, maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black, textAlign = TextAlign.Center))
-            Spacer(Modifier.height(6.dp))
-            BasicText(widgetDescription(e), maxLines = 2, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = GREY_TEXT, textAlign = TextAlign.Center))
+        // the preview below sits at a measured height: the headline keeps the drawn size
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            Column(Modifier.fillMaxWidth().padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BasicText(e.subtitle, maxLines = 2, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black, textAlign = TextAlign.Center))
+                Spacer(Modifier.height(6.dp))
+                // Android widgets have one text only: not the same line twice
+                val description = widgetDescription(e)
+                if (description != e.subtitle) BasicText(description, maxLines = 2, style = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = GREY_TEXT, textAlign = TextAlign.Center))
+            }
         }
         // Size carousel: current size centred, neighbours peek in at the edge
         val small = DesignTokens.widgetSmall.value
@@ -343,7 +386,7 @@ private fun DetailSheet(
             val pe = entries[i]
             val wide = DesignTokens.widgetWide.value
             val w = if (pe.cols >= 4) wide else small
-            val h = if (pe.rows >= 4) wide * LARGE_ASPECT else small
+            val h = if (pe.rows >= 6) wide * XL_ASPECT else if (pe.rows >= 4) wide * LARGE_ASPECT else small
             // fits in height and width (neighbours peek in further)
             val fit = minOf(1f, pagerH / h, (sheetW - 2 * PAGER_PEEK) / w)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -359,7 +402,7 @@ private fun DetailSheet(
         }
         Box(
             Modifier.padding(top = buttonY.dp, start = BUTTON_SIDE.dp, end = BUTTON_SIDE.dp).fillMaxWidth().height(BUTTON_H.dp)
-                .clip(CircleShape).background(GREEN)
+                .clip(CircleShape).background(accent)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onAdd(e) },
             contentAlignment = Alignment.Center,
         ) {
@@ -367,8 +410,8 @@ private fun DetailSheet(
                 Canvas(Modifier.size(18.dp)) {
                     drawCircle(Color.White, size.width / 2)
                     val a = size.width * 0.27f; val sw = size.width * 0.12f
-                    drawLine(GREEN, center + Offset(-a, 0f), center + Offset(a, 0f), sw, StrokeCap.Round)
-                    drawLine(GREEN, center + Offset(0f, -a), center + Offset(0f, a), sw, StrokeCap.Round)
+                    drawLine(accent, center + Offset(-a, 0f), center + Offset(a, 0f), sw, StrokeCap.Round)
+                    drawLine(accent, center + Offset(0f, -a), center + Offset(0f, a), sw, StrokeCap.Round)
                 }
                 Spacer(Modifier.width(8.dp))
                 BasicText(stringResource(R.string.add_widget), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = Color.White))
@@ -379,12 +422,21 @@ private fun DetailSheet(
 
 @Composable
 private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
+    io.github.janhurn9400.liquidy.ui.home.STACK -> stringResource(R.string.widget_smart_stack_desc)
     IosWidgetTypes.BATTERY -> stringResource(R.string.widget_batteries_long)
     IosWidgetTypes.CLOCK -> stringResource(R.string.widget_clock_long)
     IosWidgetTypes.CALENDAR -> stringResource(R.string.widget_calendar_long)
     IosWidgetTypes.WEATHER -> stringResource(R.string.widget_weather_long)
     IosWidgetTypes.PHOTOS -> stringResource(R.string.widget_photos_long)
     IosWidgetTypes.REMINDERS -> stringResource(R.string.widget_reminders_long)
+    IosWidgetTypes.SCREEN_TIME -> stringResource(R.string.widget_screen_time)
+    IosWidgetTypes.MUSIC -> stringResource(R.string.widget_music)
+    IosWidgetTypes.SHORTCUTS -> stringResource(R.string.widget_shortcuts)
+    IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
+    IosWidgetTypes.STOCKS -> stringResource(R.string.widget_stocks)
+    IosWidgetTypes.NEWS -> stringResource(R.string.widget_news)
+    IosWidgetTypes.MONTH -> stringResource(R.string.widget_month)
+    IosWidgetTypes.CONTACTS -> stringResource(R.string.widget_contacts)
     else -> e.subtitle
 }
 
@@ -413,6 +465,7 @@ private const val CLOSE_RIGHT = 32f
 private const val TITLE_Y = 92f
 private const val PREVIEW_CY = 295f
 private const val LARGE_PAGER_GROW = 1.45f
+private const val XL_ASPECT = 550f / 334f // [SOURCED] foldable simulator, extra large portrait 334 × 550 pt
 private const val LARGE_ASPECT = 830f / 796f // iPhone large [MEASURED docs/reference/widgets/03]
 private const val PAGER_PEEK = 70f
 private const val DOTS_Y = 426f
@@ -433,3 +486,10 @@ private const val BACK_DIM = 0.13f
 private val GREY_TEXT = Color(0xFF8E8E93)
 private val SEPARATOR = Color(0xFFDCDCE0)
 private val GREEN = Color(0xFF34C759)
+
+/** The button takes the app's own colour: calendar and music are red (review video 3:30), the rest keep the measured green. */
+private fun addColour(type: String?) = when (type) {
+    IosWidgetTypes.CALENDAR -> Color(0xFFFF3B30)
+    IosWidgetTypes.MUSIC -> Color(0xFFFA2D48)
+    else -> GREEN
+}

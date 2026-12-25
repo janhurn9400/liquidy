@@ -12,11 +12,12 @@ import androidx.compose.ui.graphics.asImageBitmap
  * Liquidy can't read another app's pixels live, so the accessibility service takes ONE screenshot the moment the glass
  * is about to appear, and the glass refracts that still (WallpaperGlass with the shot as its "wallpaper"). Android allows
  * about three per second; one per appearance is enough — while a pill or a pulled panel is on screen the app behind
- * barely moves. The shot stays in memory only and is dropped with the next one. Secure windows (FLAG_SECURE) give no
+ * barely moves. The shot stays in memory only (never written
+ * or logged) and is let go when the glass that asked for it closes. Secure windows (FLAG_SECURE) give no
  * picture → the caller falls back to frosted / dark glass.
  */
 object ScreenBackdrop {
-    /** The last shot (screen pixels, current rotation), or null. */
+    /** The last shot (screen pixels, current rotation), only while it can still be handed out again; else null. */
     @Volatile var last: ImageBitmap? = null
         private set
     private var takenAt = 0L
@@ -39,6 +40,8 @@ object ScreenBackdrop {
                         sw?.asImageBitmap()
                     }.getOrNull()
                     last = img
+                    // only held for the rate limit: after that nobody but the glass that asked keeps it
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (last === img) last = null }, MIN_INTERVAL_MS)
                     onDone(img)
                 }
                 override fun onFailure(errorCode: Int) { android.util.Log.w("ScreenBackdrop", "screenshot failed $errorCode"); onDone(null) }

@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.glass
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -54,6 +55,7 @@ fun GlassSurface(
      * only the glass moves (otherwise the wallpaper in the folder icon would jiggle along in edit mode).
      */
     counterTransform: (() -> Triple<Float, Float, Float>)? = null,
+    rim: Boolean = true,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) } // only a trigger for redrawing on position change
@@ -84,7 +86,7 @@ fun GlassSurface(
             }
         }
         content()
-        GlassRim(shape, Modifier.matchParentSize())
+        if (rim) GlassRim(shape, Modifier.matchParentSize())
     }
 }
 
@@ -108,19 +110,23 @@ private const val RIM_BOTTOM = 0.9f  // bottom edge slightly weaker than the top
 
 @Composable
 fun GlassRim(shape: Shape, modifier: Modifier, lightAlpha: Float = DesignTokens.glassRimHighlight.value) {
-    Canvas(modifier) {
-        val w = DesignTokens.glassRimWidth.dp.toPx()
-        if (w <= 0f) return@Canvas
-        val light = Color.White.copy(alpha = lightAlpha)
-        val dark = Color.Black.copy(alpha = DesignTokens.glassRimShadow.value)
-        // vertical gradient: light rim at the top/bottom, dark in the middle (= side edges)
-        val brush = Brush.verticalGradient(
-            0f to light, 0.3f to dark, 0.7f to dark, 1f to light,
-        )
-        val inner = Size(size.width - w, size.height - w)
-        val outline = shape.createOutline(inner, layoutDirection, this)
-        translate(w / 2f, w / 2f) {
-            drawOutline(outline, brush, style = Stroke(width = w))
-        }
+    Canvas(modifier) { drawGlassRim(shape, lightAlpha) }
+}
+
+/** The edge of our Liquid Glass: light top and bottom (skipped at [lightAlpha] 0) and the dark hairline all around. */
+fun DrawScope.drawGlassRim(shape: Shape, lightAlpha: Float = DesignTokens.glassRimHighlight.value) {
+    fun rim(width: Float, ends: Color, sides: Color) {
+        if (width <= 0f) return
+        // vertical gradient: the middle of the height is the side edges
+        val brush = Brush.verticalGradient(0f to ends, 0.3f to sides, 0.7f to sides, 1f to ends)
+        val outline = shape.createOutline(Size(size.width - width, size.height - width), layoutDirection, this)
+        translate(width / 2f, width / 2f) { drawOutline(outline, brush, style = Stroke(width = width)) }
     }
+    // light rim top/bottom, then the dark hairline over its outermost part
+    if (lightAlpha > 0f) rim(DesignTokens.glassRimWidth.dp.toPx(), Color.White.copy(alpha = lightAlpha), Color.Transparent)
+    rim(
+        DesignTokens.glassEdgeWidth.dp.toPx(),
+        Color.Black.copy(alpha = DesignTokens.glassEdgeTop.value),
+        Color.Black.copy(alpha = DesignTokens.glassRimShadow.value),
+    )
 }

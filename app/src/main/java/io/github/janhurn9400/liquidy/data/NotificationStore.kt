@@ -53,6 +53,8 @@ object NotificationStore {
         val autoCancel: Boolean,
         val clearable: Boolean,
         internal val postTime: Long,
+        /** The app marked it VISIBILITY_SECRET: never on a locked screen. */
+        val secret: Boolean = false,
     ) {
         val replyAction: Action? get() = actions.firstOrNull { it.remoteInput != null }
     }
@@ -83,17 +85,38 @@ object NotificationStore {
             val n = sbn.notification
             if (sbn.isOngoing || n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) continue
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 && sbn.groupKey in childGroups) continue
+            val lock = AppLocks.of(c, sbn.packageName, sbn.user)
+            if (lock == AppLocks.State.Hidden) continue
             seen += sbn.key
             val old = cache[sbn.key]
             val item = if (old != null && old.postTime == sbn.postTime) old else runCatching { read(c, sbn) }
                 .onFailure { android.util.Log.w("NcStore", "can't read ${sbn.key}", it) }.getOrNull() ?: continue
             cache[sbn.key] = item
-            next += item
+            val shown = if (lock == AppLocks.State.Locked) veiled(c, item) else item
+            next += if (NotificationOptions.inSummary(sbn.key, sbn.postTime)) shown.inStack(NotificationOptions.SUMMARY_KEY) else shown
         }
         cache.keys.retainAll(seen)
         next.sortByDescending { it.time }
         items = next
     }
+
+    private fun Item.inStack(k: String) = Item(key, pkg, user, appLabel, k, title, text, picture, largeIcon, appIcon,
+        time, messages, actions, contentIntent, autoCancel, clearable, postTime, secret)
+
+    /** [all] as the lock screen may show them: secret ones left out, and without previews only that there is something. */
+    fun forLockScreen(c: Context, all: List<Item>): List<Item> {
+        val shown = all.filterNot { it.secret }
+        return if (LockScreen.redact) shown.map { veiled(c, it) } else shown
+    }
+
+    /** Without "Notification Center" while locked: only what has arrived since the lock screen came up. */
+    fun since(all: List<Item>, time: Long): List<Item> = all.filter { it.postTime >= time }
+
+    /** From a locked app (or on the lock screen without previews): that there is something, not what. */
+    private fun veiled(c: Context, i: Item) = Item(i.key, i.pkg, i.user, i.appLabel, i.stackKey, title = i.appLabel,
+        text = c.getString(io.github.janhurn9400.liquidy.R.string.lock_notification), picture = null, largeIcon = null, appIcon = i.appIcon,
+        time = i.time, messages = emptyList(), actions = emptyList(), contentIntent = i.contentIntent, autoCancel = i.autoCancel,
+        clearable = i.clearable, postTime = i.postTime, secret = i.secret)
 
     private fun read(c: Context, sbn: StatusBarNotification): Item? {
         val n = sbn.notification
@@ -127,7 +150,7 @@ object NotificationStore {
                 else runCatching { pm.getApplicationIcon(sbn.packageName).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull(),
             time = if (n.`when` > 0) n.`when` else sbn.postTime, messages = messages, actions = actions,
             contentIntent = n.contentIntent, autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
-            clearable = sbn.isClearable, postTime = sbn.postTime,
+            clearable = sbn.isClearable, postTime = sbn.postTime, secret = n.visibility == Notification.VISIBILITY_SECRET,
         )
     }
 
@@ -179,10 +202,17 @@ object NotificationStore {
         ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
     else null
 
+    /** Fires an app's PendingIntent from the launcher or an overlay of the accessibility service. */
+    fun send(c: Context, pi: PendingIntent): Boolean = runCatching { pi.send(c, 0, null, null, null, null, sendOptions()) }.isSuccess
+
     /** Tap on a card: the app's content intent; auto-cancel ones disappear like in Android's shade. */
     fun open(c: Context, item: Item): Boolean {
         val pi = item.contentIntent ?: return false
-        val ok = runCatching { pi.send(c, 0, null, null, null, null, sendOptions()) }.isSuccess
+        if (AppLocks.of(c, item.pkg, item.user) != AppLocks.State.Open) {
+            AppLocks.unlock(c, item.appLabel) { if (send(c, pi) && item.autoCancel) dismiss(item) }
+            return true
+        }
+        val ok = send(c, pi)
         if (ok && item.autoCancel) dismiss(item)
         return ok
     }
@@ -199,8 +229,19 @@ object NotificationStore {
         runCatching { service?.cancelNotifications(keys.toTypedArray()) }
     }
 
-    /** Options › Mute: hides the notifications for [ms] (Android brings them back afterwards, like the original's mute). */
-    fun snooze(list: List<Item>, ms: Long) {
+    /** Options › Mute: the app of [list] stays quiet for [ms] — what is there now and what it posts meanwhile
+     *  ([MutedApps]); Android brings all of it back afterwards. */
+    fun mute(c: Context, list: List<Item>, ms: Long) {
+        val first = list.firstOrNull() ?: return
+        // made-up test apps share one package: only their cards are hidden
+        if (first.stackKey == NotificationBadges.key(first.pkg, first.user)) MutedApps.mute(c, first.stackKey, first.appLabel, ms)
+        snooze(list, ms)
+    }
+
+    /** A notification of a muted app arrived: hand it back to Android until [ms] from now. */
+    internal fun holdBack(sbn: StatusBarNotification, ms: Long) { runCatching { service?.snoozeNotification(sbn.key, ms) } }
+
+    private fun snooze(list: List<Item>, ms: Long) {
         val keys = list.map { it.key }.toSet()
         items = items.filter { it.key !in keys }
         keys.forEach { k -> runCatching { service?.snoozeNotification(k, ms) } }
@@ -225,7 +266,7 @@ object NotificationStore {
 
     /** Any other action button (e.g. "Mark as read"). */
     fun perform(c: Context, action: Action): Boolean =
-        runCatching { action.intent.send(c, 0, null, null, null, null, sendOptions()) }.isSuccess
+        send(c, action.intent)
 
     /** The separate Notification Tester app (module :notiftest): its made-up apps get their own stacks too. */
     const val TESTER_PKG = "io.github.janhurn9400.liquidy.notiftest"

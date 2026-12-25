@@ -8,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.janhurn9400.liquidy.data.AppLocks
 import androidx.compose.ui.geometry.Offset
 import io.github.janhurn9400.liquidy.data.AppEntry
 import io.github.janhurn9400.liquidy.data.AppRepository
@@ -60,6 +61,8 @@ class DragState(
     var hover by mutableStateOf<DropTarget?>(initialHover)
     /** Item whose centre is being held over → dropping creates/fills a folder (M-MERGE). */
     var mergeTarget by mutableStateOf<String?>(null)
+    /** Held out of the App Library: it goes to the Home Screen even if it is let go without being moved. */
+    var landsAnyway = false
     val lift = Animatable(1f)
 }
 
@@ -80,7 +83,14 @@ class FolderFly(val key: String, val folder: String, val from: androidx.compose.
 /** Opened folder; [iconTopLeft] = screen position of the folder icon (start/end of the animation). */
 @Stable
 /** [iconScale] = visible size of the folder icon relative to the grid icon (Duo dock < 1, HomeGeometry.dockIconScale). */
-class OpenFolder(val id: String, val iconTopLeft: Offset, val iconScale: Float = 1f) {
+class OpenFolder(id: String, val iconTopLeft: Offset, val iconScale: Float = 1f) {
+    /** The folder whose icon was tapped; [id] is what the panel shows (a folder inside it, after tapping that). */
+    val rootId = id
+    var id by androidx.compose.runtime.mutableStateOf(id)
+    /** Page of the outer folder, to return to from a folder inside it. */
+    var rootPage = 0f
+    /** Content fading in after moving into or out of a folder inside (0 → 1). */
+    val swap = Animatable(1f)
     val progress = Animatable(0f)
     /** Being closed (morphs into the icon without a crossfade). */
     var closing by androidx.compose.runtime.mutableStateOf(false)
@@ -97,6 +107,9 @@ object LibraryFlying { var key by androidx.compose.runtime.mutableStateOf<String
 
 const val INSTANCE_SEP = "~i"
 fun appKeyOf(key: String) = key.substringBefore(INSTANCE_SEP)
+
+/** Every app and widget key behind [id]: a folder's contents, including folders inside it. */
+private fun leaves(id: String, folders: Map<String, SavedFolder>): List<String> = folders[id]?.apps?.flatMap { leaves(it, folders) } ?: listOf(id)
 
 class AppMap(private val base: Map<String, AppEntry>) : Map<String, AppEntry> by base {
     override fun get(key: String): AppEntry? = base[key] ?: if (INSTANCE_SEP in key) base[appKeyOf(key)] else null
@@ -122,6 +135,8 @@ sealed interface MenuGlyph {
     data object Stack : MenuGlyph
     data object Settings : MenuGlyph
     data object ChangeIcon : MenuGlyph
+    data object Lock : MenuGlyph
+    data object Rename : MenuGlyph
     data class Bitmap(val image: androidx.compose.ui.graphics.ImageBitmap?) : MenuGlyph
 }
 
@@ -138,6 +153,8 @@ class ContextMenuState(
     val sizes: List<Pair<Int, Int>> = emptyList(),
     /** Base size of the icon relative to the grid icon (Duo dock: 48/60) — the lifted icon stays as big as its slot. */
     val iconScale: Float = 1f,
+    /** Widget whose app is known: the size bar offers the plain icon too. */
+    val asIcon: Boolean = false,
 ) {
     val menu = Animatable(0f)
     val dim = Animatable(0f)
@@ -160,9 +177,18 @@ class WidgetResize(val key: String, val start: androidx.compose.ui.geometry.Size
     val blur = Animatable(0f)
 }
 
-/** iOS sizes: small, medium, large (extra large doesn't exist on the iPhone — greyed out in the menu). */
+/** iOS sizes: small, medium, large. Extra large ([WIDGET_XL]) only for widgets that offer it — greyed out in the menu otherwise. */
 val WIDGET_SIZES = listOf(2 to 2, 4 to 2, 4 to 4)
+/** Extra large: a whole page (new on phones in iOS 27, T-WIDGET-GRID). */
+val WIDGET_XL = 4 to 6
 const val STACK = "stack"
+/** "Size" of a plain app icon in the size bar. */
+internal val ICON_SIZE = 1 to 1
+
+/** New size — for a stack also for the widgets in it (they lay out their content by their own cols/rows). */
+private fun WidgetSpec.resized(cols: Int, rows: Int): WidgetSpec =
+    copy(cols = cols, rows = rows, stack = stack.map { it.copy(cols = cols, rows = rows) })
+
 const val SHOCK_DURATION_S = 0.6f
 // Flight from the picker [MEASURED] recording 10:40 (green ring tracked): flight 47.56 → 47.94 s, landing 1.16× →
 // 0.87× (48.25 s) → 1.0 (48.50 s) ⇒ 0.94 s total. t runs linearly, HomeScreen computes the phases (WidgetFlight).
@@ -210,7 +236,7 @@ class HomeModel(
     private val store: LayoutStore,
     val repository: AppRepository,
     private val scope: CoroutineScope,
-) {
+) : io.github.janhurn9400.liquidy.ui.search.SearchHost {
     var apps by mutableStateOf<Map<String, AppEntry>>(AppMap(emptyMap()))
         private set
     var pages by mutableStateOf<List<List<String>>>(listOf(emptyList()))
@@ -271,7 +297,7 @@ class HomeModel(
         if (key !in today) return
         todayDrag = null
         today = today - key
-        pages = pages.toMutableList().also { if (it.isEmpty()) it += emptyList<String>(); it[0] = listOf(key) + it[0] }
+        pages = pages.toMutableList().also { if (it.isEmpty()) it += emptyList<String>(); it[0] = it[0] + key }
         anims.remove(key)
         todayLiftKey = null
         startDrag(key, pointer, cellTopLeftScreen)
@@ -326,7 +352,7 @@ class HomeModel(
         }
         widgets = widgets.filterKeys { it in keepToday }
         val T = io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes
-        val cols = DesignTokens.GRID_COLUMNS
+        val cols = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns
         fun page(vararg items: Pair<String?, Int>) = GridPlacement.canonical(items.mapNotNull { (k, c) -> k?.let { it to c } }, ::sizeOf)
         // Page 1: weather wide, below it calendar + clock, at the bottom the everyday apps
         val p1 = page(
@@ -366,6 +392,22 @@ class HomeModel(
 
     /** Set by MainActivity: remove an Android widget (AppWidgetHost.deleteAppWidgetId). */
     var onAndroidWidgetRemoved: (Int) -> Unit = {}
+    /** Android widgets whose own settings screen can be opened again ("Edit Widget"). */
+    var canReconfigureAndroidWidget: (Int) -> Boolean = { false }
+    var reconfigureAndroidWidget: (Int) -> Unit = {}
+
+    /** Set by MainActivity: does the Android widget's provider allow the extra-large size? */
+    var androidWidgetOffersXl: (Int) -> Boolean = { false }
+
+    /** Sizes this widget offers (size bar, resize handle); a stack offers extra large only if everything in it does. */
+    fun widgetSizes(key: String): List<Pair<Int, Int>> {
+        fun xl(w: WidgetSpec): Boolean = when (w.type) {
+            STACK -> w.stack.isNotEmpty() && w.stack.all(::xl)
+            "android" -> androidWidgetOffersXl(w.appWidgetId)
+            else -> w.type in io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.extraLarge
+        }
+        return if (widgets[key]?.let(::xl) == true) WIDGET_SIZES + WIDGET_XL else WIDGET_SIZES
+    }
 
     /** Insert a widget at the top of the current page (iOS), the rest flows on. */
     /**
@@ -405,6 +447,9 @@ class HomeModel(
         }
     }
 
+    /** The widget added last, with the pages before and after: removing it again brings back what it pushed away. */
+    private var lastAdded: Triple<String, List<List<String>>, List<List<String>>>? = null
+
     /** New widget; returns its ID (for the landing animation). */
     fun addWidget(spec: WidgetSpec, page: Int): String {
         val id = WIDGET_PREFIX + java.util.UUID.randomUUID().toString()
@@ -412,8 +457,10 @@ class HomeModel(
         val p = pages.toMutableList()
         val target = page.coerceIn(0, p.lastIndex.coerceAtLeast(0))
         if (p.isEmpty()) p += emptyList<String>()
-        p[target] = listOf(id) + p[target]
+        val before = pages
+        p[target] = GridPlacement.keepOnPage(listOf(id) + p[target], id, ::sizeOf)
         pages = GridPlacement.flow(p, ::sizeOf)
+        lastAdded = Triple(id, before, pages)
         save()
         return id
     }
@@ -435,7 +482,9 @@ class HomeModel(
     /** Rect follows the finger (rubber-band-like beyond small/large); size step changes live → icons reflow. */
     fun updateResize(delta: Offset, geo: HomeGeometry) {
         val r = resize ?: return
-        val min = geo.widgetSize(2, 2); val max = geo.widgetSize(4, 4)
+        val spec = widgets[r.key] ?: return
+        val steps = widgetSizes(r.key).map { it to geo.widgetSize(it.first, it.second) }
+        val min = steps.first().second; val max = steps.last().second; val large = geo.widgetSize(4, 4)
         fun rb(v: Float, lo: Float, hi: Float): Float = when {
             v < lo -> lo - (lo - v) * RESIZE_RUBBER
             v > hi -> hi + (v - hi) * RESIZE_RUBBER
@@ -443,22 +492,19 @@ class HomeModel(
         }
         val w = rb(r.start.width + delta.x, min.width, max.width)
         val h = rb(r.start.height + delta.y, min.height, max.height)
-        // Blur = distance to the nearest allowed size (iOS: the closer to small/medium/large, the sharper)
-        val half = Offset((max.width - min.width) / 2, (max.height - min.height) / 2)
-        val sizes = listOf(min.width to min.height, max.width to min.height, max.width to max.height)
-        val d = sizes.minOf { (sw, sh) -> maxOf(kotlin.math.abs(w - sw) / half.x, kotlin.math.abs(h - sh) / half.y) }.coerceIn(0f, 1f)
+        // Blur = distance to the nearest allowed size (iOS: the closer to a real size, the sharper). Half a step in height is
+        // the same between all sizes (two rows apart each)
+        val half = Offset((max.width - min.width) / 2, (large.height - min.height) / 2)
+        fun distance(s: androidx.compose.ui.geometry.Size) = maxOf(kotlin.math.abs(w - s.width) / half.x, kotlin.math.abs(h - s.height) / half.y)
+        val d = steps.minOf { distance(it.second) }.coerceIn(0f, 1f)
         val blur = d * d * (3f - 2f * d) // soft (smoothstep)
         scope.launch { r.w.snapTo(w); r.h.snapTo(h); r.blur.snapTo(blur) }
-        // only real sizes (small 2×2, medium 4×2, large 4×4) — the nearest one; never tall and narrow (2×4)
-        val (cols, rows) = listOf(2 to 2, 4 to 2, 4 to 4).minBy { (c, rw) ->
-            val sw = if (c == 4) max.width else min.width; val sh = if (rw == 4) max.height else min.height
-            maxOf(kotlin.math.abs(w - sw) / half.x, kotlin.math.abs(h - sh) / half.y)
-        }
-        val spec = widgets[r.key] ?: return
+        // only real sizes (small 2×2, medium 4×2, large 4×4, extra large 4×6) — the nearest one; never tall and narrow (2×4)
+        val (cols, rows) = steps.minBy { distance(it.second) }.first
         if (spec.cols != cols || spec.rows != rows) {
-            widgets = widgets + (r.key to spec.copy(cols = cols, rows = rows))
+            widgets = widgets + (r.key to spec.resized(cols, rows))
             // push on only as much as needed — always from the starting layout
-            pages = GridPlacement.flow(resizeBasePages, ::sizeOf).filterIndexed { i, pg -> pg.isNotEmpty() || i == 0 }
+            pages = flowKeeping(resizeBasePages, r.key).filterIndexed { i, pg -> pg.isNotEmpty() || i == 0 }
         }
     }
 
@@ -486,17 +532,68 @@ class HomeModel(
         resize = r
         // undispatched: blurred before the next frame (a dispatched launch could let one sharp frame of the new size through)
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { r.blur.snapTo(1f) }
-        widgets = widgets + (key to spec.copy(cols = cols, rows = rows))
-        pages = GridPlacement.flow(pages, ::sizeOf)
+        widgets = widgets + (key to spec.resized(cols, rows))
+        pages = flowKeeping(pages, key)
         endResize(geo)
+    }
+
+    /** Reflow after [key] changed size or appeared: it stays on its page, the others make way. */
+    private fun flowKeeping(base: List<List<String>>, key: String): List<List<String>> =
+        GridPlacement.flow(base.map { GridPlacement.keepOnPage(it, key, ::sizeOf) }, ::sizeOf)
+
+    // ── Icon ↔ widget (size bar in the app's menu) ───────────────────────────────
+    /** Set by MainActivity: widget sizes an app offers (own widget for calendar, clock and photos, else the app's Android widgets). */
+    var appWidgetSizes: (AppEntry) -> List<Pair<Int, Int>> = { emptyList() }
+    /** Set by MainActivity: creates that widget (Android may ask first); null = declined. */
+    var createAppWidget: (AppEntry, Pair<Int, Int>, (WidgetSpec?) -> Unit) -> Unit = { _, _, done -> done(null) }
+    /** Set by MainActivity: package of the app a widget belongs to. */
+    var widgetPackage: (WidgetSpec) -> String? = { null }
+
+    fun appOfWidget(key: String): AppEntry? {
+        val w = widgets[key]?.takeIf { it.type != STACK } ?: return null
+        val pkg = widgetPackage(w) ?: return null
+        return apps.values.firstOrNull { it.component.packageName == pkg }
+    }
+
+    /** The app's icon [key] turns into its widget in the same place; the icon stays in the App Library. */
+    fun iconToWidget(key: String, size: Pair<Int, Int>, geo: HomeGeometry) {
+        val app = apps[key] ?: return
+        createAppWidget(app, size) { spec ->
+            if (spec == null) return@createAppWidget
+            if (pages.none { key in it }) { onAndroidWidgetRemoved(spec.appWidgetId); return@createAppWidget } // moved meanwhile
+            val id = WIDGET_PREFIX + java.util.UUID.randomUUID().toString()
+            widgets = widgets + (id to spec)
+            morphItem(id, androidx.compose.ui.geometry.Size(geo.icon, geo.icon))
+            pages = flowKeeping(pages.map { pg -> pg.map { if (it == key) id else it } }, id)
+            if (!onHome(app.key)) hidden = hidden + app.key
+            endResize(geo)
+        }
+    }
+
+    /** And back: the widget's app as an icon where the widget was. */
+    fun widgetToIcon(id: String) {
+        val app = appOfWidget(id) ?: return
+        val icon = newIconKey(app.key)
+        pages = pages.map { GridPlacement.lift(it, id, ::sizeOf, instead = icon) }
+        hidden = hidden - app.key
+        removeWidget(id) // saves
+    }
+
+    private fun morphItem(id: String, from: androidx.compose.ui.geometry.Size) {
+        val r = WidgetResize(id, from)
+        resize = r
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { r.blur.snapTo(1f) }
     }
 
     fun removeWidget(id: String) {
         val spec = widgets[id] ?: return
         if (spec.appWidgetId >= 0) onAndroidWidgetRemoved(spec.appWidgetId)
         spec.stack.forEach { if (it.appWidgetId >= 0) onAndroidWidgetRemoved(it.appWidgetId) }
+        // nothing moved since it was added: back to how it was (otherwise its place stays empty)
+        val undo = lastAdded?.takeIf { it.first == id && it.third == pages }
+        lastAdded = null
+        pages = undo?.second ?: pagesWithHole(id)
         widgets = widgets - id
-        pages = pagesWithHole(id)
         pruneEmptyPages()
         today = today - id
         anims.remove(id)
@@ -523,7 +620,35 @@ class HomeModel(
     fun shownWidget(key: String): WidgetSpec? {
         val w = widgets[key] ?: return null
         if (w.type != STACK || w.stack.isEmpty()) return w
-        return w.stack[stackPosition(key).value.roundToInt().coerceIn(0, w.stack.lastIndex)]
+        val items = stackItems(key, w)
+        return items[stackPosition(key).value.roundToInt().coerceIn(0, items.lastIndex)]
+    }
+
+    /** "Widget Suggestions": a widget shown at the end of a stack for now — never saved, not part of the layout. */
+    private val stackSuggestion = androidx.compose.runtime.mutableStateMapOf<String, WidgetSpec>()
+
+    /** What a stack pages through: its own widgets, then the current suggestion. */
+    fun stackItems(key: String, spec: WidgetSpec): List<WidgetSpec> =
+        stackSuggestion[key]?.let { spec.stack + it.copy(cols = spec.cols, rows = spec.rows) } ?: spec.stack
+
+    private fun showsSuggestion(key: String): Boolean {
+        val w = widgets[key] ?: return false
+        return stackSuggestion[key] != null && stackPosition(key).value.roundToInt() >= w.stack.size
+    }
+
+    /** Takes the suggestion away; a stack showing it jumps to its last own widget (editing, removed, no longer useful). */
+    private fun dropSuggestion(key: String) {
+        if (stackSuggestion.remove(key) == null) return
+        val last = (widgets[key]?.stack?.lastIndex ?: return).coerceAtLeast(0).toFloat()
+        val p = stackPosition(key)
+        if (p.targetValue > last || p.value > last) scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { p.snapTo(last) }
+    }
+
+    /** Menu "Add to Stack": the suggestion becomes a widget of the stack for good, in the place where it is shown. */
+    private fun keepSuggestion(key: String) {
+        val s = widgets[key] ?: return
+        val w = stackSuggestion.remove(key) ?: return
+        updateStack(key, s.stack + w.copy(cols = s.cols, rows = s.rows))
     }
 
     private var stackStart = 0f
@@ -534,22 +659,34 @@ class HomeModel(
     /**
      * Smart Rotate (iOS): when returning to the home screen every stack with the option enabled pages to the
      * currently most useful widget (data/SmartRotate), visible with briefly shown dots. Not shortly after manual paging.
+     * With "Widget Suggestions" on, a widget that isn't in the stack may join it for as long as it is useful.
      */
     fun smartRotateStacks() {
         if (editing) return
-        val stacks = widgets.filter { it.value.type == STACK && it.value.smartRotate && it.value.stack.size > 1 }
+        val stacks = widgets.filter { it.value.type == STACK && it.value.stack.size > 1 &&
+            (it.value.smartRotate || it.value.suggestions || stackSuggestion[it.key] != null) }
         if (stacks.isEmpty()) return
         rotateJob?.cancel()
         rotateJob = scope.launch {
             delay(SMART_ROTATE_DELAY_MS)
             val now = System.currentTimeMillis()
             val rankedNow = ranked
+            // types already somewhere on the home screen need no suggestion
+            val present = widgets.values.flatMap { if (it.type == STACK) it.stack else listOf(it) }.map { it.type }.toSet()
             for ((key, spec) in stacks) {
                 if (now - (stackTouched[key] ?: 0L) < SMART_ROTATE_QUIET_MS) continue
+                val rotate = io.github.janhurn9400.liquidy.data.SmartRotate
+                val suggestion = if (!spec.suggestions) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    rotate.suggest(repository.context, spec.stack, present, spec.cols, spec.rows, rankedNow)
+                }
+                if (editing || stackEditKey == key || widgets[key]?.stack != spec.stack) continue // changed meanwhile
+                if (suggestion == null) dropSuggestion(key) else stackSuggestion[key] = suggestion
                 val cur = stackPosition(key).value.roundToInt()
-                val to = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    io.github.janhurn9400.liquidy.data.SmartRotate.pick(repository.context, spec.stack, cur, rankedNow)
-                } ?: continue
+                val to = if (suggestion != null) spec.stack.size.takeIf { it != cur } ?: continue
+                    else if (!spec.smartRotate) continue
+                    else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        rotate.pick(repository.context, spec.stack, cur, rankedNow)
+                    } ?: continue
                 launch {
                     stackDotsAlpha(key).animateTo(1f, Motion.stackFrame.spec())
                     stackPosition(key).animateTo(to.toFloat(), Motion.stackSnap.spec())
@@ -573,14 +710,14 @@ class HomeModel(
 
     /** [dy] = finger travel since start (px), [h] = widget height. Swipe up → next widget; rubber-band-like at the ends. */
     fun stackDrag(key: String, dy: Float, h: Float) {
-        val n = widgets[key]?.stack?.size ?: return
+        val n = widgets[key]?.let { stackItems(key, it).size } ?: return
         val raw = stackStart - dy / h
         val v = when { raw < 0f -> raw * STACK_RUBBER; raw > n - 1f -> (n - 1f) + (raw - (n - 1f)) * STACK_RUBBER; else -> raw }
         scope.launch { stackPosition(key).snapTo(v) }
     }
 
     fun stackDragEnd(key: String, velocityY: Float, h: Float) {
-        val n = widgets[key]?.stack?.size ?: return
+        val n = widgets[key]?.let { stackItems(key, it).size } ?: return
         val p = stackPosition(key)
         // Momentum: a fast swipe pages exactly one further
         val base = stackStart.roundToInt()
@@ -614,6 +751,7 @@ class HomeModel(
 
     fun openStackEditor(key: String) {
         if (widgets[key]?.type != STACK) return
+        dropSuggestion(key) // the editor lists only the stack's own widgets
         val m = contextMenu?.takeIf { it.key == key }
         // Start rect = lifted menu copy (rest slot × lift); the copy itself disappears immediately — the panel IS it (frame 288)
         stackEditFrom = m?.widgetRect?.let { r ->
@@ -636,6 +774,7 @@ class HomeModel(
 
     private fun updateStack(key: String, items: List<WidgetSpec>) {
         val s = widgets[key] ?: return
+        stackSuggestion.remove(key)
         when (items.size) {
             0 -> { removeWidget(key); closeStackEditor(); return }
             1 -> { widgets = widgets + (key to items[0]); stackPos.remove(key); closeStackEditor() } // one widget → no longer a stack
@@ -668,7 +807,7 @@ class HomeModel(
         val item = s.stack.getOrNull(index) ?: return
         val id = WIDGET_PREFIX + java.util.UUID.randomUUID().toString()
         widgets = widgets + (id to item)
-        pages = GridPlacement.flow(pages.map { pg -> pg.flatMap { if (it == key) listOf(key, id) else listOf(it) } }, ::sizeOf)
+        pages = flowKeeping(pages.map { pg -> pg.flatMap { if (it == key) listOf(key, id) else listOf(it) } }, id)
         updateStack(key, s.stack.filterIndexed { i, _ -> i != index })
         closeStackEditor()
     }
@@ -686,6 +825,7 @@ class HomeModel(
         val k = stackEditKey ?: return
         val s = widgets[k] ?: return
         widgets = widgets + (k to if (rotate) s.copy(smartRotate = !s.smartRotate) else s.copy(suggestions = !s.suggestions))
+        if (!rotate) stackSuggestion.remove(k)
         save()
     }
 
@@ -721,6 +861,12 @@ class HomeModel(
     var openFolder by mutableStateOf<OpenFolder?>(null)
         private set
 
+    /** [apps] plus a drawn tile for every folder that sits inside another folder, so folders can show it like an app. */
+    val tiles: Map<String, AppEntry> by derivedStateOf {
+        val inner = folders.values.flatMap { it.apps }.filter { it in folders }
+        if (inner.isEmpty()) apps else AppMap(apps + inner.associateWith { folderTile(it, folders.getValue(it), apps) })
+    }
+
     /** Tap feedback (M-PRESS) — only one icon at a time. */
     var pressedKey by mutableStateOf<String?>(null)
     val pressAlpha = Animatable(0f)
@@ -735,6 +881,15 @@ class HomeModel(
     /** 0 = still, 1 = full jiggle amplitude (M-JIGGLE). */
     val jiggleAmount = Animatable(0f)
     /** Scale of the minus badges and edit buttons (M-BADGE). */
+    /** Tweaks: the sheet of a swiped app icon, null = none. */
+    var iconSheet by mutableStateOf<IconSheetRequest?>(null)
+
+    fun shortcutsOf(app: AppEntry, glyphPx: Int) = repository.shortcuts(app, glyphPx)
+    fun runShortcut(app: AppEntry, shortcut: io.github.janhurn9400.liquidy.data.AppShortcut) = startShortcut(app, shortcut)
+
+    /** Scrolling dock (Tweaks): scrolled distance in px. */
+    val dockScroll = Animatable(0f)
+
     val badgeScale = Animatable(0f)
     /** Duo: ✓/brush top right (own curve, see enterEdit). 0 = gone, 1 = there. */
     val editButtons = Animatable(0f)
@@ -843,10 +998,10 @@ class HomeModel(
         }
     }
 
-    /** All apps alphabetically (without hidden ones), optionally filtered. */
+    /** All apps alphabetically, also those removed from the home screen ([apps] has no locked-away ones), optionally filtered. */
     fun libListApps(): List<AppEntry> {
         val q = libQuery.trim().lowercase()
-        return apps.values.filter { it.key !in hidden && (q.isEmpty() || it.label.lowercase().contains(q)) }
+        return apps.values.filter { q.isEmpty() || it.label.lowercase().contains(q) }
             .sortedWith(compareBy(java.text.Collator.getInstance()) { it.label })
     }
 
@@ -857,7 +1012,14 @@ class HomeModel(
     fun openCategory(index: Int) {
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         val cat = library.getOrNull(index) ?: return
-        if (cat.isHidden) return // iOS: Face ID — not here yet
+        if (cat.isHidden) {
+            AppLocks.unlock(repository.context, cat.name) { showCategory(cat.copy(apps = hiddenApps), index) }
+            return
+        }
+        showCategory(cat, index)
+    }
+
+    private fun showCategory(cat: LibraryCategory, index: Int) {
         val c = OpenCategory(cat, index, libraryScroll.value)
         openCategory = c
         scope.launch { c.progress.animateTo(1f, Motion.libCategory.spec()) }
@@ -892,9 +1054,9 @@ class HomeModel(
     val searchProgress = Animatable(0f)
     /** 0 = closed, 1 = open (dimming/blur/scale of the open state, independent of the offset). */
     val searchOpenAmount = Animatable(0f)
-    var searchOpen by mutableStateOf(false)
+    override var searchOpen by mutableStateOf(false)
         private set
-    var query by mutableStateOf("")
+    override var query by mutableStateOf("")
     var recents by mutableStateOf(store.loadRecents())
         private set
 
@@ -903,7 +1065,48 @@ class HomeModel(
     private var demoPagesApplied = -1
 
     // ── Loading / sync ──────────────────────────────────────────────────────
-    fun onAppsLoaded(list: List<AppEntry>) {
+    /** Apps in the App Library's Hidden folder; they are in no other list ([apps] doesn't have them either). */
+    var hiddenApps by mutableStateOf<List<AppEntry>>(emptyList())
+        private set
+    private var installed: List<AppEntry> = emptyList()
+
+    /** [apps] or a hidden one (only for what belongs to the open Hidden folder). */
+    fun appOrHidden(key: String): AppEntry? = apps[key] ?: hiddenApps.firstOrNull { it.key == appKeyOf(key) }
+
+    /** App whose "Require Unlock" dialog is open. */
+    var pendingLock by mutableStateOf<String?>(null)
+
+    /** Lock, hide or open up an app — after the unlock prompt, so nobody else can change it. */
+    fun setLock(key: String, state: AppLocks.State) {
+        val app = appOrHidden(key) ?: return
+        val c = repository.context
+        if (state != AppLocks.State.Open && !AppLocks.possible(c)) {
+            android.widget.Toast.makeText(c, io.github.janhurn9400.liquidy.R.string.lock_needs_screen_lock, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        AppLocks.unlock(c, app.label) {
+            val before = AppLocks.of(app.key)
+            if (state == AppLocks.State.Hidden) {
+                // off the home screen (each icon leaves its gap), also from pages that are hidden right now
+                (pages.flatten() + dock + folders.values.flatMap { it.apps }).filter { appKeyOf(it) == app.key }.distinct().forEach(::removeFromHome)
+                hiddenPages = hiddenPages.map { pg -> pg.copy(items = pg.items.filter { appKeyOf(it) != app.key }) }.filter { it.items.isNotEmpty() }
+            }
+            AppLocks.set(c, app.key, state)
+            if (before == AppLocks.State.Hidden || state == AppLocks.State.Hidden) {
+                // no longer hidden: back in the App Library, not on the home screen
+                if (state != AppLocks.State.Hidden) hidden = hidden + app.key
+                save()
+                if (openCategory?.category?.isHidden == true) closeCategory()
+                onAppsLoaded(installed)
+            }
+        }
+    }
+
+    fun onAppsLoaded(loaded: List<AppEntry>) {
+        AppLocks.load(repository.context)
+        installed = loaded
+        val (secret, list) = loaded.partition { AppLocks.of(it.key) == AppLocks.State.Hidden }
+        hiddenApps = secret
         apps = AppMap(list.associateBy { it.key })
         refreshSuggestions()
         val demo = DebugOptions.demoPages.value.roundToInt()
@@ -919,12 +1122,14 @@ class HomeModel(
             folders = emptyMap()
             hidden = emptySet()
             hiddenPages = emptyList()
+            focus = null
             widgets = emptyMap()
             today = defaultToday()
         } else {
             val valid = apps.keys
-            folders = saved.folders.mapValues { (_, f) -> f.copy(apps = f.apps.filter { appKeyOf(it) in valid }) }
+            fun installed(all: Map<String, SavedFolder>) = all.mapValues { (_, f) -> f.copy(apps = f.apps.filter { appKeyOf(it) in valid || it in all }) }
                 .filterValues { it.apps.isNotEmpty() }
+            folders = installed(installed(saved.folders)) // twice: an inner folder may have emptied
             widgets = saved.widgets
             today = saved.today?.filter { it in saved.widgets } ?: defaultToday()
             fun keep(id: String) = appKeyOf(id) in valid || id in folders || (id in widgets && id !in today) || GridPlacement.isGap(id)
@@ -933,9 +1138,11 @@ class HomeModel(
             dock = dock.filterNot(::isWidget)
             val p = saved.pages.map { GridPlacement.trim(it.filter(::keep)) }.filterNot(GridPlacement::isBlank).toMutableList()
             hiddenPages = saved.hiddenPages.map { it.copy(items = it.items.filter(::keep)) }.filter { it.items.isNotEmpty() }
+            focus = saved.focus
             val known = p.flatten().toSet() + dock + folders.values.flatMap { it.apps } + hidden + hiddenPages.flatMap { it.items }
             val newApps = list.map { it.key }.filter { it !in known }
-            newApps.forEach { key ->
+            if (io.github.janhurn9400.liquidy.data.HomeOptions.newAppsInLibraryOnly) hidden = hidden + newApps
+            else newApps.forEach { key ->
                 if (p.isEmpty() || !GridPlacement.fits(p.last() + key, ::sizeOf)) p += listOf(key) else p[p.lastIndex] = p.last() + key
             }
             pages = GridPlacement.flow(p.ifEmpty { listOf(emptyList()) }, ::sizeOf)
@@ -946,7 +1153,7 @@ class HomeModel(
 
     fun checkDemoPages() {
         if (demoPagesApplied != -1 && DebugOptions.demoPages.value.roundToInt() != demoPagesApplied) {
-            apps.values.toList().takeIf { it.isNotEmpty() }?.let { onAppsLoaded(it) }
+            installed.takeIf { it.isNotEmpty() }?.let { onAppsLoaded(it) }
         }
     }
 
@@ -956,7 +1163,82 @@ class HomeModel(
         save()
     }
 
-    private fun save() = store.save(SavedLayout(pages, dock, folders, hidden, widgets, today, hiddenPages))
+    /**
+     * Another grid (Tweaks): everything keeps its row and column where the new grid has them; what no longer fits moves
+     * behind the page's last item and from there on to the next page.
+     */
+    fun regrid(columns: Int, rows: Int) {
+        val tweaks = io.github.janhurn9400.liquidy.data.Tweaks
+        val from = tweaks.gridColumns
+        // where everything is, in the old grid
+        val overview = overviewPages()
+        val placed = overview.map { it.items to GridPlacement.place(it.items, ::sizeOf) }
+        tweaks.setGrid(repository.context, columns, rows)
+        val moved = placed.map { (page, cells) ->
+            val kept = ArrayList<Pair<String, Int>>()
+            val over = ArrayList<String>()
+            page.forEachIndexed { i, key ->
+                if (GridPlacement.isGap(key)) return@forEachIndexed
+                val (w, h) = sizeOf(key)
+                val col = cells[i] % from
+                val row = cells[i] / from
+                if (cells[i] >= 0 && col + w <= columns && row + h <= rows) kept += key to row * columns + col else over += key
+            }
+            GridPlacement.canonical(kept.sortedBy { it.second }, ::sizeOf) + over
+        }
+        // visible pages flow into each other; a hidden page that no longer holds everything continues on a hidden page behind it
+        val visible = ArrayDeque(GridPlacement.flow(moved.filterIndexed { i, _ -> overview[i].visible }, ::sizeOf))
+        val result = ArrayList<OverviewPage>()
+        overview.forEachIndexed { i, p ->
+            if (!p.visible) GridPlacement.flow(listOf(moved[i]), ::sizeOf).forEach { result += OverviewPage(it, false) }
+            else visible.removeFirstOrNull()?.let { result += OverviewPage(it, true) }
+        }
+        visible.forEach { result += OverviewPage(it, true) }
+        setOverview(result) // saves
+    }
+
+    /** The icon or widget just dragged, for the next [save]. */
+    private var droppedKey: String? = null
+
+    private fun save() {
+        if (editing) history.record(snapshot().also { it.movedWidget = droppedKey?.let(::isWidget) == true })
+        droppedKey = null
+        store.save(SavedLayout(pages, dock, folders, hidden, widgets, today, hiddenPages, focus))
+    }
+
+    // ── Undo / redo of moves (shake while editing) ─────────────────────
+    private data class Snapshot(val pages: List<List<String>>, val dock: List<String>, val folders: Map<String, SavedFolder>,
+                                val widgets: Map<String, WidgetSpec>, val hiddenPages: List<io.github.janhurn9400.liquidy.data.HiddenPage>) {
+        /** Whether the move that led here was a widget's; not part of the layout, so not of equality. */
+        var movedWidget = false
+    }
+
+    private val history = LayoutHistory<Snapshot> { s ->
+        (s.pages.flatten() + s.dock + s.hiddenPages.flatMap { it.items }).flatMap { leaves(it, s.folders) }.filterNot(GridPlacement::isGap).sorted() to s.widgets
+    }
+    private fun snapshot() = Snapshot(pages, dock, folders, widgets, hiddenPages)
+
+    /** The shake dialog is up. */
+    var undoAsked by mutableStateOf(false)
+    val canUndo get() = history.canUndo
+    val canRedo get() = history.canRedo
+    val undoIsWidget get() = history.undoing?.movedWidget == true
+    val redoIsWidget get() = history.redoing?.movedWidget == true
+
+    fun shaken() {
+        // not over an open folder: the move taken back may be the one that made it
+        if (editing && drag == null && pendingRemoval == null && openFolder == null && !customiseOpen && !widgetPickerOpen && (canUndo || canRedo)) { undoAsked = true; haptic() }
+    }
+
+    fun undoMove() = restore(history.undo())
+    fun redoMove() = restore(history.redo())
+
+    private fun restore(s: Snapshot?) {
+        undoAsked = false
+        if (s == null) return
+        pages = s.pages; dock = s.dock; folders = s.folders; hiddenPages = s.hiddenPages
+        save()
+    }
 
     // ── Edit mode ──────────────────────────────────────────────────────
     /** Haptic tick (set from HomeScreen, needs a View); checks itself whether haptics are on. */
@@ -964,7 +1246,9 @@ class HomeModel(
 
     fun enterEdit() {
         if (editing) return
+        stackSuggestion.keys.toList().forEach(::dropSuggestion)
         editing = true
+        history.start(snapshot())
         haptic() // iOS: noticeable when jiggling starts
         scope.launch { jiggleAmount.snapTo(1f) } // [MEASURED] no fade-in
         scope.launch { badgeScale.animateTo(1f, Motion.badge.spec()) }
@@ -980,13 +1264,17 @@ class HomeModel(
 
     fun exitEdit() {
         if (!editing) return
+        // The Home button leaves edit mode with the menu still up, or about to appear
+        if (editMenuOpen || editMenuJob?.isActive == true) closeEditMenu()
         drag = null
         editing = false
+        undoAsked = false
+        history.clear()
         scope.launch { jiggleAmount.animateTo(0f, Motion.jiggleStop.spec()) }
         scope.launch { badgeScale.animateTo(0f, Motion.badge.spec()) }
         // Duo [MEASURED 19:06:29, 11.97 → 11.98 s]: buttons disappear in one frame
         editButtonsJob?.cancel(); editButtonsJob = scope.launch { editButtons.snapTo(0f) }
-        pages = pages.filterNot(GridPlacement::isBlank).map(GridPlacement::trim).ifEmpty { listOf(emptyList()) }
+        pages = GridPlacement.flow(pages.filterNot(GridPlacement::isBlank), ::sizeOf).ifEmpty { listOf(emptyList()) }
         save()
     }
 
@@ -1014,10 +1302,10 @@ class HomeModel(
             pages.none { key in it } -> null
             // Target = cell (free placement); origin cell of the item
             else -> pages.indexOfFirst { key in it }.let { p ->
-                DropTarget.Page(p, GridPlacement.place(pages[p], ::sizeOf).getOrElse(pages[p].indexOf(key)) { 0 }.coerceAtLeast(0))
+                // not fitting yet (just arrived on a full page) → the last cell
+                DropTarget.Page(p, GridPlacement.place(pages[p], ::sizeOf)[pages[p].indexOf(key)].takeIf { it >= 0 } ?: (PER_PAGE - 1))
             }
         }
-        dragGap = GridPlacement.newGap()
         val d = DragState(key, pointer - iconTopLeftScreen, pointer, origin)
         drag = d
         scope.launch { d.lift.animateTo(DesignTokens.dragScale.value, Motion.dragLift.spec()) }
@@ -1025,9 +1313,6 @@ class HomeModel(
 
     private var pendingHover: DropTarget? = null
     private var hoverJob: Job? = null
-    /** Placeholder that stays at the origin while dragging (current iOS: the others don't move up). */
-    private var dragGap = GridPlacement.newGap()
-
     /** @param pagerPage currently visible page (rounded) */
     private var pendingMerge: String? = null
     private var mergeJob: Job? = null
@@ -1039,7 +1324,8 @@ class HomeModel(
         d.pointer = pointer
         // Folder intent: icon centre near the centre of another item → freeze reordering
         val merge = when {
-            isFolder(d.key) -> null
+            // Tweaks: a folder without folders of its own can go into another folder
+            isFolder(d.key) -> if (canNest(d.key)) findMergeCandidate(d, geo, pagerPage, pagerOffsetPx)?.takeIf(::isFolder) else null
             isWidget(d.key) -> findStackCandidate(d, geo, pagerPage, pagerOffsetPx) // equally sized widget → stack
             else -> findMergeCandidate(d, geo, pagerPage, pagerOffsetPx)
         }
@@ -1065,8 +1351,9 @@ class HomeModel(
         // Over an icon (not quite in the centre yet): DON'T make way — otherwise the target moves away before the folder intent
         // can arise. iOS makes way only when you hold next to it (user 10-14)
         // (not in the dock: there you're always close to a dock icon — inserting into the dock must still work)
-        if (!isFolder(d.key) && !isWidget(d.key) && !geo.inDockZone(d.pointer) &&
-            findMergeCandidate(d, geo, pagerPage, pagerOffsetPx, DesignTokens.folderMergeNear.value) != null) {
+        val near = if (isWidget(d.key) || geo.inDockZone(d.pointer)) null
+            else findMergeCandidate(d, geo, pagerPage, pagerOffsetPx, DesignTokens.folderMergeNear.value)
+        if (near != null && (!isFolder(d.key) || (isFolder(near) && canNest(d.key)))) {
             hoverJob?.cancel(); pendingHover = null
             return
         }
@@ -1123,22 +1410,28 @@ class HomeModel(
         }
         val local = center - Offset(pagerOffsetPx, 0f)
         // free placement: target is the cell under the icon (widget: top-left cell), no longer a list position
-        val targetCell = geo.slotAt(local, Int.MAX_VALUE).coerceIn(0, DesignTokens.GRID_COLUMNS * DesignTokens.GRID_ROWS - 1)
+        val targetCell = geo.slotAt(local, Int.MAX_VALUE).coerceIn(0, PER_PAGE - 1)
         return DropTarget.Page(page, targetCell)
     }
 
     /** Drops the dragged icon; screen→container conversion so it falls from the finger into the slot. */
     fun drop(geo: HomeGeometry, pagerPosition: Float) {
         val d = drag ?: return
+        droppedKey = d.key
         hoverJob?.cancel()
         mergeJob?.cancel()
         pendingHover = null
         pendingMerge = null
         badgeOwn.remove(d.key) // doesn't land in a slot (folder/back) → factor no longer needed
-        d.mergeTarget?.let { target -> mergeInto(d.key, target); drag = null; pruneEmptyPages(); save(); return }
+        d.mergeTarget?.let { target -> hidden = hidden - appKeyOf(d.key); mergeInto(d.key, target); drag = null; pruneEmptyPages(); save(); return }
         val result = computeDisplay()
         // dropped nowhere (e.g. dragged from the App Library but never over a page) → stays where it was
-        if (result.pages.none { d.key in it } && d.key !in result.dock) { drag = null; pruneEmptyPages(); return }
+        if (result.pages.none { d.key in it } && d.key !in result.dock) {
+            drag = null
+            if (d.landsAnyway) addToLastPage(d.key)
+            pruneEmptyPages()
+            return
+        }
         badgeOwn[d.key] = Animatable(0f)
         hidden = hidden - appKeyOf(d.key) // brought back from the App Library to the home screen
         val screenTopLeft = d.pointer - d.grabOffset
@@ -1147,7 +1440,7 @@ class HomeModel(
             else -> Container.Page(result.pages.indexOfFirst { d.key in it })
         }
         val local = when (container) {
-            Container.Dock -> screenTopLeft
+            Container.Dock -> screenTopLeft + Offset(dockScroll.value, 0f)
             is Container.Page -> screenTopLeft - Offset(geo.pageShift(container.index - pagerPosition), 0f)
         }
         val anim = anims.getOrPut(d.key) { IconAnim(container, local) }
@@ -1159,7 +1452,7 @@ class HomeModel(
         // Badge grows in smoothly immediately on release (user 10-14: waiting for the end of the landing spring felt sluggish)
         badgeOwn[d.key]?.let { a -> scope.launch { a.animateTo(1f, Motion.badgeDrag.spec()); if (badgeOwn[d.key] === a && drag?.key != d.key) badgeOwn.remove(d.key) } }
         pages = result.gapped.map(GridPlacement::trim)
-        dock = result.dock
+        dock = result.dock + (dock - d.key).drop(dockMax) // icons this screen has no slot for stay saved
         drag = null
         pruneEmptyPages() // e.g. page created at the front on which nothing was dropped after all
         save()
@@ -1212,6 +1505,9 @@ class HomeModel(
     }
 
     /** Puts [key] into folder [target] or creates a new folder from app [target] + [key] in its place. */
+    private fun canNest(folder: String) =
+        io.github.janhurn9400.liquidy.data.Tweaks.nestedFolders && folders[folder]?.apps?.none(::isFolder) == true
+
     private fun mergeInto(key: String, target: String) {
         val basePages = pagesWithHole(key)
         val baseDock = dock - key
@@ -1219,7 +1515,9 @@ class HomeModel(
             val t = widgets.getValue(target); val k = widgets.getValue(key)
             fun parts(w: WidgetSpec) = if (w.type == STACK) w.stack else listOf(w)
             val items = parts(k) + parts(t)
-            widgets = widgets - key + (target to WidgetSpec(STACK, t.cols, t.rows, stack = items))
+            // an existing stack keeps its Smart Rotate / Widget Suggestions switches
+            val stack = listOf(t, k).firstOrNull { it.type == STACK } ?: WidgetSpec(STACK, t.cols, t.rows)
+            widgets = widgets - key + (target to stack.copy(cols = t.cols, rows = t.rows, stack = items))
             stackPos.remove(target)
             pages = basePages
             return
@@ -1279,13 +1577,16 @@ class HomeModel(
     /** Duo: menu is flowing back into the brush right now (different droplet shape than when opening). */
     var editMenuClosing by mutableStateOf(false)
 
+    /** The Duo menu flows out in stages; closing has to stop them, or the menu comes back. */
+    private var editMenuJob: Job? = null
+
     fun openEditMenu(duo: Boolean = false) {
         if (!duo) {
             editMenuOpen = true
-            scope.launch { editMenu.animateTo(1f, Motion.ctxMenu.spec()) }
+            editMenuJob = scope.launch { editMenu.animateTo(1f, Motion.ctxMenu.spec()) }
             return
         }
-        scope.launch {
+        editMenuJob = scope.launch {
             // Droplet lies congruently on the button immediately (button itself hidden) → it lights up and flows off
             editMenu.snapTo(0f)
             editMenuOpen = true
@@ -1298,7 +1599,9 @@ class HomeModel(
     }
 
     fun closeEditMenu() {
-        scope.launch {
+        editMenuJob?.cancel()
+        editMenuJob = scope.launch {
+            launch { editBrushFlash.animateTo(0f, androidx.compose.animation.core.tween(BRUSH_FLASH_OUT_MS)) }
             // Duo: droplet withdraws into the brush (same path backwards, a bit faster)
             if (io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle) {
                 // [MEASURED video 4] closing ≈ 0.22 s into the button: shrinks quickly at first, then drawn in slowly
@@ -1339,7 +1642,10 @@ class HomeModel(
             val app = apps.values.firstOrNull { it.component == c.component && it.user == c.user }
             // opened from the App Library and it's still visible → back to the same spot (iOS)
             val lib = libraryLaunch?.takeIf { (k, _) -> k == app?.key && libraryVisible() }?.second
-            if (lib != null && app != null) {
+            // An icon drawn on glass can't be copied into the system's surface (it would show the plain launcher icon on a
+            // white plate until the swap): no surface then, the window shrinks onto the real icon.
+            val onGlass = app != null && io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key] != null
+            if (lib != null && app != null && !onGlass) {
                 flyingKey = null
                 // hide the real App Library icon until the system's icon surface is done — otherwise it stood there visible immediately
                 val fk = libraryMenuKey(app.key, libraryLaunchSlot ?: CATEGORY_SLOT)
@@ -1359,8 +1665,7 @@ class HomeModel(
             val target = app?.key?.let { base ->
                 launchedIconKey?.takeIf { appKeyOf(it) == base && visibleIcon(it) }
                     ?: (listOf(base) + pages.flatten() + dock).firstOrNull { appKeyOf(it) == base && visibleIcon(it) }
-            }?.takeIf { isIconSized }
-            flyingKey = target
+            }?.takeIf { isIconSized && !onGlass }
             // Widget target: image of the widget as surface, with widget corners (like the dock icon, just widget-sized)
             val widgetKey = io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetOrigins[c.component.packageName]?.takeIf { !isIconSized }
             val snap = widgetKey?.let { io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetSnapshots[it] }
@@ -1392,6 +1697,8 @@ class HomeModel(
      * back gesture as well —, the icons stay blurred for the return (they sharpen on appearing).
      */
     fun onHomeHidden() {
+        io.github.janhurn9400.liquidy.data.AppSwitcher.close() // no pictures of other apps are kept
+        if (openCategory?.category?.isHidden == true) closeCategoryNow() // the Hidden folder never stays open unattended
         scope.launch { launchBlur.snapTo(0f) }
         if (launchedApp) holdReturnBlur()
         launchedApp = false
@@ -1498,7 +1805,7 @@ class HomeModel(
 
     fun prefetchShortcuts(key: String, density: Float) {
         if (shortcutPrefetch?.first == key) return
-        val app = apps[key] ?: return
+        val app = appOrHidden(key) ?: return
         val px = (DesignTokens.ctxGlyph.value * density).toInt()
         shortcutPrefetch = key to scope.async(kotlinx.coroutines.Dispatchers.Default) { repository.shortcuts(app, px) }
     }
@@ -1511,21 +1818,38 @@ class HomeModel(
 
     private val hasIconPack get() = io.github.janhurn9400.liquidy.data.IconPacks.available(repository.context).isNotEmpty()
 
+    private fun lockItem(app: AppEntry): MenuItem {
+        val locked = AppLocks.of(app.key) != AppLocks.State.Open
+        return MenuItem(repository.context.getString(if (locked) io.github.janhurn9400.liquidy.R.string.lock_remove else io.github.janhurn9400.liquidy.R.string.lock_require), MenuGlyph.Lock) {
+            if (locked) setLock(app.key, AppLocks.State.Open) else pendingLock = app.key
+        }
+    }
+
+    private fun startShortcut(app: AppEntry, sc: io.github.janhurn9400.liquidy.data.AppShortcut) {
+        if (needsUnlock(app)) AppLocks.unlock(repository.context, app.label) { repository.startShortcut(sc, android.graphics.Rect()) }
+        else repository.startShortcut(sc, android.graphics.Rect())
+    }
+
+    /** Ask before opening [app]? Not again for what is tapped in the Hidden folder: it was just unlocked. */
+    fun needsUnlock(app: AppEntry) = AppLocks.of(app.key) != AppLocks.State.Open &&
+        !(openCategory?.category?.isHidden == true && hiddenApps.any { it.key == app.key })
+
     fun openContextMenu(key: String, iconTopLeft: Offset, density: Float, widgetRect: androidx.compose.ui.geometry.Rect? = null,
                         fromLibrary: Boolean = false, iconScale: Float = 1f) {
         haptic() // iOS: noticeable when the menu opens
         val res = repository.context
         val items = if (fromLibrary) buildList {
             // App Library (iOS): no "Remove from Home Screen"/"Edit Home Screen" — delete app, info, shortcuts
-            val app = apps[key]
+            val app = appOrHidden(key)
             if (app != null) {
                 add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.delete_app_menu), MenuGlyph.Remove, destructive = true) { deleteApp(key) })
                 add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) { repository.showAppInfo(app, android.graphics.Rect()) })
+                add(lockItem(app))
                 if (hasIconPack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.change_icon), MenuGlyph.ChangeIcon) { iconPickerFor = key })
                 val pre = shortcutPrefetch?.takeIf { it.first == key }?.second
                 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
                 val list = if (pre != null && pre.isCompleted) pre.getCompleted() else emptyList()
-                list.forEach { sc -> add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { repository.startShortcut(sc, android.graphics.Rect()) }) }
+                list.forEach { sc -> add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { startShortcut(app, sc) }) }
             }
         } else buildList {
             val app = apps[key]
@@ -1539,22 +1863,41 @@ class HomeModel(
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_stack), MenuGlyph.Remove, destructive = true) { removeWidget(key) })
             if (isWidget(key) && !isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_widget), MenuGlyph.Remove, destructive = true) { removeWidget(key) })
             add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_home_screen), MenuGlyph.EditHome) { enterEdit() })
+            // iOS 27 user guide: hold a folder → Rename; hold a widget → Edit Widget
+            if (app == null && key in folders) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.rename_folder), MenuGlyph.Rename) {
+                startFolderRename(key, iconTopLeft, iconScale)
+            })
+            val spec = widgets[key]
+            if (spec != null && widgetRect != null && !isStack && (io.github.janhurn9400.liquidy.ui.widgets.hasWidgetConfig(spec) ||
+                    spec.type == "android" && canReconfigureAndroidWidget(spec.appWidgetId))) {
+                add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_widget), MenuGlyph.Info) {
+                    if (spec.type == "android") reconfigureAndroidWidget(spec.appWidgetId) else openWidgetConfig(key, widgetRect)
+                })
+            }
+            if (isStack && showsSuggestion(key)) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.stack_keep_suggestion), MenuGlyph.Stack) { keepSuggestion(key) })
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_stack), MenuGlyph.Stack) { openStackEditor(key) })
             if (app != null) {
                 add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) {
                     repository.showAppInfo(app, android.graphics.Rect())
                 })
+                add(lockItem(app))
                 // native app shortcuts (Android), in iOS style — preloaded; if they're still missing, the menu opens without them
                 val pre = shortcutPrefetch?.takeIf { it.first == key }?.second
                 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
                 val list = if (pre != null && pre.isCompleted) pre.getCompleted() else emptyList()
                 list.forEach { sc ->
-                    add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { repository.startShortcut(sc, android.graphics.Rect()) })
+                    add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { startShortcut(app, sc) })
                 }
             }
         }
         shortcutPrefetch = null
-        val m = ContextMenuState(key, iconTopLeft, items, widgetRect, if (isWidget(key)) WIDGET_SIZES else emptyList(), iconScale)
+        val m = ContextMenuState(key, iconTopLeft, items, widgetRect,
+            when {
+                isWidget(key) -> widgetSizes(key)
+                // an icon on a page (not in the dock, a folder or the App Library) can become its app's widget
+                !fromLibrary && pages.any { key in it } -> apps[key]?.let(appWidgetSizes).orEmpty()
+                else -> emptyList()
+            }, iconScale, asIcon = isWidget(key) && appOfWidget(key) != null)
         contextMenu = m
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { pressAlpha.snapTo(0f); pressedKey = null }
         // Widgets barely lift (large area) — icons as measured 1.15× and 10 pt
@@ -1635,9 +1978,62 @@ class HomeModel(
         scope.launch { f.progress.animateTo(1f, Motion.folder.spec()) }
     }
 
+    /** "Rename" in a folder's menu: the folder opens in edit mode with its name field active. */
+    private fun startFolderRename(id: String, iconTopLeft: Offset, iconScale: Float) {
+        contextMenu = null // the lifted folder would otherwise shrink back over the opening panel
+        enterEdit()
+        openFolder(id, iconTopLeft, iconScale)
+        folderRenameTap = null // cursor at the end of the name
+        folderRenaming = true
+    }
+
+    // ── Reset Home Screen Layout (iOS 27 user guide) ─────────────────────────
+    var resetAsk by mutableStateOf(false)
+
+    /** Folders, widgets and extra pages go; every app comes back, preinstalled ones first, then the rest, each A–Z. */
+    fun resetHomeScreen() {
+        widgets.values.flatMap { if (it.type == STACK) it.stack else listOf(it) }
+            .filter { it.type == "android" }.forEach { onAndroidWidgetRemoved(it.appWidgetId) }
+        val all = apps.values.toList() // A–Z
+        val dockApps = repository.defaultDock(all)
+        val (preinstalled, downloaded) = all.filter { it !in dockApps }.partition(repository::isSystemApp)
+        closeFolder()
+        pages = (preinstalled + downloaded).map { it.key }.chunked(PER_PAGE).ifEmpty { listOf(emptyList()) }
+        dock = dockApps.map { it.key }
+        folders = emptyMap()
+        hidden = emptySet()
+        hiddenPages = emptyList()
+        focus = null
+        widgets = emptyMap()
+        today = defaultToday()
+        anims.clear()
+        stackPos.clear()
+        history.clear()
+        lastAdded = null
+        save()
+    }
+
+    /** Folders inside folders (Tweaks): the panel stays, its content changes to the inner folder. */
+    fun enterSubfolder(id: String) {
+        val f = openFolder ?: return
+        if (id !in folders) return
+        io.github.janhurn9400.liquidy.data.PerfBoost.kick()
+        f.rootPage = folderPage.value
+        swapFolder(f, id, 0f)
+    }
+
+    private fun swapFolder(f: OpenFolder, id: String, page: Float) {
+        folderDrag = null
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { f.swap.snapTo(0f); folderPage.snapTo(page) }
+        f.id = id
+        scope.launch { f.swap.animateTo(1f, Motion.folder.spec()) }
+    }
+
+    /** Closes the open folder; from a folder inside another, first back to the outer one. */
     fun closeFolder() {
         val f = openFolder ?: return
         folders[f.id]?.let { if (it.name.isBlank()) renameFolder(f.id, DEFAULT_FOLDER_NAME) }
+        if (f.id != f.rootId && f.rootId in folders) { swapFolder(f, f.rootId, f.rootPage); return }
         // from a later folder page back to the first — only that one sits as a mini grid in the folder icon
         if (folderPage.value != 0f) scope.launch { folderPage.animateTo(0f, Motion.folder.spec()) }
         // The spring creeps at the end (ζ 1) — a crossfade by progress therefore dragged on for a long time when closing
@@ -1666,19 +2062,24 @@ class HomeModel(
         val f = openFolder ?: return
         if (isLibraryFolder(f.id)) return
         val folder = folders[f.id] ?: return
-        val remaining = folder.apps - key
-        val page = pages.indexOfFirst { f.id in it }
-        folders = if (remaining.isEmpty()) folders - f.id else folders + (f.id to folder.copy(apps = remaining))
-        if (remaining.isEmpty()) { pages = pages.map { it - f.id }; dock = dock - f.id }
-        // first insert the icon right behind the folder, then drag normally
-        if (page >= 0) {
-            val idx = pages[page].indexOf(f.id)
-            pages = pages.toMutableList().also { it[page] = it[page].toMutableList().apply { add((idx + 1).coerceIn(0, size), key) } }
-        } else {
-            pages = pages.toMutableList().also { it[0] = it[0] + key }
+        val id = f.id; val root = f.rootId
+        var remaining = folder.apps - key
+        enterEdit() // before anything changes: undo goes back to the app being in the folder
+        folders = if (remaining.isEmpty()) folders - id else folders + (id to folder.copy(apps = remaining))
+        if (id != root) { // out of a folder inside another: an emptied one disappears from the outer folder
+            val outer = folders[root] ?: return
+            remaining = if (remaining.isEmpty()) outer.apps - id else outer.apps
+            folders = if (remaining.isEmpty()) folders - root else folders + (root to outer.copy(apps = remaining))
+            f.id = root // the panel closes all the way
+        }
+        if (remaining.isEmpty()) { // the app takes the folder's place
+            pages = pages.map { pg -> pg.map { if (it == root) key else it } }
+            dock = dock.map { if (it == root) key else it }
+        } else { // onto a free cell of the folder's page, so nothing moves while it is lifted
+            val page = pages.indexOfFirst { root in it }.coerceAtLeast(0)
+            pages = pages.toMutableList().also { it[page] = GridPlacement.addFree(it[page], key, ::sizeOf) }
         }
         anims.remove(key)
-        enterEdit()
         startDrag(key, pointer, iconTopLeftScreen)
         closeFolder()
     }
@@ -1686,7 +2087,7 @@ class HomeModel(
     private fun computeDisplay(): DisplayLayout {
         val d = drag ?: return DisplayLayout(pages.map(GridPlacement::stripGaps), dock.take(dockMax), pages)
         // Origin stays as a gap (current iOS) — the other icons don't move up
-        val p = pages.map { pg -> pg.map { if (it == d.key) dragGap else it } }.toMutableList()
+        val p = pages.map { GridPlacement.lift(it, d.key, ::sizeOf) }.toMutableList()
         var dk = (dock - d.key).take(dockMax)
         when (val h = d.hover) {
             is DropTarget.Page -> {
@@ -1772,20 +2173,50 @@ class HomeModel(
         onPage(visibleIndexOf(target))
     }
 
+    /**
+     * Stores [ov] as visible and hidden pages. Hidden positions are always rewritten from the list: a stored position goes
+     * stale once a page before it disappears, and then no longer matched the card that was tapped.
+     */
+    private fun setOverview(ov: List<OverviewPage>) {
+        pages = ov.filter { it.visible }.map { it.items }.ifEmpty { listOf(emptyList()) }
+        hiddenPages = ov.mapIndexedNotNull { i, p -> if (p.visible) null else io.github.janhurn9400.liquidy.data.HiddenPage(i, p.items) }
+        save()
+    }
+
     /** Checkmark: show/hide page (at least one page stays visible). */
     fun togglePage(index: Int) {
         val ov = overviewPages()
         val page = ov.getOrNull(index) ?: return
-        if (page.visible) {
-            if (ov.count { it.visible } <= 1) return
-            val v = visibleIndexOf(index)
-            pages = pages.toMutableList().apply { removeAt(v) }
-            hiddenPages = hiddenPages + io.github.janhurn9400.liquidy.data.HiddenPage(index, page.items)
-        } else {
-            val v = visibleIndexOf(index)
-            hiddenPages = hiddenPages.filterNot { it.pos == index }
-            pages = pages.toMutableList().apply { add(v.coerceIn(0, size), page.items) }
-        }
+        if (page.visible && ov.count { it.visible } <= 1) return
+        setOverview(ov.toMutableList().also { it[index] = page.copy(visible = !page.visible) })
+    }
+
+    // ── Pages linked to a Focus ──────────────────────────────────────────────────
+    var focus by mutableStateOf<io.github.janhurn9400.liquidy.data.FocusPages?>(null)
+        private set
+
+    /** Turns the link on (both sets start as the pages are now) or off (back to the pages outside the Focus). */
+    fun linkFocus(on: Boolean) {
+        if (on == (focus != null)) return
+        if (on) focus = io.github.janhurn9400.liquidy.data.FocusPages(false, hiddenPages.map { it.items })
+        else { setFocusActive(false); focus = null }
+        save()
+    }
+
+    /** The Focus started or ended: the other set of pages. The caller waits until nothing is being edited. */
+    fun setFocusActive(on: Boolean) {
+        val f = focus ?: return
+        if (f.active == on) return
+        val leaving = hiddenPages.map { it.items }
+        val ov = overviewPages()
+        fun real(items: List<String>) = items.filterNot(GridPlacement::isGap).toSet()
+        // recognised by contents: at least half in common (an app may have come or gone meanwhile)
+        val gone = f.hiddenOther.map(::real)
+        val hide = ov.map { p -> real(p.items).let { a -> gone.any { b -> a.isNotEmpty() && (a intersect b).size * 2 >= (a union b).size } } }.toMutableList()
+        if (hide.all { it }) hide[0] = false
+        pages = ov.filterIndexed { i, _ -> !hide[i] }.map { it.items }
+        hiddenPages = ov.mapIndexedNotNull { i, p -> if (hide[i]) io.github.janhurn9400.liquidy.data.HiddenPage(i, p.items) else null }
+        focus = io.github.janhurn9400.liquidy.data.FocusPages(on, leaving)
         save()
     }
 
@@ -1794,22 +2225,31 @@ class HomeModel(
         val ov = overviewPages().toMutableList()
         if (from !in ov.indices || to !in ov.indices || from == to) return
         ov.add(to, ov.removeAt(from))
-        pages = ov.filter { it.visible }.map { it.items }.ifEmpty { listOf(emptyList()) }
-        hiddenPages = ov.mapIndexedNotNull { i, pg -> if (pg.visible) null else io.github.janhurn9400.liquidy.data.HiddenPage(i, pg.items) }
         overviewFocus = when {
             overviewFocus == from -> to
             from < overviewFocus && to >= overviewFocus -> overviewFocus - 1
             from > overviewFocus && to <= overviewFocus -> overviewFocus + 1
             else -> overviewFocus
         }
-        save()
+        setOverview(ov)
     }
 
     /** Minus on a hidden page: remove page (apps stay in the App Library). */
     fun deleteHiddenPage(index: Int) {
-        if (hiddenPages.none { it.pos == index }) return
-        hiddenPages = hiddenPages.filterNot { it.pos == index }.map { if (it.pos > index) it.copy(pos = it.pos - 1) else it }
-        save()
+        val ov = overviewPages()
+        val page = ov.getOrNull(index)?.takeUnless { it.visible } ?: return
+        // what was on it goes for good: widgets are released, apps live on in the App Library only (otherwise the next
+        // start takes them for newly installed ones and puts them back)
+        hiddenPages = hiddenPages.filterNot { it.items == page.items } // for onHome below
+        page.items.filter(::isWidget).forEach { id ->
+            val w = widgets[id] ?: return@forEach
+            (w.stack + w).forEach { if (it.appWidgetId >= 0) onAndroidWidgetRemoved(it.appWidgetId) }
+            widgets = widgets - id
+        }
+        val gone = page.items.flatMap { leaves(it, folders) }.filterNot { GridPlacement.isGap(it) || isWidget(it) }
+        folders = folders - page.items.flatMap { listOf(it) + folders[it]?.apps.orEmpty().filter(::isFolder) }.toSet()
+        hidden = hidden + gone.map(::appKeyOf).filterNot(::onHome)
+        setOverview(ov.filterIndexed { i, _ -> i != index }) // saves
     }
 
     // ── Search ────────────────────────────────────────────────────────────────
@@ -1859,6 +2299,7 @@ class HomeModel(
     }
 
     fun openSearch() {
+        if (askOpen) closeAsk(animated = false)
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         searchReleaseH = searchProgress.value
         morphTo(1f)
@@ -1869,7 +2310,39 @@ class HomeModel(
         scope.launch { searchBlockOffset.animateTo(0f, Motion.search.spec()) }
     }
 
-    fun closeSearch(animated: Boolean = true) {
+    /** "Search or Ask", pulled down from the top middle; shares [query] with search. */
+    var askOpen by mutableStateOf(false)
+        private set
+    val askAmount = Animatable(0f)
+    val askVisible by derivedStateOf { askOpen || askAmount.value > 0.001f }
+
+    fun openAsk() {
+        if (searchOpen || askOpen) return
+        io.github.janhurn9400.liquidy.data.PerfBoost.kick()
+        query = ""
+        askOpen = true
+        scope.launch { askAmount.animateTo(1f, Motion.askOpen.spec()) }
+    }
+
+    override val askShown: Boolean get() = askOpen
+
+    override fun askOnPhone(c: android.content.Context, question: String): Boolean {
+        if (searchOpen) closeSearch(animated = false)
+        openAsk()
+        io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.send(c, question)
+        query = ""
+        return true
+    }
+
+    private fun closeAsk(animated: Boolean) {
+        io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.end()
+        askOpen = false
+        query = ""
+        scope.launch { if (animated) askAmount.animateTo(0f, Motion.askOpen.spec()) else askAmount.snapTo(0f) }
+    }
+
+    override fun closeSearch(animated: Boolean) {
+        if (askOpen) { closeAsk(animated); return }
         morphTarget = -1f
         morphTo(0f, Motion.searchClose)
         if (!animated) scope.launch { searchMorph.snapTo(0f) }
@@ -1907,14 +2380,14 @@ class HomeModel(
     }
 
     /** Blur share of the suggestions block 1 → 0 (M-SEARCH-BLOCK.sharp*); sharp when open. */
-    fun searchBlockBlurFraction(): Float {
+    override fun searchBlockBlurFraction(): Float {
         fun pull(h: Float) = 1f - smooth(h, Motion.searchBlockSharpStart.value, Motion.searchBlockSharpEnd.value)
         // opening after release: sharpen from the blur at release instead of jumping to sharp in one frame (icons flashed)
         return if (searchOpen) pull(searchReleaseH) * (1f - searchOpenAmount.value.coerceIn(0f, 1f)) else pull(searchProgress.value)
     }
 
     /** Visibility of the suggestions block 0…1 (smoothstep over M-SEARCH-BLOCK.fadeStart…End); always 1 when open. */
-    fun searchBlockAlpha(): Float {
+    override fun searchBlockAlpha(): Float {
         val h = searchProgress.value
         val x = ((h - Motion.searchBlockFadeStart.value) / (Motion.searchBlockFadeEnd.value - Motion.searchBlockFadeStart.value)).coerceIn(0f, 1f)
         val open = searchOpenAmount.value.coerceIn(0f, 1f)
@@ -1950,13 +2423,15 @@ class HomeModel(
         (ranked.mapNotNull { apps[it] } + recents.mapNotNull { apps[it] } + apps.values.sortedBy { it.label.lowercase() })
             .distinct().take(count)
 
-    fun searchResults(count: Int): List<AppEntry> {
-        val q = query.trim()
-        if (q.isEmpty()) return emptyList()
-        return apps.values.filter { it.label.contains(q, ignoreCase = true) }
-            .sortedBy { if (it.label.startsWith(q, ignoreCase = true)) 0 else 1 }
-            .take(count)
+    override fun searchResults(count: Int): List<AppEntry> = io.github.janhurn9400.liquidy.data.AppSearch.match(apps.values, query, count)
+    override fun searchSuggestions(count: Int): List<AppEntry> {
+        val out = io.github.janhurn9400.liquidy.data.AppSearch.excluded
+        return suggestions(count + out.size).filter { it.key !in out }.take(count)
     }
+    override val blockOffset get() = searchBlockOffset.value
+    override val searchRepository get() = repository
+    override val searchableApps: Collection<AppEntry> get() = apps.values
+    override val inActivity get() = true
 
     fun noteLaunch(key: String) {
         recents = (listOf(key) + recents.filter { it != key }).take(RECENTS_MAX)
@@ -1964,11 +2439,30 @@ class HomeModel(
         suggester.record(key)
     }
 
+    /** [key] onto the last page (a new one if that is full), saved. */
+    private fun addToLastPage(key: String) {
+        val p = pages.toMutableList()
+        val added = p.lastOrNull()?.let { GridPlacement.addFree(it, key, ::sizeOf) }
+        if (added != null && GridPlacement.fits(added, ::sizeOf)) p[p.lastIndex] = added else p += listOf(key)
+        pages = p
+        hidden = hidden - appKeyOf(key)
+        badgeOwn.remove(key)
+        save()
+    }
+
     // ── Removing ─────────────────────────────────────────────────────────────
     fun removeFromHome(key: String) {
         pages = pagesWithHole(key)
         dock = dock - key
         folders = folders.mapValues { (_, f) -> f.copy(apps = f.apps - key) }
+        while (true) { // an emptied inner folder can leave the outer one empty too
+            val id = folders.entries.firstOrNull { it.value.apps.isEmpty() }?.key ?: break
+            pages = pagesWithHole(id)
+            dock = dock - id
+            hiddenPages = hiddenPages.map { it.copy(items = GridPlacement.lift(it.items, id, ::sizeOf)) }.filterNot { GridPlacement.isBlank(it.items) }
+            folders = (folders - id).mapValues { (_, f) -> if (id in f.apps) f.copy(apps = f.apps - id) else f }
+            openFolder?.let { if (it.id == id || it.rootId == id) closeFolder() }
+        }
         // "hidden" applies per app — only if no other icon of this app is on the home screen anymore
         if (!onHome(appKeyOf(key))) hidden = hidden + appKeyOf(key)
         pruneEmptyPages()
@@ -1977,7 +2471,7 @@ class HomeModel(
 
     /** Pages without [key]; a gap stays in its place (free placement — the others don't move up). */
     private fun pagesWithHole(key: String): List<List<String>> =
-        pages.map { pg -> GridPlacement.trim(pg.map { if (it == key) GridPlacement.newGap() else it }) }
+        pages.map { GridPlacement.lift(it, key, ::sizeOf) }
 
     /**
      * When dragging to the left edge of the first page: new empty page in front (like on the right after the last).
@@ -1995,7 +2489,8 @@ class HomeModel(
     /** Is any icon of app [appKey] on the home screen (pages, dock, folders)? */
     fun onHome(appKey: String): Boolean {
         fun hit(k: String) = appKeyOf(k) == appKey
-        return pages.any { pg -> pg.any(::hit) } || dock.any(::hit) || folders.values.any { f -> f.apps.any(::hit) }
+        return pages.any { pg -> pg.any(::hit) } || dock.any(::hit) || folders.values.any { f -> f.apps.any(::hit) } ||
+            hiddenPages.any { pg -> pg.items.any(::hit) }
     }
 
     /** Key for a new icon of the app from the App Library: if it's already on the home screen → another icon. */
@@ -2027,13 +2522,13 @@ class HomeModel(
     }
 
     fun deleteApp(key: String) {
-        apps[key]?.let { repository.uninstall(it) }
+        appOrHidden(key)?.let { repository.uninstall(it) }
     }
 
     fun isSystemApp(key: String) = apps[key]?.let { repository.isSystemApp(it) } ?: true
 
     companion object {
-        const val PER_PAGE = DesignTokens.GRID_COLUMNS * DesignTokens.GRID_ROWS
+        val PER_PAGE get() = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns * io.github.janhurn9400.liquidy.data.Tweaks.gridRows
         const val DOCK_MAX = DesignTokens.DOCK_SLOTS
         const val RECENTS_MAX = 8
         const val SMART_ROTATE_DELAY_MS = 700L

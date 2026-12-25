@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.glass
 
+import io.github.janhurn9400.liquidy.data.frozen
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -36,7 +37,7 @@ object Wallpaper {
         val line = Paint().apply { color = 0x33FFFFFF; strokeWidth = w / 200f }
         var y = 0f
         while (y < h) { c.drawLine(0f, y, w, y + w * 0.3f, line); y += w / 18f }
-        return bmp.asImageBitmap()
+        return bmp.frozen().asImageBitmap()
     }
 
     fun generate(widthPx: Int, heightPx: Int): ImageBitmap {
@@ -58,6 +59,6 @@ object Wallpaper {
         blob(0.9f, 0.15f, 0.6f, dark)
         blob(0.1f, 0.35f, 0.6f, dark)
         blob(0.5f, 1.0f, 0.9f, light)
-        return bmp.asImageBitmap()
+        return bmp.frozen().asImageBitmap()
     }
 }

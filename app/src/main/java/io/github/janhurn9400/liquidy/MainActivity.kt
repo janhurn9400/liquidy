@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy
 
+import androidx.compose.ui.graphics.asImageBitmap
+import io.github.janhurn9400.liquidy.data.frozen
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.areStatusBarsVisible
 
@@ -90,12 +92,17 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.FontChoice.load(this)
         io.github.janhurn9400.liquidy.data.ShizukuShell.init(this)
         io.github.janhurn9400.liquidy.data.Quirks.load(this)
+        io.github.janhurn9400.liquidy.data.Tweaks.load(this)
+        io.github.janhurn9400.liquidy.data.AppSwitcher.load(this)
         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.load(this)
+        io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this)
+        io.github.janhurn9400.liquidy.data.FocusState.start(this)
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.load(this)
         androidWidgets = io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost(this) // before onStart (startListening)
         android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener, android.os.Handler(mainLooper))
         refreshSystemWallpaperId()
 
-        // Launcher: Back only ends edit mode
+        // Launcher: Back closes what is on top, at last edit mode
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val m = model ?: return
@@ -104,9 +111,14 @@ class MainActivity : ComponentActivity() {
                     m.customiseOpen -> m.closeCustomise()
                     m.settingsOpen -> m.closeSettings()
                     m.widgetPickerOpen -> { m.widgetPickerOpen = false; m.addingToStack = false }
-                    m.searchOpen -> m.closeSearch()
+                    m.searchOpen || m.askOpen -> m.closeSearch()
                     m.openCategory != null -> m.closeCategory()
                     m.libListActive -> m.closeLibList()
+                    m.editMenuOpen -> m.closeEditMenu()
+                    m.resetAsk -> m.resetAsk = false
+                    m.pendingRemoval != null -> m.pendingRemoval = null
+                    m.contextMenu != null -> m.closeContextMenu()
+                    m.stackEditKey != null -> m.closeStackEditor()
                     m.openFolder != null -> m.closeFolder()
                     else -> m.exitEdit()
                 }
@@ -126,7 +138,16 @@ class MainActivity : ComponentActivity() {
             val view = LocalView.current
             LaunchedEffect(apps) { apps?.let { homeModel.onAppsLoaded(it) } }
             LaunchedEffect(Unit) {
+                io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = { // a pull on the island while the home screen is up (phone style)
+                    if (!homeModel.searchOpen) homeModel.openAsk() }
                 homeModel.onAndroidWidgetRemoved = { widgetHost.delete(it) }
+                homeModel.canReconfigureAndroidWidget = widgetHost::canReconfigure
+                homeModel.reconfigureAndroidWidget = { widgetHost.reconfigure(this@MainActivity, it) }
+                homeModel.androidWidgetOffersXl = { id -> widgetHost.info(id)?.let { io.github.janhurn9400.liquidy.ui.home.WIDGET_XL in widgetHost.iosSizes(it) } == true }
+                val appWidgets = io.github.janhurn9400.liquidy.ui.widgets.AppWidgets(this@MainActivity, widgetHost)
+                homeModel.appWidgetSizes = appWidgets::sizes
+                homeModel.createAppWidget = { app, size, done -> appWidgets.create(this@MainActivity, app, size, done) }
+                homeModel.widgetPackage = appWidgets::packageOf
                 widgetHost.widgetKeyForId = { id -> homeModel.widgets.entries.firstOrNull { it.value.appWidgetId == id }?.key }
             }
             LaunchedEffect(Unit) {
@@ -134,7 +155,7 @@ class MainActivity : ComponentActivity() {
             }
             // Compute the style layers (Dark/Clear/Tinted) only when needed
             LaunchedEffect(apps, io.github.janhurn9400.liquidy.design.IconAppearance.style) {
-                if (io.github.janhurn9400.liquidy.design.IconAppearance.style != io.github.janhurn9400.liquidy.design.IconStyle.Default) apps?.let { repository.ensureLayers(it) }
+                apps?.let { repository.ensureLayers(it) } // the symbols: every style draws them on glass
             }
             LaunchedEffect(Unit) { snapshotFlow { DebugOptions.demoPages.value }.collect { homeModel.checkDemoPages() } }
             // Home button: end edit mode, otherwise go to the first page (like iOS)
@@ -143,21 +164,28 @@ class MainActivity : ComponentActivity() {
                     when {
                         // Launcher settings behave like an app → the home gesture/button closes them (instead of an ×)
                         homeModel.settingsOpen -> homeModel.closeSettings()
+                        homeModel.customiseOpen -> homeModel.closeCustomise()
+                        io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen ->
+                            io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen = false
                         homeModel.control?.open == true -> homeModel.control?.hide()
                         homeModel.notifications?.open == true -> homeModel.notifications?.hide()
-                        homeModel.searchOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
+                        homeModel.searchOpen || homeModel.askOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
                         homeModel.openFolder != null -> homeModel.closeFolder()
                         homeModel.openCategory != null -> homeModel.closeCategory()
                         homeModel.libListActive -> homeModel.closeLibList()
                         homeModel.editing -> homeModel.exitEdit()
-                        else -> pager.animateTo(0)
+                        // in its own coroutine: a touch that stops the spring cancels it, which would otherwise end this
+                        // collector and leave the Home button doing nothing until the launcher restarts
+                        else -> launch { pager.animateTo(0) }
                     }
                 }
             }
             // Edit mode [MEASURED] IMG_3124 and open folder [MEASURED] IMG_3130: status bar gone
             // Own status bar (setting): Android bar permanently gone in the launcher (swiping from the top shows it briefly)
             val ownBar = io.github.janhurn9400.liquidy.data.OwnStatusBar.enabled && !io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.active
-            val hideStatus = ownBar || homeModel.editing || homeModel.wallpaperEditorOpen || homeModel.stackEditKey != null
+            // Lock Screen gallery and editor keep Cancel / Done at the top, where the status bar would cover them
+            val hideStatus = ownBar || homeModel.editing || homeModel.wallpaperEditorOpen || homeModel.stackEditKey != null ||
+                homeModel.notifications?.customising == true
             // Folder: the status bar fades out/in in place with the folder (instead of sliding up)
             val statusFader = remember { io.github.janhurn9400.liquidy.ui.home.StatusBarFader(window.decorView) }
             LaunchedEffect(homeModel.openFolder) {
@@ -184,10 +212,10 @@ class MainActivity : ComponentActivity() {
             }
             // Search: dark background → light status bar icons [MEASURED] IMG_3131
             val welcomeActive = io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.active
-            LaunchedEffect(homeModel.searchOpen, DesignTokens.wallpaperIsDark, welcomeActive, homeModel.settingsOpen) {
+            LaunchedEffect(homeModel.searchOpen, homeModel.askOpen, DesignTokens.wallpaperIsDark, welcomeActive, homeModel.settingsOpen) {
                 // Settings: light background → dark icons
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-                    welcomeActive || homeModel.settingsOpen || (!homeModel.searchOpen && !DesignTokens.wallpaperIsDark)
+                    welcomeActive || homeModel.settingsOpen || (!homeModel.searchOpen && !homeModel.askOpen && !DesignTokens.wallpaperIsDark)
             }
             // Pages may disappear after editing → bring the pager back into a valid range
             LaunchedEffect(homeModel.pages.size) {
@@ -214,8 +242,8 @@ class MainActivity : ComponentActivity() {
                 val h = constraints.maxHeight
                 val colorful = DebugOptions.wallpaperStyle.value >= 0.5f
                 var wpSettings by remember { mutableStateOf(io.github.janhurn9400.liquidy.glass.WallpaperStore.load(this@MainActivity)) }
-                val fallback = remember(w, h) { Wallpaper.generate(w, h) }
-                var wallpaper by remember { mutableStateOf(fallback) }
+                // the stand-in until the first render; not held anywhere else, so it is freed once replaced (screen-sized)
+                var wallpaper by remember { mutableStateOf(Wallpaper.generate(w, h)) }
                 // Setting that [wallpaper] belongs to — after "Done" the finished draft image is taken over instead of re-rendering
                 var renderedFor by remember { mutableStateOf<io.github.janhurn9400.liquidy.glass.WallpaperSettings?>(null) }
                 LaunchedEffect(wpSettings, w, h, colorful) {
@@ -239,7 +267,26 @@ class MainActivity : ComponentActivity() {
                 // stand-in flashed before Android's wallpaper pixels were in)
                 var systemPixelsTried by remember { mutableStateOf(false) }
                 // With read access the Android image is always the only source (also for ones chosen in the picker — we set those as the Android image)
-                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction) {
+                // Not while Android shows our own picture: the copy would be screen-sized and unused. Then it counts as not
+                // tried, so that our image isn't drawn over another wallpaper before its pixels are in.
+                val ownShown = systemOurs && wpSettings.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair
+                // A moving wallpaper can't be copied: glass and blur let it show through ([noPicture] below), and only
+                // what needs an opaque picture gets a still one (ours: the first frame of the video)
+                val live = io.github.janhurn9400.liquidy.glass.SystemWallpaper.isLive && !colorful
+                val video = remember(live, systemWallpaperId) { live && io.github.janhurn9400.liquidy.data.VideoWallpaper.isActive(this@MainActivity) }
+                val videoStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,
+                    video, io.github.janhurn9400.liquidy.data.VideoWallpaper.version, w, h) {
+                    value = if (video) io.github.janhurn9400.liquidy.data.VideoWallpaper.still(this@MainActivity, w, h) else null
+                }
+                val aligned = io.github.janhurn9400.liquidy.glass.GlassAlign.isAligned
+                // crashed repeatedly over this live wallpaper → a still picture instead
+                val liveKey = remember(live, systemWallpaperId) { if (live) io.github.janhurn9400.liquidy.data.LiveWallpaperGuard.key(this@MainActivity) else null }
+                val stillOnly = remember(liveKey) { liveKey != null && io.github.janhurn9400.liquidy.data.LiveWallpaperGuard.givenUp(this@MainActivity, liveKey) }
+                androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.LiveWallpaperGuard.watch(this@MainActivity, liveKey) }
+                val noPicture = remember { androidx.compose.ui.graphics.ImageBitmap(1, 1).also { it.prepareToDraw() }.asAndroidBitmap().frozen().asImageBitmap() }
+                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction, ownShown, colorful, video, aligned) {
+                    // our video: its still comes from the file (above), unless the user lined up a picture by hand
+                    if ((ownShown || (video && !aligned)) && !colorful) { systemPixels = null; systemPixelsTried = false; return@LaunchedEffect }
                     systemPixels = if (colorful) null else io.github.janhurn9400.liquidy.glass.SystemWallpaper.read(this@MainActivity, w, h,
                         io.github.janhurn9400.liquidy.glass.GlassAlign.correction)
                     systemPixelsTried = true
@@ -247,15 +294,22 @@ class MainActivity : ComponentActivity() {
                 // Android draws its wallpaper itself behind our transparent window (so it's also right during the
                 // swipe-home gesture). For the glass/blur we need the same pixels: Android's crop + zoom is
                 // recomputed (glass/WallpaperCropModel) and applied to our copy.
-                val shownOurs = remember(wallpaper, w, h) { io.github.janhurn9400.liquidy.glass.WallpaperStore.asShownBySystem(this@MainActivity, wallpaper) }
-                val homeWallpaper = when {
+                val shownOurs = remember(wallpaper, w, h, ownShown) {
+                    if (ownShown) io.github.janhurn9400.liquidy.glass.WallpaperStore.asShownBySystem(this@MainActivity, wallpaper) else null
+                }
+                val stillWallpaper = when {
                     colorful -> wallpaper
+                    video && !aligned -> videoStill ?: wallpaper
                     // "Pair" already is Android's displayed crop → don't crop again
-                    systemOurs && wpSettings.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair -> shownOurs
+                    shownOurs != null -> shownOurs
                     else -> systemPixels ?: wallpaper
                 }
+                // what glass and blur see
+                val homeWallpaper = if (live && !aligned && !stillOnly) noPicture else stillWallpaper
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
-                val drawOwnWallpaper = colorful || (systemPixelsTried && !systemOurs && systemPixels == null)
+                val drawOwnWallpaper = colorful || stillOnly || (!live && systemPixelsTried && !systemOurs && systemPixels == null)
+                // the Notification Center over other apps covers them with this same wallpaper
+                androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.StatusOverlay.homeWallpaper = stillWallpaper }
                 val launchNow: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->
                         // without an icon rect (search, A–Z list): no specific home icon
                         if (bounds.isEmpty) homeModel.launchedIconKey = null
@@ -264,16 +318,14 @@ class MainActivity : ComponentActivity() {
                             bounds.left.roundToInt(), bounds.top.roundToInt(),
                             bounds.right.roundToInt(), bounds.bottom.roundToInt(),
                         )
-                        // Open: the icon image itself grows into the app window (thumbnail scale-up) — the most iOS-like of the
-                        // system animations allowed for third-party launchers (the Pixel remote animation needs a system permission)
-                        val thumb = if (r.width() > 0 && r.height() > 0) roundedIconBitmap(app.icon, r.width(), r.height()) else null
+                        // Open: the app window itself grows out of the icon — the most iOS-like of the system animations allowed
+                        // to third-party launchers (the thumbnail variant faded in from the screen's middle on a Pixel)
                         // With the Animation Module (system app): own iOS animation, the window grows out of the icon
                         val remote = io.github.janhurn9400.liquidy.data.AppLaunchTransition.optionsFor(
                             android.graphics.RectF(r), DesignTokens.iconCorner.value * io.github.janhurn9400.liquidy.design.UiScale.density(this@MainActivity),
                             // exactly the tapped icon (with several icons of the same app), otherwise the app
                             homeModel.launchedIconKey?.takeIf { io.github.janhurn9400.liquidy.ui.home.appKeyOf(it) == app.key } ?: app.key)
-                        val opts = (remote ?: if (thumb != null) ActivityOptions.makeThumbnailScaleUpAnimation(view, thumb, r.left, r.top)
-                            else ActivityOptions.makeScaleUpAnimation(view, r.left, r.top, r.width(), r.height())).toBundle()
+                        val opts = (remote ?: ActivityOptions.makeScaleUpAnimation(view, r.left, r.top, r.width(), r.height())).toBundle()
                         repository.launch(app, r, opts)
                         homeModel.noteLaunch(app.key)
                         io.github.janhurn9400.liquidy.data.AppLaunchTransition.widgetOrigins.remove(app.component.packageName) // now opened via the icon
@@ -283,19 +335,25 @@ class MainActivity : ComponentActivity() {
                 // into the playing recents transition, so our remote animation never ran (logcat "Transition was merged").
                 // Hold the launch until that animation is done (window focus back), at most RETURN_WAIT_MS.
                 val onLaunch: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->
-                    if (returnAnimating && io.github.janhurn9400.liquidy.data.AppLaunchTransition.enabled) {
+                    if (homeModel.needsUnlock(app)) io.github.janhurn9400.liquidy.data.AppLocks.unlock(this@MainActivity, app.label) { launchNow(app, bounds) }
+                    else if (returnAnimating && io.github.janhurn9400.liquidy.data.AppLaunchTransition.enabled) {
                         pendingLaunch = { launchNow(app, bounds) }
                         window.decorView.postDelayed({ runPendingLaunch() }, RETURN_WAIT_MS)
                     } else launchNow(app, bounds)
                 }
                 // Adapt labels/pill text to the wallpaper brightness (the editor preview uses the draft)
                 // Brightness of the ACTUALLY displayed image (Android wallpaper), not of our own launcher image
-                LaunchedEffect(homeWallpaper, homeModel.wallpaperEditorOpen) { // also after "Cancel" (the draft had switched)
-                    DesignTokens.wallpaperIsDark = io.github.janhurn9400.liquidy.glass.WallpaperRenderer.luminance(homeWallpaper) < DesignTokens.WALLPAPER_DARK_LUMA
+                LaunchedEffect(stillWallpaper, live, wallpaperColorsVersion, homeModel.wallpaperEditorOpen) { // also after "Cancel" (the draft had switched)
+                    DesignTokens.wallpaperIsDark = if (live && !video) {
+                        // another app's live wallpaper: only what it tells Android about itself (white labels if nothing)
+                        val hints = android.app.WallpaperManager.getInstance(this@MainActivity)
+                            .getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)?.colorHints ?: 0
+                        hints and android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT == 0
+                    } else io.github.janhurn9400.liquidy.glass.WallpaperRenderer.luminance(stillWallpaper) < DesignTokens.WALLPAPER_DARK_LUMA
                 }
                 // Wallpaper editor: puts frame + controls around the SAME home screen (no rebuild → no flash)
                 val editor = remember(homeModel.wallpaperEditorOpen) {
-                    if (homeModel.wallpaperEditorOpen) io.github.janhurn9400.liquidy.ui.wallpaper.WallpaperEditorState(wpSettings, wallpaper) else null
+                    if (homeModel.wallpaperEditorOpen) io.github.janhurn9400.liquidy.ui.wallpaper.WallpaperEditorState(wpSettings, if (live) stillWallpaper else wallpaper) else null
                 }
                 editor?.let { e ->
                     LaunchedEffect(e.draftBitmap) {
@@ -307,7 +365,8 @@ class MainActivity : ComponentActivity() {
                     // while aligning the glass only the real wallpaper and the alignment pane are visible
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (aligning) 0f else 1f }) {
                     HomeScreen(model = homeModel, pager = pager, wallpaperSource = editor?.draftBitmap ?: homeWallpaper, onLaunch = onLaunch,
-                        drawWallpaper = editor != null || drawOwnWallpaper, wallpaperBlur = { editor?.blurAnim?.value ?: 0f })
+                        drawWallpaper = editor != null || drawOwnWallpaper,
+                        coverWallpaper = editor?.draftBitmap ?: stillWallpaper, wallpaperBlur = { editor?.blurAnim?.value ?: 0f })
                     }
                 }
                 editor?.let { e ->
@@ -315,6 +374,9 @@ class MainActivity : ComponentActivity() {
                         state = e,
                         onDone = { chosen, bitmap ->
                             val s = chosen.copy(userChosen = true)
+                            // a new picture or colour ends a live wallpaper; "Pair" without blur keeps Android's
+                            io.github.janhurn9400.liquidy.glass.WallpaperStore.replaceLive =
+                                s.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair || s.blur
                             // Take over the image immediately (no flash of the old one), copy the photo permanently into app storage
                             wallpaper = bitmap
                             renderedFor = s
@@ -355,7 +417,7 @@ class MainActivity : ComponentActivity() {
                     },
                     hasRemoteAnimation = hasRemoteAnimation,
                     sample = styleSample,
-                    wallpaper = homeWallpaper,
+                    wallpaper = stillWallpaper,
                     onFinish = { io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.markDone(this@MainActivity); showWelcome = false },
                 ) } }
                 // Manual glass alignment (setup / Settings › Appearance): uncorrected copy as the preview's base
@@ -393,7 +455,8 @@ class MainActivity : ComponentActivity() {
 
     /** Identifier of the current Android wallpaper (changes when it's set anywhere). */
     private var systemWallpaperId by androidx.compose.runtime.mutableIntStateOf(-1)
-    private val colorsListener = android.app.WallpaperManager.OnColorsChangedListener { _, _ -> refreshSystemWallpaperId() }
+    private var wallpaperColorsVersion by androidx.compose.runtime.mutableIntStateOf(0)
+    private val colorsListener = android.app.WallpaperManager.OnColorsChangedListener { _, _ -> wallpaperColorsVersion++; refreshSystemWallpaperId() }
 
     /** Read access to the Android wallpaper (check again after returning from settings). */
     private var canReadSystemWallpaper by mutableStateOf(false)
@@ -431,13 +494,24 @@ class MainActivity : ComponentActivity() {
     val hasRemoteAnimation: Boolean
         get() = checkSelfPermission("android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // behind other apps and short of memory: give the assistant's model back
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            if (model?.askOpen != true) io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.drop()
+            else io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.away(now = true)
+        }
+    }
+
     override fun onResume() {
+        io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.checkDownloads(this)
         super.onResume()
         homeOnTop = true
         io.github.janhurn9400.liquidy.plugins.PluginRepo.onResume(this) // daily plugin update check
         // after an app update Android may leave our notification listener unbound until asked (badges + Notification Center)
         io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeVisible(true)
+        io.github.janhurn9400.liquidy.data.StatusOverlay.homeTap = ::tapAt
         io.github.janhurn9400.liquidy.data.SecureSettings.ensure(this) // root / Shizuku there: "unlock once" for good
         io.github.janhurn9400.liquidy.data.PowerButtonService.keepEnabled(this) // root / Shizuku: back on if Android dropped it
         io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown() // swiped home with the NC open over an app
@@ -451,28 +525,23 @@ class MainActivity : ComponentActivity() {
         }
         androidWidgets?.applyLaunchAnimation()
         refreshSystemWallpaperId()
+        io.github.janhurn9400.liquidy.data.FocusState.refresh(this)
         model?.refreshSuggestions()
-    }
-
-    /** Icon as a squircle approximation (icon corner radius) at [w]×[h] px, as a software bitmap for the open animation. */
-    private fun roundedIconBitmap(icon: androidx.compose.ui.graphics.ImageBitmap, w: Int, h: Int): android.graphics.Bitmap {
-        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(out)
-        val r = DesignTokens.iconCorner.value / DesignTokens.iconSize.value * w
-        val rect = android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat())
-        c.clipPath(android.graphics.Path().apply { addRoundRect(rect, r, r, android.graphics.Path.Direction.CW) })
-        c.drawBitmap(icon.asAndroidBitmap(), null, rect, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG))
-        return out
     }
 
     private var statusHidden = false
     private var androidWidgets: io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost? = null
 
-    override fun onStart() { super.onStart(); runCatching { androidWidgets?.host?.startListening() } }
+    override fun onStart() {
+        super.onStart()
+        io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.back()
+        runCatching { androidWidgets?.host?.startListening() }
+    }
     override fun onStop() {
         super.onStop()
         runCatching { androidWidgets?.host?.stopListening() }
         model?.onHomeHidden()
+        if (model?.askOpen == true) io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.away()
     }
 
     @Deprecated("AppWidget binding/configuration runs via startActivityForResult (AppWidgetHost API)")
@@ -555,10 +624,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // Home button/gesture while the launcher is in front → go to the first page (like iOS)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            io.github.janhurn9400.liquidy.data.AppSwitcher.close()
             // Already on the home screen (focused, not brought to the front from outside) → home button: first page.
             // Back from an app → stay on the page, the app flies into its icon (GestureNavContract), home screen grows in.
             val alreadyOnHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
             val contract = io.github.janhurn9400.liquidy.data.GestureNavContract.fromIntent(intent)
+            // a panel pulled from a status zone over the home screen has the focus, so no resume follows: close it here
+            io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown()
             if (alreadyOnHome && contract == null) homePressed.tryEmit(Unit)
             else { if (contract != null) returnAnimating = true; model?.onReturnFromApp(contract) }
         }
@@ -567,7 +639,9 @@ class MainActivity : ComponentActivity() {
 
     /** adb shell am start -n io.github.janhurn9400.liquidy/.MainActivity --ez debug true */
     private fun handleDebugIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra("debug", false) == true) DebugState.visible = true
+        // any app can send these, so only debug builds listen (on other builds: three-finger long press for the panel)
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (debuggable && intent?.getBooleanExtra("debug", false) == true) DebugState.visible = true
         // adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME --ez welcome true
         // Test (debug build only): adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME --es testwp /sdcard/x.png [--es crop l,t,r,b]
         if (intent?.getBooleanExtra("teststack", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -651,7 +725,7 @@ class MainActivity : ComponentActivity() {
                 }.onFailure { android.util.Log.w("IosHome", "Test wallpaper: $it") }
             }.start()
         }
-        if (intent?.getBooleanExtra("welcome", false) == true) {
+        if (debuggable && intent?.getBooleanExtra("welcome", false) == true) {
             getSharedPreferences("welcome", MODE_PRIVATE).edit().putBoolean("done", false).commit()
             intent.removeExtra("welcome"); recreate()
         }
@@ -680,6 +754,21 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** A tap the status strip's pull zone caught (StatusOverlay), played into our own window at the same spot. */
+    private fun tapAt(screenX: Float, screenY: Float) {
+        val view = window.decorView
+        val at = IntArray(2).also { view.getLocationOnScreen(it) }
+        val start = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int) {
+            val e = android.view.MotionEvent.obtain(start, android.os.SystemClock.uptimeMillis(), action, screenX - at[0], screenY - at[1], 0)
+            e.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN)
+        view.postDelayed({ send(android.view.MotionEvent.ACTION_UP) }, TAP_MS)
+    }
+
     override fun onPause() {
         super.onPause()
         // paused by another app (not by the screen going off or the keyguard)
@@ -692,8 +781,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenReceiver) }
+        io.github.janhurn9400.liquidy.data.StatusOverlay.homeTap = null
         unlockHandler.removeCallbacksAndMessages(null)
         if (::repository.isInitialized) {
+            io.github.janhurn9400.liquidy.data.FocusState.stop(this); io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = null
             repository.stop()
             android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(colorsListener)
         }
@@ -709,3 +800,4 @@ private const val RETURN_WAIT_MS = 700L
 /** How long after resume/focus we keep checking whether the keyguard is gone and the display is on. */
 private const val UNLOCK_POLL_MAX_MS = 3000L
 private const val UNLOCK_POLL_MS = 8L
+private const val TAP_MS = 30L

@@ -106,7 +106,7 @@ fun ContextMenuOverlay(
         Layout(
             content = {
                 MenuPanel(items, m.dim.value * DesignTokens.ctxDim.value,
-                    header = if (isWidgetMenu) ({ SizeRow(m, model) { c, r -> model.closeContextMenu(); onSize(c, r) } }) else null,
+                    header = if (isWidgetMenu || m.sizes.isNotEmpty()) ({ SizeRow(m, model) { c, r -> model.closeContextMenu(); onSize(c, r) } }) else null,
                 ) { item -> model.closeContextMenu(); item.action() }
             },
         ) { ms, c ->
@@ -305,33 +305,41 @@ private fun MenuRow(item: MenuItem, onTap: (MenuItem) -> Unit) {
 
 /**
  * Size bar at the top of the widget menu (recording8 15.2 s): four glyphs small · medium · large · extra large,
- * current size with a grey background, extra large greyed out (doesn't exist on the iPhone).
+ * current size with a grey background, extra large (iOS 27) greyed out if the widget doesn't offer it.
  */
 @Composable
 private fun SizeRow(m: ContextMenuState, model: HomeModel, onPick: (Int, Int) -> Unit) {
-    val current = model.widgets[m.key]?.let { it.cols to it.rows }
+    val current = model.widgets[m.key]?.let { it.cols to it.rows } ?: ICON_SIZE
+    val steps = (if (current == ICON_SIZE || m.asIcon) listOf(ICON_SIZE) else emptyList()) + WIDGET_SIZES + WIDGET_XL
+    val cell = if (steps.size > 4) SIZE_CELL_NARROW else SIZE_CELL_W
     androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth().padding(horizontal = SIZE_ROW_PAD.dp).heightIn(min = SIZE_ROW_H.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        (m.sizes + listOf(-1 to -1)).forEach { (c, r) ->
-            val enabled = c > 0
+        steps.forEach { step ->
+            val (c, r) = step
+            val enabled = step in m.sizes || step == ICON_SIZE
             val selected = current == (c to r)
             Box(
                 Modifier
-                    .size(SIZE_CELL_W.dp, SIZE_CELL_H.dp)
+                    .size(cell.dp, SIZE_CELL_H.dp)
                     .drawBehind { if (selected) drawRoundRect(SIZE_SELECTED, cornerRadius = CornerRadius(10.dp.toPx())) }
-                    .pointerInput(c, r) { detectTapGestures { if (enabled) onPick(c, r) } },
+                    .pointerInput(c, r) { detectTapGestures { if (enabled && !(selected && step == ICON_SIZE)) onPick(c, r) } },
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.size(SIZE_GLYPH.dp)) {
                     val color = Color.White.copy(alpha = if (enabled) 1f else 0.3f)
                     val sw = 1.6.dp.toPx()
                     val u = size.width
+                    if (step == ICON_SIZE) { // the app's plain icon
+                        val i = u * 0.5f
+                        drawRoundRect(color, Offset((u - i) / 2, (u - i) / 2), Size(i, i), CornerRadius(i * 0.26f), style = Stroke(sw))
+                        return@Canvas
+                    }
                     // Frame in the shape of the widget size
                     val (gw, gh) = when {
-                        !enabled -> u * 0.62f to u * 0.92f
+                        step == WIDGET_XL -> u * 0.62f to u * 0.92f
                         c == 2 -> u * 0.72f to u * 0.72f
                         r == 2 -> u to u * 0.62f
                         else -> u * 0.86f to u * 0.86f
@@ -340,8 +348,8 @@ private fun SizeRow(m: ContextMenuState, model: HomeModel, onPick: (Int, Int) ->
                     drawRoundRect(color, tl, Size(gw, gh), CornerRadius(u * 0.14f), style = Stroke(sw))
                     // small square top left + content lines (like the iOS glyphs)
                     drawRoundRect(color, tl + Offset(u * 0.1f, u * 0.1f), Size(u * 0.18f, u * 0.18f), CornerRadius(u * 0.04f))
-                    if (enabled && (c == 4)) drawLine(color, tl + Offset(u * 0.1f, gh - u * 0.16f), tl + Offset(gw - u * 0.1f, gh - u * 0.16f), sw, StrokeCap.Round)
-                    if (enabled && r == 4) drawLine(color, tl + Offset(u * 0.1f, gh - u * 0.3f), tl + Offset(gw - u * 0.1f, gh - u * 0.3f), sw, StrokeCap.Round)
+                    if (enabled && c == 4) drawLine(color, tl + Offset(u * 0.1f, gh - u * 0.16f), tl + Offset(gw - u * 0.1f, gh - u * 0.16f), sw, StrokeCap.Round)
+                    if (enabled && r >= 4) drawLine(color, tl + Offset(u * 0.1f, gh - u * 0.3f), tl + Offset(gw - u * 0.1f, gh - u * 0.3f), sw, StrokeCap.Round)
                 }
             }
         }
@@ -352,6 +360,7 @@ private const val SIZE_ROW_PAD = 12f
 private const val SIZE_ROW_H = 52f
 private const val SIZE_CELL_W = 52f
 private const val SIZE_CELL_H = 40f
+private const val SIZE_CELL_NARROW = 43f // five in a row (icon + four sizes)
 private const val SIZE_GLYPH = 24f
 private val SIZE_SELECTED = Color(0x26FFFFFF)
 
@@ -379,6 +388,10 @@ private fun MenuGlyphView(glyph: MenuGlyph, color: Color) {
                 drawCircle(color, w / 2 - sw / 2, c, style = stroke)
                 drawCircle(color, sw * 0.75f, Offset(w / 2, w * 0.3f))
                 drawLine(color, Offset(w / 2, w * 0.46f), Offset(w / 2, w * 0.72f), sw, StrokeCap.Round)
+            }
+            MenuGlyph.Rename -> { // pencil
+                drawLine(color, Offset(w * 0.3f, w * 0.7f), Offset(w * 0.78f, w * 0.22f), sw * 2.2f, StrokeCap.Round)
+                drawLine(color, Offset(w * 0.14f, w * 0.86f), Offset(w * 0.2f, w * 0.8f), sw, StrokeCap.Round)
             }
             MenuGlyph.EditHome -> { // phone outline with app grid at the top
                 val pw = w * 0.58f
@@ -420,6 +433,12 @@ private fun MenuGlyphView(glyph: MenuGlyph, color: Color) {
                     drawLine(color, c + d * (w * 0.3f), c + d * (w * 0.44f), sw * 1.5f, StrokeCap.Round)
                 }
                 drawCircle(color, w * 0.31f, c, style = Stroke(sw))
+            }
+            MenuGlyph.Lock -> { // padlock
+                drawRoundRect(color, Offset(w * 0.18f, w * 0.44f), Size(w * 0.64f, w * 0.48f), CornerRadius(w * 0.1f), style = stroke)
+                drawArc(color, 180f, 180f, false, Offset(w * 0.3f, w * 0.1f), Size(w * 0.4f, w * 0.44f), style = stroke)
+                drawLine(color, Offset(w * 0.3f, w * 0.32f), Offset(w * 0.3f, w * 0.44f), sw)
+                drawLine(color, Offset(w * 0.7f, w * 0.32f), Offset(w * 0.7f, w * 0.44f), sw)
             }
             MenuGlyph.Haptics -> { // phone with vibration arcs
                 val pw = w * 0.36f; val x0 = (w - pw) / 2

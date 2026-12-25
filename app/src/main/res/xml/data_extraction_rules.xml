@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android may put into the cloud backup: the layout, the look and what the user wrote into Liquidy, and only when
+     the backup is encrypted with the screen lock. Everything not named stays on the phone: locked and hidden apps,
+     excluded and muted apps, usage history, saved places, caches, photos, downloaded plugins.
+     A cable or Wi-Fi transfer to a new phone is not limited (no <device-transfer> section), so locks move with it. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="sharedpref" path="layout.xml" />
+        <include domain="sharedpref" path="cc_layout.xml" />
+        <include domain="sharedpref" path="displays.xml" />
+        <include domain="sharedpref" path="font.xml" />
+        <include domain="sharedpref" path="icons.xml" />
+        <include domain="sharedpref" path="iconpack.xml" />
+        <include domain="sharedpref" path="glass.xml" />
+        <include domain="sharedpref" path="quirks.xml" />
+        <include domain="sharedpref" path="units.xml" />
+        <include domain="sharedpref" path="home_options.xml" />
+        <include domain="sharedpref" path="haptics.xml" />
+        <include domain="sharedpref" path="foldable.xml" />
+        <include domain="sharedpref" path="statusbar.xml" />
+        <include domain="sharedpref" path="worldclock.xml" />
+        <include domain="sharedpref" path="volume.xml" />
+        <include domain="sharedpref" path="lockstyle.xml" />
+        <include domain="sharedpref" path="standby.xml" />
+        <include domain="sharedpref" path="notes.xml" />
+        <include domain="sharedpref" path="reminders.xml" />
+    </cloud-backup>
+</data-extraction-rules>

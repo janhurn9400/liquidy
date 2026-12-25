@@ -75,6 +75,9 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
     val iconGap get() = px(DesignTokens.libTileIconGap.value)
     val tile get() = (columnWidth - 2 * side - gap) / 2
     val quadrant get() = (tile - 2 * pad - iconGap) / 2
+    /** Phones wider than the measured 402 pt have larger tiles: the rows move apart by as much, else a tile covers the name above it. */
+    private val rowPitch get() = px(DesignTokens.libRowPitch.value) +
+        if (duo) 0f else (tile - px((402f - 2 * DesignTokens.libSide.value - DesignTokens.libGap.value) / 2)).coerceAtLeast(0f)
     val mini get() = px(DesignTokens.libMini.value)
     val miniGap get() = px(DesignTokens.libMiniGap.value)
     private val miniInset get() = (quadrant - 2 * mini - miniGap) / 2
@@ -89,7 +92,7 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
 
     fun tileTopLeft(i: Int) = Offset(
         side + (i % 2) * (tile + gap),
-        gridTop + (i / 2) * px(DesignTokens.libRowPitch.value),
+        gridTop + (i / 2) * rowPitch,
     )
 
     private val gridTop get() = if (duo) px(DUO_LIB_GRID_TOP) else px(DesignTokens.libGridTop.value)
@@ -109,7 +112,7 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
 
     fun contentHeight(tiles: Int): Float {
         val rows = (tiles + 1) / 2
-        return gridTop + rows * px(DesignTokens.libRowPitch.value)
+        return gridTop + rows * rowPitch
     }
 
     fun maxScroll(tiles: Int) = (contentHeight(tiles) - height).coerceAtLeast(0f)
@@ -141,7 +144,7 @@ fun libraryHitTest(model: HomeModel, geo: LibraryGeometry, p: Offset, pageOffset
     model.library.forEachIndexed { i, cat ->
         val tl = geo.tileTopLeft(i)
         if (!Rect(tl, Size(geo.tile, geo.tile)).contains(c)) return@forEachIndexed
-        if (cat.isHidden) return LibraryHit.Empty
+        if (cat.isHidden) return LibraryHit.Category(i)
         for (k in 0 until 4) {
             val q = tl + geo.quadrantTopLeft(k)
             if (Rect(q, Size(geo.quadrant, geo.quadrant)).inflate(geo.iconGap / 2).contains(c)) {
@@ -224,7 +227,7 @@ private fun LibraryTile(model: io.github.janhurn9400.liquidy.ui.home.HomeModel, 
                     val big = if (cat.apps.size > 4) 3 else 4
                     cat.apps.take(big).forEachIndexed { k, app ->
                         val q = geo.quadrantTopLeft(k)
-                        io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, Modifier
+                        io.github.janhurn9400.liquidy.ui.home.LibraryBadged(app, geo.quadrant / density, Modifier
                             .offset { IntOffset(q.x.roundToInt(), q.y.roundToInt()) }
                             .graphicsLayer {
                                 val lk = io.github.janhurn9400.liquidy.ui.home.libraryMenuKey(app.key, "t$tileIndex.$k")
@@ -234,12 +237,14 @@ private fun LibraryTile(model: io.github.janhurn9400.liquidy.ui.home.HomeModel, 
                                 val sc = if (model.pressScaleKey == lk) model.pressScale.value else 1f
                                 scaleX = sc; scaleY = sc
                             }
-                            .size(Dp(geo.quadrant / density)),
+                            .size(Dp(geo.quadrant / density))) { m ->
+                            io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, m,
                             shape = iconShape,
                             // held: darkens like a home screen icon (pressedKey set by the gesture arena)
                             pressDark = {
                                 if (model.pressedKey == io.github.janhurn9400.liquidy.ui.home.libraryMenuKey(app.key, "t$tileIndex.$k")) model.pressAlpha.value else 0f
                             })
+                        }
                     }
                     // Open category: the cluster is empty — its icons have flown into the grid
                     if (cat.apps.size > 4 && !hideCluster) {
@@ -247,16 +252,18 @@ private fun LibraryTile(model: io.github.janhurn9400.liquidy.ui.home.HomeModel, 
                             val o = geo.miniTopLeft(m)
                             io.github.janhurn9400.liquidy.ui.home.StyledAppIcon(app, Modifier
                                 .offset { IntOffset(o.x.roundToInt(), o.y.roundToInt()) }
-                                .size(Dp(geo.mini / density)), shape = miniShape)
+                                .size(Dp(geo.mini / density)), shape = miniShape, glass = false)
                         }
                     }
                 }
             }
-            BasicText(
-                cat.name,
-                style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = DesignTokens.labelColor, shadow = DesignTokens.labelShadow),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                BasicText(
+                    cat.name,
+                    style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.labelFontSize.value.sp, color = DesignTokens.labelColor, shadow = DesignTokens.labelShadow),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         },
     ) { m, _ ->
         val t = m[0].measure(Constraints())

@@ -1,5 +1,10 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.data.LockApps
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.rotate
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -135,14 +140,28 @@ object ClockFaces {
                 DIDONE -> "'wght' ${wght(face, weight)}"
                 else -> "'wght' ${wght(face, weight)}, 'opsz' $INTER_OPSZ" // Inter Display: tighter, like the original's
             }
+            // other numeral systems come from Android's fallback fonts: ask for the weight there too
+            if (text.any { it.isDigit() && it !in '0'..'9' }) typeface = Typeface.create(
+                if (face == SERIF || face == DIDONE) Typeface.SERIF else Typeface.DEFAULT, wght(face, weight).toInt().coerceIn(1, 1000), false)
             textSize = MEASURE
             // lining figures only for Playfair (old-style by default); Inter's 'lnum' switches to a 4 whose counter is filled
             if (face == DIDONE) fontFeatureSettings = "'lnum' 1"
         }
         // digit height = the "8"'s ink (the original's digits are all cap height)
-        val ref = android.graphics.Rect().also { paint.getTextBounds("8", 0, 1, it) }
+        // other numeral systems: all ten digits, their heights differ and the clock must not jump from minute to minute
+        val sample = text.firstOrNull { it.isDigit() }?.let { d ->
+            val zero = d - Character.digit(d, 10)
+            if (zero == '0') "8" else String(CharArray(10) { zero + it })
+        } ?: "8"
+        val ref = android.graphics.Rect()
+        fun inkBounds() {
+            ref.setEmpty()
+            val one = android.graphics.Rect()
+            sample.forEach { paint.getTextBounds(it.toString(), 0, 1, one); ref.union(one) }
+        }
+        inkBounds()
         paint.textSize = MEASURE * cap / ref.height()
-        paint.getTextBounds("8", 0, 1, ref)
+        inkBounds()
         val baseline = -ref.top.toFloat()
         val tracking = paint.textSize * (when (face) { DIDONE, SERIF -> TRACK_SERIF; else -> TRACK_SANS }) +
             // heavier than the default: bold glyphs grow past their advance — open the spacing so they never touch
@@ -517,9 +536,11 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
                             tallH: Float, maxW: Float,
                             alpha: Float = 1f, font: Int = LockStyle.font, weight: Float = LockStyle.weight,
                             colour: Color = LockStyle.clockColour, solid: Boolean = LockStyle.solid,
-                            heightScale: Float = LockStyle.height): Float {
+                            heightScale: Float = LockStyle.height, numerals: String = LockStyle.numerals): Float {
     val cap = tallH * NcLayout.clockHMinScale.value
-    val o = ClockFaces.outline(if (time.length > 2) LockStyle.debugTime ?: time else time, font, weight, cap)
+    val shown = Numerals.convert(if (time.length > 2) LockStyle.debugTime ?: time else time, numerals)
+    val drawn = Numerals.faceFor(font, numerals)
+    val o = ClockFaces.outline(shown, drawn, weight, cap)
     val stretch = (tallH * LockStyle.heightFor(font, heightScale) / cap).coerceAtLeast(1f)
     // taller clock: the digits widen a little too (pure vertical stretch flattens the bowls and thickens horizontals,
     // user 11-30) — as far as the width allows
@@ -537,7 +558,7 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
         var k = 0; while (k < pts.size) { dotsPath.addCircle(pts[k], pts[k + 1], o.dotR * fit * grow, android.graphics.Path.Direction.CW); k += 2 }
     }
     val rim = NcLayout.clockRim.value * density * fit
-    if (font == ClockFaces.RAILS) {
+    if (drawn == ClockFaces.RAILS) {
         // rails are lines only: the outline of a thin stroke
         drawContext.canvas.saveLayer(Rect(cx - w / 2 - 20f, top - 20f, cx + w / 2 + 20f, top + h + 20f), Paint().apply { this.alpha = alpha })
         drawPath(placed.asComposePath(), colour.copy(alpha = if (solid) 1f else RAILS_GLASS_ALPHA),
@@ -550,7 +571,25 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
     return top + h
 }
 
+/**
+ * The date's row with its cap top at [capTop] (px), centred: the date alone, or with [compact] the time before it at the
+ * date's height in the clock's face and colour (iOS 27's compact clock — always solid, too small to be glass).
+ */
+internal fun DrawScope.drawDateRow(date: androidx.compose.ui.text.TextLayoutResult, capTop: Float, density: Float, compact: Boolean, time: String,
+                                   font: Int = LockStyle.font, weight: Float = LockStyle.weight, colour: Color = LockStyle.clockColour,
+                                   numerals: String = LockStyle.numerals) {
+    val cap = NcLayout.dateSize.value.sp.toPx() * CAP_HEIGHT
+    val gap = NcLayout.compactGap.value * density
+    val timeW = if (compact) ClockFaces.outline(Numerals.convert(LockStyle.debugTime ?: time, numerals), Numerals.faceFor(font, numerals), weight, cap).width else 0f
+    val left = (size.width - date.size.width - if (compact) gap + timeW else 0f) / 2
+    drawText(date, color = Color.White.copy(alpha = DATE_ALPHA), topLeft = Offset(left + if (compact) timeW + gap else 0f, capTop - (date.firstBaseline - cap)))
+    // at the lowest handle position the digits have their plain proportions → tallH × min = cap
+    if (compact) drawLockClock(time, null, density, left + timeW / 2, capTop, cap / NcLayout.clockHMinScale.value, timeW + 1f,
+        font = font, weight = weight, colour = colour, solid = true, heightScale = NcLayout.clockHMinScale.value, numerals = numerals)
+}
+
 private const val RAILS_GLASS_ALPHA = 0.85f
+private const val LOCK_REFRESH_MS = 60_000L   // lock widgets read again this often
 private const val STRETCH_WIDEN = 0.35f   // width grows with height^this when the clock is stretched [ESTIMATED]
 
 // ── Widgets under the clock ────────────────────────────────────────────────────────────────────────────────────────
@@ -562,6 +601,12 @@ object LockWidgets {
         Type("weather", "Weather", 1),
         Type("calendar", "Up Next", 2),
         Type("weatherWide", "Conditions", 2),
+        Type("alarm", "Next Alarm", 1),
+        Type("date", "Date", 1),
+        Type("reminders", "Reminders", 2),
+        Type("notes", "Latest Note", 2),
+        Type("screenTime", "Screen Time", 1),
+        Type("wind", "Wind", 1),
     )
     fun type(id: String) = all.firstOrNull { it.id == id }
     fun units(ids: List<String>) = ids.sumOf { type(it)?.units ?: 0 }
@@ -574,13 +619,32 @@ fun LockWidget(id: String, modifier: Modifier = Modifier) {
     val small = NcLayout.widgetSmall.value.dp
     val shape = if (t.units == 1) CircleShape else RoundedCornerShape(NcLayout.widgetCorner.value.dp)
     val w = if (t.units == 1) small else small * 2 + NcLayout.widgetGap.value.dp
+    // a fixed frame like the home widgets: a larger system font would push its text out
+    val density = androidx.compose.ui.platform.LocalDensity.current
     Box(modifier.size(w, small).clip(shape).background(Color.White.copy(alpha = WIDGET_FILL)), contentAlignment = Alignment.Center) {
-        when (id) {
-            "battery" -> BatteryRing()
-            "weather" -> WeatherSmall()
-            "calendar" -> UpNext()
-            "weatherWide" -> WeatherWide()
-        }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+            androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1f))) { LockWidgetContent(id) }
+    }
+}
+
+@Composable
+private fun LockWidgetContent(id: String) {
+    // locked without previews: personal widgets only say what they are
+    if (io.github.janhurn9400.liquidy.data.LockScreen.redact && id in PERSONAL_WIDGETS) {
+        BasicText(LockWidgets.type(id)?.label.orEmpty(), Modifier.padding(horizontal = 6.dp), style = label(12f, FontWeight.SemiBold), maxLines = 2)
+        return
+    }
+    when (id) {
+        "battery" -> BatteryRing()
+        "weather" -> WeatherSmall()
+        "calendar" -> UpNext()
+        "weatherWide" -> WeatherWide()
+        "alarm" -> NextAlarm()
+        "date" -> DayOfMonth()
+        "reminders" -> OpenReminders()
+        "notes" -> LatestNote()
+        "screenTime" -> ScreenTimeSmall()
+        "wind" -> WindSmall()
     }
 }
 
@@ -617,15 +681,38 @@ private fun WeatherSmall() {
 }
 
 @Composable
+private fun WindSmall() {
+    val w = weather()
+    val wind = w?.windKmh?.let { io.github.janhurn9400.liquidy.data.Units.wind(it) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // the arrow points where the wind is going
+        if (wind != null) Canvas(Modifier.size(14.dp)) {
+            rotate(w.windFrom + 180f) {
+                drawPath(androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width / 2, 0f); lineTo(size.width * 0.86f, size.height)
+                    lineTo(size.width / 2, size.height * 0.74f); lineTo(size.width * 0.14f, size.height); close()
+                }, Color.White)
+            }
+        }
+        BasicText(wind?.first?.toString() ?: "--", style = label(17f, FontWeight.SemiBold), maxLines = 1)
+        BasicText(wind?.second ?: "Wind", style = label(11f, FontWeight.Normal), maxLines = 1)
+    }
+}
+
+@Composable
 private fun WeatherWide() {
     val w = weather()
-    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (w != null) io.github.janhurn9400.liquidy.ui.widgets.WeatherIcon(w.code, w.day, null, 28.dp)
-        Column(Modifier.padding(start = 8.dp)) {
-            BasicText(w?.let { "${it.temp}° " + io.github.janhurn9400.liquidy.ui.widgets.conditionText(it.code, it.day) } ?: "Weather",
-                style = label(14f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(w?.let { "H:${it.high}° L:${it.low}°" } ?: "", style = label(13f, FontWeight.Normal), maxLines = 1)
+    // three short lines: with a large system font or a long condition, side by side got cut off
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (w != null) {
+                io.github.janhurn9400.liquidy.ui.widgets.WeatherIcon(w.code, w.day, null, 18.dp)
+                BasicText("${w.temp}°", Modifier.padding(start = 6.dp), style = label(15f, FontWeight.SemiBold), maxLines = 1)
+            }
         }
+        BasicText(w?.let { io.github.janhurn9400.liquidy.ui.widgets.conditionText(it.code, it.day) } ?: "Weather",
+            style = label(12f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(w?.let { "H:${it.high}° L:${it.low}°" } ?: "", style = label(12f, FontWeight.Normal), maxLines = 1)
     }
 }
 
@@ -633,25 +720,95 @@ private fun WeatherWide() {
 private fun UpNext() {
     val context = LocalContext.current
     var ev by remember { mutableStateOf<io.github.janhurn9400.liquidy.ui.widgets.CalEvent?>(null) }
-    LaunchedEffect(Unit) { ev = runCatching { io.github.janhurn9400.liquidy.ui.widgets.loadEvents(context).firstOrNull() }.getOrNull() }
+    LaunchedEffect(Unit) { while (true) { ev = runCatching { io.github.janhurn9400.liquidy.ui.widgets.loadEvents(context).firstOrNull() }.getOrNull(); kotlinx.coroutines.delay(LOCK_REFRESH_MS) } }
     Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
-        BasicText(ev?.time ?: "No events", style = label(13f, FontWeight.SemiBold), maxLines = 1)
+        BasicText(ev?.let { it.time.ifEmpty { "All day" } } ?: "No events", style = label(13f, FontWeight.SemiBold), maxLines = 1)
         BasicText(ev?.title ?: "Today", style = label(14f, FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun NextAlarm() {
+    val context = LocalContext.current
+    var at by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { while (true) { at = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime; kotlinx.coroutines.delay(LOCK_REFRESH_MS) } }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(20.dp)) {
+            LockControls.all.firstOrNull { it.id == "alarm" }?.let { with(LockControls) { drawControlGlyph(it, Color.White, size.height * 0.9f) } }
+        }
+        BasicText(at?.let { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)) } ?: "None",
+            style = label(12f, FontWeight.SemiBold), maxLines = 1)
+    }
+}
+
+@Composable
+private fun OpenReminders() {
+    val context = LocalContext.current
+    remember { io.github.janhurn9400.liquidy.ui.widgets.RemindersStore.load(context) }
+    val open = io.github.janhurn9400.liquidy.ui.widgets.RemindersStore.open
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        BasicText(if (open.isEmpty()) "Reminders" else "${open.size} to do", style = label(13f, FontWeight.SemiBold), maxLines = 1)
+        if (open.isEmpty()) BasicText("All done", style = label(14f, FontWeight.Normal), maxLines = 1)
+        else open.take(2).forEach { BasicText("○ " + it.text, style = label(13f, FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+@Composable
+private fun LatestNote() {
+    val context = LocalContext.current
+    remember { io.github.janhurn9400.liquidy.ui.widgets.NotesStore.load(context) }
+    val note = io.github.janhurn9400.liquidy.ui.widgets.NotesStore.items.firstOrNull()
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+        BasicText(note?.title ?: "Notes", style = label(13f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(note?.preview ?: "No notes yet", style = label(13f, FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun ScreenTimeSmall() {
+    val context = LocalContext.current
+    var total by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            total = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context)?.total }
+            kotlinx.coroutines.delay(LOCK_REFRESH_MS)
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // the circle is too small for "3h 12m" on one line
+        val minutes = total?.let { it / 60_000 }
+        BasicText(minutes?.let { if (it >= 60) "${it / 60}h" else "${it}m" } ?: "--", style = label(17f, FontWeight.SemiBold), maxLines = 1)
+        BasicText(minutes?.takeIf { it >= 60 }?.let { "${it % 60}m" } ?: "Screen", style = label(11f, FontWeight.Normal), maxLines = 1)
+    }
+}
+
+@Composable
+private fun DayOfMonth() {
+    val now = java.util.Date()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        BasicText(java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(now).uppercase(), style = label(11f, FontWeight.SemiBold))
+        BasicText(java.text.SimpleDateFormat("d", java.util.Locale.getDefault()).format(now), style = label(22f, FontWeight.SemiBold))
     }
 }
 
 private fun label(sp: Float, w: FontWeight) = TextStyle(fontFamily = Inter, fontWeight = w, fontSize = sp.sp, color = Color.White)
 private const val WIDGET_FILL = 0.14f
+private const val APP_GLYPH = 1.4f      // app icon on a bottom button, × the glyph height
+private val PERSONAL_WIDGETS = setOf("calendar", "reminders", "notes", "screenTime")
 
 // ── Controls at the bottom ─────────────────────────────────────────────────────────────────────────────────────────
 
-class LockControl(val id: String, val label: String, val path: Path?, val isOn: () -> Boolean, val run: (Context) -> Boolean)
+class LockControl(val id: String, val label: String, val path: Path?, val isOn: () -> Boolean, val icon: ImageBitmap? = null,
+                  val run: (Context) -> Boolean)
 
 object LockControls {
     private fun p(d: String) = PathParser().parsePathString(d).toPath()
     private fun open(c: Context, i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
     /** run() returns true when it opened something (→ the Notification Center steps aside). */
+    /** The camera over the lock screen: only new photos, nothing from the library (Android's secure camera). */
+    fun secureCamera(c: Context) { open(c, Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE)) }
+
     val all: List<LockControl> by lazy { listOf(
         LockControl("torch", "Flashlight", null, { SystemControls.torch.value }) { SystemControls.toggleTorch(it); false },
         LockControl("camera", "Camera", null, { false }) { open(it, Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
@@ -670,11 +827,19 @@ object LockControls {
         },
         LockControl("none", "None", null, { false }) { false },
     ) }
-    fun byId(id: String) = all.firstOrNull { it.id == id }
+    fun byId(context: Context, id: String) =
+        if (id.startsWith(LockApps.PREFIX)) LockApps.find(context, id.removePrefix(LockApps.PREFIX))?.let(::app) else all.firstOrNull { it.id == id }
+
+    /** An app as a button (Tweaks). */
+    fun app(a: LockApps.App) = LockControl(LockApps.PREFIX + a.key, a.label, null, { false }, a.icon) { LockApps.open(it, a) }
 
     /** Glyph of [c] centred in the current draw area, [h] px tall. */
     fun DrawScope.drawControlGlyph(c: LockControl, colour: Color, h: Float) {
-        when (c.id) {
+        val icon = c.icon
+        if (icon != null) {
+            val s = (h * APP_GLYPH).toInt()
+            drawImage(icon, dstOffset = IntOffset((center.x - s / 2f).toInt(), (center.y - s / 2f).toInt()), dstSize = IntSize(s, s))
+        } else when (c.id) {
             "torch" -> drawTorchGlyph(colour, h)
             "camera" -> drawCameraGlyph(colour, h * 0.82f)
             else -> c.path?.let { path ->

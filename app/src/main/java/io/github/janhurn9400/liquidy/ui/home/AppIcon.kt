@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import io.github.janhurn9400.liquidy.data.AppEntry
 import io.github.janhurn9400.liquidy.design.ContinuousRoundedShape
 import io.github.janhurn9400.liquidy.design.DesignTokens
 import io.github.janhurn9400.liquidy.glass.GlassSurface
+import io.github.janhurn9400.liquidy.glass.iconGlass
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
 import kotlin.math.PI
@@ -89,17 +91,19 @@ val LocalWallpaper = androidx.compose.runtime.staticCompositionLocalOf<ImageBitm
 
 /**
  * App icon in the chosen style wherever no wallpaper is passed down (folders, App Library, search).
- * [shape]: the squircle — the default style FILLS it with the icon image instead of clipping (a clip path is
+ * [shape]: the squircle — a plain picture (Default style, or no symbol computed yet) FILLS it instead of being clipped (a clip path is
  * rasterised into a CPU mask and uploaded every frame while the icon scales, e.g. opening an App Library category:
  * ≈ 10 % of the RenderThread on LineageOS; a convex path filled with an image shader is drawn by the GPU directly).
  * [pressDark]: darkening while held, inside the shape.
+ * [glass]: false for the tiny icons inside folders and library tiles, which sit on glass already.
  */
 @Composable
-fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape? = null, pressDark: () -> Float = { 0f }) {
+fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape? = null, pressDark: () -> Float = { 0f },
+    glass: Boolean = true) {
     val wp = LocalWallpaper.current
-    val default = wp == null || io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key] == null ||
+    val plain = wp == null || io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key] == null ||
         io.github.janhurn9400.liquidy.design.IconAppearance.effective == io.github.janhurn9400.liquidy.design.IconStyle.Default
-    if (shape != null && default) {
+    if (shape != null && plain) {
         androidx.compose.foundation.layout.Spacer(modifier.drawWithCache {
             val bmp = app.icon.asAndroidBitmap()
             val shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply {
@@ -109,20 +113,21 @@ fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.
             val outline = shape.createOutline(size, layoutDirection, this)
             onDrawBehind {
                 drawOutline(outline, brush)
+                with(io.github.janhurn9400.liquidy.glass.IconGlass) { drawSheen() }
                 val d = pressDark(); if (d > 0f) drawOutline(outline, androidx.compose.ui.graphics.Color.Black.copy(alpha = d))
             }
         })
         return
     }
-    val m = if (shape != null) modifier.clip(shape) else modifier
+    val m = (if (shape != null) modifier.clip(shape) else modifier).iconGlass()
     if (wp == null) Image(bitmap = app.icon, contentDescription = app.label, modifier = m)
-    else StyledIcon(app, wp, m)
+    else StyledIcon(app, wp, m, glass = glass)
 }
 
 /**
- * Icon in the chosen iOS style (IconAppearance, recording7):
- *  Default = original · Dark = colourful motif on a dark gradient · Clear = monochrome motif on glass ·
- *  Tinted = tinted motif on a tinted ground. Light/dark variant depending on the setting.
+ * Icon in the chosen iOS style (IconAppearance). As in Apple's guidelines only Clear is glass:
+ *  Default = the solid icon in its own colours · Dark = the symbol on a solid dark plate · Clear = one-colour symbol on
+ *  the folders' glass · Tinted = tinted symbol on a tinted plate. The glass edge highlights are drawn by the caller.
  */
 @Composable
 fun StyledIcon(
@@ -131,6 +136,7 @@ fun StyledIcon(
     modifier: Modifier,
     style: io.github.janhurn9400.liquidy.design.IconStyle = io.github.janhurn9400.liquidy.design.IconAppearance.effective,
     dark: Boolean = io.github.janhurn9400.liquidy.design.IconAppearance.dark,
+    glass: Boolean = true,
 ) {
     val layers = io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key]
     if (layers == null || style == io.github.janhurn9400.liquidy.design.IconStyle.Default) {
@@ -138,58 +144,70 @@ fun StyledIcon(
         return
     }
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
+    val tokens = io.github.janhurn9400.liquidy.design.DesignTokens
+    fun vertical(top: Color, bottom: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom))
     when (style) {
-        io.github.janhurn9400.liquidy.design.IconStyle.Dark -> Box(modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(DARK_TOP, DARK_BOTTOM)))) {
+        io.github.janhurn9400.liquidy.design.IconStyle.Dark -> Box(modifier.background(vertical(DARK_TOP, DARK_BOTTOM))) {
+            Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
             Image(layers.glyph, app.label, Modifier.matchParentSize())
         }
-        io.github.janhurn9400.liquidy.design.IconStyle.Clear -> io.github.janhurn9400.liquidy.glass.GlassSurface(
-            wallpaper = wallpaper,
-            shape = androidx.compose.ui.graphics.RectangleShape, // the cell already clips to the squircle
-            modifier = modifier,
-            tint = if (dark) CLEAR_DARK_TINT else 0f,
-            whiteTint = if (dark) 0f else CLEAR_LIGHT_TINT,
-        ) {
-            Image(layers.mono, app.label, Modifier.matchParentSize(),
+        // Clear is exactly the folder's glass: no extra tint
+        io.github.janhurn9400.liquidy.design.IconStyle.Clear -> Box(modifier) {
+            IconPlate(wallpaper, glass, tokens.glassTint.value, tokens.glassWhiteTint.value, Modifier.matchParentSize())
+            Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
+            Image(layers.monoGlass, app.label, Modifier.matchParentSize(),
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(if (dark) CLEAR_GLYPH_DARK else CLEAR_GLYPH_LIGHT))
         }
-        else -> if (!dark) { // Tinted, Light: opaque plate + light glyph (iOS 27, T-TINT, measured 10-16)
-            Box(modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ia.tintPlate(top = true), ia.tintPlate(top = false))))) {
-                // the coloured motif mapped by brightness (not the flat silhouette): inner details stay visible like on iOS
-                val filter = androidx.compose.runtime.remember(ia.hue, ia.saturation) {
-                    androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(ia.duotone(ia.tintPlate(), ia.tintGlyph(),
-                        io.github.janhurn9400.liquidy.design.DesignTokens.TINT_ICON_GAIN, io.github.janhurn9400.liquidy.design.DesignTokens.TINT_ICON_FLOOR)))
-                }
+        else -> if (!dark) { // Tinted, light: opaque plate + light symbol (T-TINT, measured 10-16)
+            // the coloured motif mapped by brightness (not the flat silhouette): inner details stay visible like on iOS
+            val filter = remember(ia.hue, ia.saturation) {
+                androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(
+                    ia.duotone(ia.tintPlate(), ia.tintGlyph(), tokens.TINT_ICON_GAIN, tokens.TINT_ICON_FLOOR)))
+            }
+            Box(modifier.background(vertical(ia.tintPlate(top = true), ia.tintPlate(top = false)))) {
+                Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
                 Image(layers.glyph, app.label, Modifier.matchParentSize(), colorFilter = filter)
             }
-        } else { // Tinted, Dark
-            val bg = ia.tint(TINT_DARK_BG_V, TINT_DARK_BG_S)
-            val fg = ia.tint(1f, TINT_DARK_FG_S)
-            // tinted glass: the wallpaper shines through slightly (recording7 24.5 s)
+        } else { // Tinted, dark: the wallpaper shines through the plate slightly (recording7 24.5 s)
+            val bg = ia.tint(tokens.TINT_DARK_BG_V, tokens.TINT_DARK_BG_S)
             io.github.janhurn9400.liquidy.glass.GlassSurface(
                 wallpaper = wallpaper,
-                shape = androidx.compose.ui.graphics.RectangleShape,
+                shape = androidx.compose.ui.graphics.RectangleShape, // the cell already clips to the squircle
                 modifier = modifier,
-                tint = 0f, whiteTint = 0f,
+                tint = 0f, whiteTint = 0f, rim = false,
             ) {
-                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = TINT_GLASS_TOP), bg.copy(alpha = TINT_GLASS_BOTTOM)))))
-                Image(layers.mono, app.label, Modifier.matchParentSize(), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(fg))
+                Box(Modifier.matchParentSize().background(vertical(bg.copy(alpha = tokens.TINT_GLASS_TOP), bg.copy(alpha = tokens.TINT_GLASS_BOTTOM))))
+                Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
+                Image(layers.monoGlass, app.label, Modifier.matchParentSize(),
+                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ia.tint(1f, tokens.TINT_DARK_FG_S)))
             }
         }
     }
 }
 
+/** The glass under an icon's symbol: exactly the folder's (same lens, light and tint), looking at the wallpaper. */
+@Composable
+private fun IconPlate(wallpaper: ImageBitmap, glass: Boolean, black: Float, white: Float, modifier: Modifier) {
+    if (!glass) {
+        Box(modifier.background(Color.White.copy(alpha = DesignTokens.GLASS_MINI_FILL)).background(Color.Black.copy(alpha = black)))
+        return
+    }
+    val wb = io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur.current
+    val backdrop = remember(wallpaper, wb) { io.github.janhurn9400.liquidy.glass.WallpaperBackdrop(wallpaper, wb.blurred, wb.amount) }
+    androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop provides backdrop) {
+        io.github.janhurn9400.liquidy.glass.LiquidGlass(
+            shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.iconCorner.dp),
+            modifier = modifier, blackTint = black, whiteTint = white,
+        )
+    }
+}
+
 // Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
-private val DARK_TOP = Color(0xFF3A3A3C)
-private val DARK_BOTTOM = Color(0xFF1C1C1E)
-private const val CLEAR_LIGHT_TINT = 0.22f
-private const val CLEAR_DARK_TINT = 0.35f
+private val DARK_TOP = Color(0xFF262628)
+private val DARK_BOTTOM = Color(0xFF101012)
+private val SHADOW_BLACK = androidx.compose.ui.graphics.ColorFilter.tint(Color.Black) // the shadow bitmap is alpha only
 private val CLEAR_GLYPH_LIGHT = Color(0xF2FFFFFF)
 private val CLEAR_GLYPH_DARK = Color(0xD9FFFFFF)
-private const val TINT_DARK_BG_V = 0.38f
-private const val TINT_DARK_BG_S = 1.15f
-private const val TINT_DARK_FG_S = 0.45f
-private const val TINT_GLASS_TOP = 0.8f    // a bit more transparent at the top (gloss)
-private const val TINT_GLASS_BOTTOM = 0.93f
 
 /**
  * Shared cell for app and folder icons: squircle clip, dimming, label, badge, jiggle.
@@ -227,7 +245,7 @@ fun IconCell(
                     .then(if (clipIcon) Modifier.clip(shape) else Modifier)
                     .drawWithContent {
                         drawContent()
-                        if (clipIcon) io.github.janhurn9400.liquidy.glass.drawObjectRim(this, shape)
+                        if (clipIcon) with(io.github.janhurn9400.liquidy.glass.IconGlass) { drawSheen() }
                         val a = pressAlpha()
                         if (a > 0f) {
                             val outline = shape.createOutline(size, layoutDirection, this)
@@ -236,21 +254,23 @@ fun IconCell(
                     }
             ) { iconContent() }
             if (label != null) {
-                BasicText(
-                    modifier = Modifier.graphicsLayer { alpha = labelAlpha() },
-                    text = label,
-                    style = TextStyle(
-                        fontFamily = Inter,
-                        fontSize = DesignTokens.labelFontSize.value.sp,
-                        letterSpacing = DesignTokens.labelLetterSpacing.value.sp,
-                        color = DesignTokens.labelColor,
-                        shadow = DesignTokens.labelShadow,
-                        textAlign = TextAlign.Center,
-                    ),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                    BasicText(
+                        modifier = Modifier.graphicsLayer { alpha = labelAlpha() },
+                        text = label,
+                        style = TextStyle(
+                            fontFamily = Inter,
+                            fontSize = DesignTokens.labelFontSize.value.sp,
+                            letterSpacing = DesignTokens.labelLetterSpacing.value.sp,
+                            color = DesignTokens.labelColor,
+                            shadow = DesignTokens.labelShadow,
+                            textAlign = TextAlign.Center,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             if (showBadge) MinusBadge(wallpaper, Modifier.graphicsLayer {
                 val s = badgeScale()
@@ -303,8 +323,29 @@ internal fun NotificationBadge(count: Int, modifier: Modifier = Modifier) {
             .background(NOTIF_RED).padding(horizontal = NOTIF_PAD.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text, style = TextStyle(fontFamily = Inter, fontSize = NOTIF_FONT.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
-            letterSpacing = (-0.2).sp, color = Color.White))
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            BasicText(text, style = TextStyle(fontFamily = Inter, fontSize = NOTIF_FONT.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
+                letterSpacing = (-0.2).sp, color = Color.White))
+        }
+    }
+}
+
+/**
+ * An App Library icon with its notification badge, if "Show in App Library" is on. [iconDp] = size of the icon there; the
+ * badge keeps its Home Screen proportion to it. [modifier] carries the icon's size, position and effects.
+ */
+@Composable
+fun LibraryBadged(app: AppEntry, iconDp: Float, modifier: Modifier, icon: @Composable (Modifier) -> Unit) {
+    Box(modifier) {
+        icon(Modifier.matchParentSize())
+        val count = if (io.github.janhurn9400.liquidy.data.HomeOptions.badgesInLibrary)
+            io.github.janhurn9400.liquidy.data.NotificationBadges.countFor(app) else 0
+        if (count > 0) {
+            val k = iconDp / DesignTokens.iconSize.value
+            NotificationBadge(count, Modifier.align(Alignment.TopEnd)
+                .offset((NOTIF_OVERHANG * k).dp, (NOTIF_CENTER_Y * k - NOTIF_H / 2).dp)
+                .graphicsLayer { scaleX = k; scaleY = k; transformOrigin = TransformOrigin(1f, 0.5f) })
+        }
     }
 }
 

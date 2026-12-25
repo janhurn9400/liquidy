@@ -20,14 +20,23 @@ data class SavedLayout(
     val today: List<String>? = null,
     /** Pages hidden in the page overview: position in the overall order + content. */
     val hiddenPages: List<HiddenPage> = emptyList(),
+    /** Own set of pages during a Focus; null = not linked. */
+    val focus: FocusPages? = null,
 )
+
+/**
+ * Pages linked to a Focus (Do Not Disturb): which pages are hidden is remembered once with and once without it.
+ * [active] = the layout currently shows the Focus set; [hiddenOther] = contents of the pages hidden in the OTHER set (pages
+ * have no ids, they are recognised by what is on them).
+ */
+data class FocusPages(val active: Boolean, val hiddenOther: List<List<String>>)
 
 /** Hidden home page (iOS "Edit Pages"): [pos] = slot in the overview (visible + hidden). */
 data class HiddenPage(val pos: Int, val items: List<String>)
 
 /**
  * Widget on a page: [type] = "ios:clock" / "ios:calendar" / "ios:battery" or "android" ([appWidgetId] + [provider]).
- * Size in grid cells like iOS: small 2×2, medium 4×2, large 4×4.
+ * Size in grid cells like iOS: small 2×2, medium 4×2, large 4×4, extra large 4×6 (a whole page, iOS 27).
  */
 data class WidgetSpec(
     val type: String, val cols: Int, val rows: Int, val appWidgetId: Int = -1, val provider: String? = null,
@@ -44,6 +53,8 @@ data class SavedFolder(val name: String, val apps: List<String>)
 
 class LayoutStore(context: Context) {
     private val prefs = context.getSharedPreferences("layout", Context.MODE_PRIVATE)
+    // usage history, apart from the layout so that it stays out of the cloud backup (res/xml/data_extraction_rules.xml)
+    private val recent = context.getSharedPreferences("recents", Context.MODE_PRIVATE)
 
     fun load(): SavedLayout? {
         val json = prefs.getString(KEY, null) ?: return null
@@ -68,6 +79,9 @@ class LayoutStore(context: Context) {
                 hiddenPages = o.optJSONArray("hiddenPages")?.let { arr ->
                     List(arr.length()) { i -> arr.getJSONObject(i).let { h -> HiddenPage(h.getInt("pos"), h.getJSONArray("items").toList()) } }
                 } ?: emptyList(),
+                focus = o.optJSONObject("focus")?.let { f ->
+                    FocusPages(f.getBoolean("active"), f.getJSONArray("other").let { a -> List(a.length()) { a.getJSONArray(it).toList() } })
+                },
             )
         }.getOrNull()
     }
@@ -89,14 +103,18 @@ class LayoutStore(context: Context) {
         })
         o.put("hidden", JSONArray(layout.hidden.toList()))
         o.put("hiddenPages", JSONArray(layout.hiddenPages.map { JSONObject().put("pos", it.pos).put("items", JSONArray(it.items)) }))
+        layout.focus?.let { f -> o.put("focus", JSONObject().put("active", f.active).put("other", JSONArray(f.hiddenOther.map { JSONArray(it) }))) }
         prefs.edit().putString(KEY, o.toString()).apply()
     }
 
     fun clear() = prefs.edit().remove(KEY).apply()
 
-    fun loadRecents(): List<String> = prefs.getString(RECENTS, null)?.let { runCatching { JSONArray(it).toList() }.getOrNull() } ?: emptyList()
+    fun loadRecents(): List<String> = (recent.getString(RECENTS, null) ?: prefs.getString(RECENTS, null))?.let { runCatching { JSONArray(it).toList() }.getOrNull() } ?: emptyList()
 
-    fun saveRecents(keys: List<String>) = prefs.edit().putString(RECENTS, JSONArray(keys).toString()).apply()
+    fun saveRecents(keys: List<String>) {
+        recent.edit().putString(RECENTS, JSONArray(keys).toString()).apply()
+        if (prefs.contains(RECENTS)) prefs.edit().remove(RECENTS).apply() // older versions kept it with the layout
+    }
 
     private fun JSONArray.toList(): List<String> = List(length()) { getString(it) }
 

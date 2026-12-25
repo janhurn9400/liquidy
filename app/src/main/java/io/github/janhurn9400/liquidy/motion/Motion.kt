@@ -8,6 +8,15 @@ import io.github.janhurn9400.liquidy.tuning.tunable
  */
 object Motion {
 
+    // M-NC-PINCH — pinch on the Lock Screen's notifications changes the layout once the fingers' distance has changed to
+    // this share (or its inverse when spreading). [ESTIMATED]
+    val ncPinch = tunable("M-NC-PINCH.ratio", "Pinch changes the layout from", "Motion", 0.75f, 0.4f, 0.95f, "×")
+
+    /** M-PAGE.clamp — back onto the last page after pages went away. [ESTIMATED] */
+    val pageClamp = androidx.compose.animation.core.spring<Float>(1f, 380f)
+    /** M-NOTES.sheet — the Notes sheet comes and goes. [ESTIMATED] */
+    val notesSheet = androidx.compose.animation.core.spring<Float>(0.85f, 500f)
+
     // M-PAGE — page settle. [MEASURED] 4 swipes: response 0.32–0.38 s, ζ 0.89–0.92
     val page = iosSpring("M-PAGE", "Page settle", response = 0.36f, dampingFraction = 0.90f)
 
@@ -20,6 +29,19 @@ object Motion {
     val rubberBandC = tunable("M-RUBBER.c", "Rubber band constant", "Motion", 0.55f, 0.1f, 1.0f)
     /** M-RUBBER for a finger travel [x] over a dimension [d] (same unit): (x·d·c)/(d + c·x). */
     fun rubberBand(x: Float, d: Float): Float { val c = rubberBandC.value; return (x * d * c) / (d + c * x) }
+
+    // M-FLICK — a swipe up shorter than this (ms) and at least this long (pt) also counts by its average speed: a quick
+    // flick can end before the velocity tracker has enough samples and then reads as 0. [ESTIMATED]
+    val flickWindow = tunable("M-FLICK.window", "Short swipe counts by its average", "Motion", 250f, 50f, 600f, "ms")
+    val flickMin = tunable("M-FLICK.min", "Shortest flick", "Motion", 24f, 8f, 80f, "pt")
+
+    /** Speed (pt/s, positive = down) to judge a swipe that moved [dyPt] in [millis], the tracker having read [tracked]. */
+    fun releaseVelocity(tracked: Float, dyPt: Float, millis: Long): Float {
+        if (millis <= 0L || millis > flickWindow.value || kotlin.math.abs(dyPt) < flickMin.value) return tracked
+        val average = dyPt * 1000f / millis
+        // a tracker pointing the other way saw the finger turn back: believe it
+        return if (tracked * average >= 0f && kotlin.math.abs(average) > kotlin.math.abs(tracked)) average else tracked
+    }
 
     // M-PUSH — navigation push like the original's Settings app [MEASURED] user's iPhone recording 2026-11-26
     // (Settings › General, 1.83–2.22 s): the new page slides in from the right, very fast at first with a long soft
@@ -116,6 +138,9 @@ object Motion {
     /** After settling the content regrows to full size inside the glass rim: ≈ 0.4 s (frame 865–889) [MEASURED roughly]. */
     val stackGrow = iosSpring("M-STACK.grow", "Widget stack – regrow", response = 0.47f, dampingFraction = 1f)
     val stackFrame = iosSpring("M-STACK.frame", "Widget stack – rim", response = 0.25f, dampingFraction = 1f)
+    // M-REMINDER-TICK — ticked in the widget: stays with its filled circle, then fades out of the list [ESTIMATED]
+    val reminderTickHold = tunable("M-REMINDER-TICK.hold", "Reminder ticked – stays", "Widgets", 1200f, 0f, 4000f, "ms")
+    val reminderTickFade = tunable("M-REMINDER-TICK.fade", "Reminder ticked – fades", "Widgets", 300f, 0f, 1500f, "ms")
     /** "Edit Stack" open/close [ESTIMATED] after recording 10-08 10:21. */
     /** Panel grows from the stack to the centre: ≈ 0.3 s, slightly overshooting (recording 10-08 10:21, frame 288–302). */
     val stackEditor = iosSpring("M-STACK.edit", "Edit stack", response = 0.36f, dampingFraction = 0.82f)
@@ -156,6 +181,7 @@ object Motion {
     // The control variable is the home offset h (pt). Finger → h with UIScrollView rubber band (M-RUBBER, d = screen height) [DERIVED].
     // NOTHING opens while dragging (not even the keyboard); only on release h ≥ commit decides.
     val searchCommit = tunable("M-SEARCH.commit", "Search opens on release from h", "Search", 60f, 20f, 150f, "pt") // 40 pt cancels, 90 pt opens
+    val searchFling = tunable("M-SEARCH.fling", "Search over apps opens on a flick from", "Search", 500f, 100f, 2000f, "pt/s") // [ESTIMATED]
     val searchBlurRamp = tunable("M-SEARCH.blurRamp", "Full blur from h", "Search", 12f, 1f, 60f, "pt") // blur starts almost immediately
     // Block fades in AND sharpens meanwhile; visual comparison: at h ≈ 52 half visible + strongly blurred, at h ≈ 90 sharp (same back and forth)
     val searchBlockFadeStart = tunable("M-SEARCH-BLOCK.fadeStart", "Suggestions fade in from h", "Search", 15f, 0f, 150f, "pt")
@@ -223,6 +249,8 @@ object Motion {
     // At +0.82 s the menu opens: icon in ≈ 0.08 s to 1.15 and 10 pt up; menu grows out of the icon (≈ 0.15 s, ≈ 1 % overshoot,
     // text scales along); background to 48 % in ≈ 0.2 s. Close: menu gone in ≈ 0.1 s, background ≈ 0.22 s.
     val ctxDelay = tunable("M-CTXMENU.delay", "Menu opens after", "Context menu", 820f, 300f, 1500f, "ms")
+    // held on after the menu is open, the icons start to jiggle (iPhone User Guide, "Perform quick actions"); time [ESTIMATED]
+    val ctxToEdit = tunable("M-CTXMENU.toEdit", "Jiggle if still held after", "Context menu", 900f, 300f, 2000f, "ms")
     val ctxGrowDelay = tunable("M-CTXMENU.growDelay", "Icon grows from", "Context menu", 200f, 0f, 800f, "ms")
     val ctxGrowDuration = tunable("M-CTXMENU.grow", "Icon grows over", "Context menu", 530f, 50f, 1200f, "ms")
     val ctxPressScale = tunable("M-CTXMENU.pressScale", "Icon grows to", "Context menu", 1.23f, 1f, 1.5f, "×")
@@ -247,6 +275,8 @@ object Motion {
     val widgetResize = iosSpring("M-WIDGET-RESIZE", "Widget settle", response = 0.35f, dampingFraction = 0.86f)
     val widgetResizeBlurOut = tunable("M-WIDGET-RESIZE.blurOut", "Content sharp again", "Widgets", 220f, 0f, 800f, "ms")
 
+    val switcherOpen = iosSpring("M-SWITCHER", "App switcher: open", response = 0.35f, dampingFraction = 0.9f) // [ESTIMATED]
+    val switcherQuit = iosSpring("M-SWITCHER.quit", "App switcher: swipe an app away", response = 0.3f, dampingFraction = 1.0f) // [ESTIMATED]
     // M-HOME-RETURN — app close: home screen (Android wallpaper + icons) appears blurred and sharpens,
     // nothing moves (iOS, user observation). Strength like the open search, spring [ESTIMATED]
     val homeReturn = iosSpring("M-HOME-RETURN", "App close: sharpen", response = 0.45f, dampingFraction = 1.0f)
@@ -358,6 +388,10 @@ object Motion {
     val ccPageStretchAt = tunable("M-CC-PAGE-STRETCH.at", "Page change: full stretch at speed", "Control Center", 1500f, 200f, 5000f, "pt/s")
     val ccPageFlick = tunable("M-CC-PAGE.flick", "Page flick (pages/s)", "Control Center", 0.6f, 0.1f, 5f)
     // M-CC-RESIZE — modules move/grow to their new spot when the layout reflows [ESTIMATED] like M-REFLOW
+    // M-CC-TIMER — the timer ruler drops out at the top; let go, it coasts and settles on a whole minute [ESTIMATED]
+    val ccTimer = iosSpring("M-CC-TIMER", "Control Center timer panel opens / closes", response = 0.4f, dampingFraction = 0.85f)
+    val ccTimerSnap = iosSpring("M-CC-TIMER.snap", "Timer ruler settles on a minute", response = 0.45f, dampingFraction = 1f)
+    val ccTimerFling = tunable("M-CC-TIMER.fling", "Timer ruler: how far a flick coasts", "Control Center", 0.2f, 0f, 0.6f, "s")
     val ccReflow = iosSpring("M-CC-REFLOW", "Control Center modules reflow", response = 0.35f, dampingFraction = 0.85f)
     val ccCommit = tunable("M-CC.commit", "Opens from progress", "Control Center", 0.4f, 0.1f, 0.9f) // [ESTIMATED]
     val ccFlick = tunable("M-CC.flick", "Opens/closes from velocity", "Control Center", 300f, 50f, 1500f, "pt/s") // [ESTIMATED]
@@ -373,6 +407,9 @@ object Motion {
     // M-CC-PRESS — modules grow a little under the finger (glass lift). [ESTIMATED]
     val ccPressScale = tunable("M-CC-PRESS.scale", "Module grows while pressed", "Control Center", 1.1f, 1f, 1.2f, "×")
     val ccPress = iosSpring("M-CC-PRESS", "Module press", response = 0.22f, dampingFraction = 0.7f)
+    // the glow of a touched tile reaches its neighbours (WWDC25 session 219); reach and strength [ESTIMATED]
+    val ccGlowReach = tunable("M-CC-PRESS.reach", "Glow reaches neighbours", "Control Center", 110f, 0f, 250f, "pt")
+    val ccGlowSpread = tunable("M-CC-PRESS.spread", "Glow on neighbours (× own)", "Control Center", 0.5f, 0f, 1f, "×")
     val ccLongPress = tunable("M-CC-PRESS.long", "Long press expands after", "Control Center", 380f, 150f, 900f, "ms") // [ESTIMATED]
 
     // M-SWIPE — swipe to delete [MEASURED user's iPhone 11-26, Messages @ 30 fps]: past the full-swipe point the red capsule
@@ -519,4 +556,35 @@ object Motion {
     val volTapWidth = iosSpring("M-VOL.tapWidth", "Tapped: width grows into the pill", response = 0.5f, dampingFraction = 0.95f)
     val volTapLen = iosSpring("M-VOL.tapLen", "Tapped: length grows into the pill", response = 0.38f, dampingFraction = 0.85f)
     val volSnap = iosSpring("M-VOL.snap", "Volume setup: bar snaps to the nearest edge", response = 0.4f, dampingFraction = 0.78f) // [ESTIMATED]
+
+    // M-ISLAND — Dynamic Island: compact ↔ expanded, appearing, second activity splitting off [ESTIMATED]
+    val islandOpen = iosSpring("M-ISLAND.open", "Island – expand", response = 0.42f, dampingFraction = 0.76f)
+    val islandClose = iosSpring("M-ISLAND.close", "Island – collapse", response = 0.38f, dampingFraction = 0.86f)
+    val islandShow = iosSpring("M-ISLAND.show", "Island – activity appears / leaves", response = 0.45f, dampingFraction = 0.78f)
+    val islandPress = iosSpring("M-ISLAND.press", "Island – swells while held", response = 0.3f, dampingFraction = 0.8f)
+    val islandPressScale = tunable("M-ISLAND.pressScale", "Island – size while held", "Dynamic Island", 1.05f, 1f, 1.2f, "×")
+    val islandHold = tunable("M-ISLAND.hold", "Island – hold until it expands", "Dynamic Island", 350f, 100f, 1000f, "ms")
+    val islandAlert = tunable("M-ISLAND.alert", "Island – stays expanded on its own", "Dynamic Island", 5000f, 1000f, 15000f, "ms")
+    val islandStarted = tunable("M-ISLAND.started", "Island – a timer just started stays expanded", "Dynamic Island", 3500f, 1000f, 8000f, "ms") // [MEASURED] ≈ 3–4 s
+    val islandDecline = tunable("M-ISLAND.decline", "Island – swipe up on a ringing call to decline", "Dynamic Island", 24f, 12f, 60f, "pt") // [ESTIMATED]
+    val islandText = tunable("M-ISLAND.text", "Island – changed text blurs over", "Dynamic Island", 250f, 100f, 600f, "ms") // [ESTIMATED]
+    val islandNotice = tunable("M-ISLAND.notice", "Island – system message stays", "Dynamic Island", 2500f, 1000f, 8000f, "ms")
+    // M-ASK — "Search or Ask" grows out of the island [MEASURED] video, 30 fps: full width after 2 frames, settled after ≈ 8
+    val askOpen = iosSpring("M-ASK", "Search or Ask opens / closes", response = 0.32f, dampingFraction = 0.86f)
+
+    // M-BANNER — a notification zooms out of its left end, stays, goes up
+    val bannerAppear = iosSpring("M-BANNER.appear", "Banner – zooms in from the left", response = 0.4f, dampingFraction = 1f) // [MEASURED] iOS 27 video, 30 fps
+    val bannerIn = iosSpring("M-BANNER.in", "Banner – back into place after a drag", response = 0.5f, dampingFraction = 0.82f) // [ESTIMATED]
+    val bannerOut = iosSpring("M-BANNER.out", "Banner – goes up", response = 0.35f, dampingFraction = 1f)
+    val bannerStay = tunable("M-BANNER.stay", "Banner – stays", "Notifications", 5000f, 1000f, 15000f, "ms")
+
+    // M-TWEAK-PAGE — page effects (Settings › Tweaks), per page of swipe distance [ESTIMATED, no original to measure]
+    const val TWEAK_CUBE_DEG = 90f
+    const val TWEAK_BARREL_DEG = 70f
+    const val TWEAK_BARREL_SHRINK = 0.22f
+    const val TWEAK_STACK_SHRINK = 0.3f
+    const val TWEAK_SPIN_DEG = 30f
+    const val TWEAK_CAMERA = 14f
+    /** M-TWEAK-DOCK: how much of its release speed (s of travel) the scrolling dock carries before it snaps to an icon. */
+    const val TWEAK_DOCK_FLING = 0.15f
 }

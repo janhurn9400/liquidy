@@ -1,6 +1,7 @@
 package io.github.janhurn9400.liquidy.glass
 
 import android.graphics.BitmapShader
+import android.graphics.Matrix as AndroidMatrix
 import android.graphics.BlurMaskFilter
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -103,10 +105,8 @@ fun WallpaperGlass(
         // 1 · shadow outside the shape: a blurred ROUNDED RECT — Skia draws that analytically on the GPU. A blurred free
         // path was rasterised on the CPU and uploaded again whenever the size changed (folder panel: every frame)
         // (not under clear glass: there the real wallpaper shows through and the shadow would be visible inside)
-        // live wallpaper: refract its still only if it lines up (aligned by hand, or a ROM whose zoom we know)
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        val modelKnown = remember(ctx) { GlassAlign.cropModelKnown(ctx) }
-        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned && !modelKnown
+        // live wallpaper: it moves, so glass stays clear over it unless the user lined up a still picture by hand
+        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned
         if (!clear) Spacer(Modifier.matchParentSize().drawBehind { drawGlassShadow(shape, thickness) })
         // 2 · glass fill: the only part that follows the position (reads [FastGlassState.coords] while drawing)
         Spacer(
@@ -117,10 +117,12 @@ fun WallpaperGlass(
                 // this, that invalidation re-recorded the WHOLE parent layer (home page: all icons, labels, widgets) on
                 // the main thread every frame, e.g. while pulling down search
                 .graphicsLayer()
-                .drawBehind {
-                    val c = glass.coords ?: return@drawBehind
-                    if (!c.isAttached) return@drawBehind
+                .drawWithCache {
+                    // the outline is a path: built per size, not on every frame a page or list moves
                     val outline = shape.createOutline(size, layoutDirection, this)
+                    onDrawBehind {
+                    val c = glass.coords ?: return@onDrawBehind
+                    if (!c.isAttached) return@onDrawBehind
                     val shader = glass.shader(wallpaper, frosted ?: wallpaper, soft, softAmount())
                     glass.setUniforms(this, c, shape, thickness, tinted, refraction)
                     // live wallpaper: no readable pixels → clear glass (real wallpaper shows through; tint + rim only)
@@ -128,11 +130,58 @@ fun WallpaperGlass(
                     // tints and the light rim are computed in the same shader (one draw, no masks, no layers)
                     glass.setSurface(this, black, whiteTint, veil, grey, if (refraction) rimAlpha ?: DesignTokens.glassRimHighlight.value else 0f)
                     drawOutline(outline, ShaderBrush(shader))
+                    }
                 }
         )
         content()
         // 4 · dark side rim (iOS 27, measured) — same as LiquidGlass
         if (refraction) GlassRim(shape, Modifier.matchParentSize(), lightAlpha = 0f)
+    }
+}
+
+/**
+ * What lies behind a panel, frozen and blurred once, for glass that can't sample its backdrop live (the Control Center,
+ * on the home screen and over other apps, where the picture is a screenshot). Window pixels.
+ */
+class GlassStill private constructor(internal val full: ImageBitmap, internal val blurred: ImageBitmap) {
+
+    companion object {
+        suspend fun of(source: ImageBitmap, blurPx: Float): GlassStill {
+            val bitmap = source.asAndroidBitmap()
+            // a layer snapshot is a hardware bitmap: the blur reads pixels
+            val readable = if (bitmap.config != android.graphics.Bitmap.Config.HARDWARE) source else
+                bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false).asImageBitmap()
+            return GlassStill(readable, WallpaperRenderer.softBlur(readable, blurPx, fullSize = false))
+        }
+
+        /** Lets go of the pictures the shared shader still holds (they can be a snapshot of another app). */
+        fun release() {
+            SharedGlassShaders.inputs = null
+            val blank = BitmapShader(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888),
+                Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            SharedGlassShaders.fill.setInputShader("wall", blank)
+            SharedGlassShaders.fill.setInputShader("soft", blank)
+        }
+    }
+}
+
+/** One element of the folders' glass over a [GlassStill]; drawn from a modifier, so the element can stretch it. */
+class GlassPane {
+    private val state = FastGlassState()
+
+    fun track(coords: LayoutCoordinates) { state.coords = coords }
+
+    /** Lens, saturation, [black] then [white] tint and the light rim. Returns false while the position is unknown. */
+    fun draw(scope: DrawScope, still: GlassStill, outline: Outline, radius: Float, black: Float, white: Float): Boolean = with(scope) {
+        val c = state.coords?.takeIf { it.isAttached } ?: return false
+        val tinted = GlassClarity.tintShare(GlassClarity.amount)
+        val shader = state.shader(still.full, still.blurred, null, 0f)
+        state.setUniforms(this, c, radius, radius, radius, radius, 1f, tinted, true)
+        shader.setFloatUniform("clearGlass", 0f)
+        state.setSurface(this, black, white, DesignTokens.glassTintedVeil.value * tinted, DesignTokens.glassTintedGrey.value,
+            DesignTokens.glassRimHighlight.value)
+        drawOutline(outline, ShaderBrush(shader))
+        return true
     }
 }
 
@@ -160,8 +209,9 @@ private class FastGlassState {
         val key = Triple(wallpaper, base, soft)
         if (SharedGlassShaders.inputs != key) {
             SharedGlassShaders.inputs = key
-            fill.setInputShader("wall", bitmapShader(base))
-            fill.setInputShader("soft", bitmapShader(soft ?: base))
+            // the blurred pictures may be smaller than the wallpaper: stretched to its size
+            fill.setInputShader("wall", bitmapShader(base, wallpaper))
+            fill.setInputShader("soft", bitmapShader(soft ?: base, wallpaper))
         }
         fill.setFloatUniform("softMix", if (soft != null) softAmount.coerceIn(0f, 1f) else 0f)
         return fill
@@ -169,6 +219,12 @@ private class FastGlassState {
 
     /** Lens values exactly as in [LiquidGlass]; local → screen mapping of the wallpaper as in [WallpaperBackdrop]. */
     fun setUniforms(scope: DrawScope, c: LayoutCoordinates, shape: RoundedRectangularShape, thickness: Float, tinted: Float, refraction: Boolean) = with(scope) {
+        val k = shape.corners(size, layoutDirection, this)
+        setUniforms(scope, c, k.topLeft, k.topRight, k.bottomRight, k.bottomLeft, thickness, tinted, refraction)
+    }
+
+    fun setUniforms(scope: DrawScope, c: LayoutCoordinates, topLeft: Float, topRight: Float, bottomRight: Float, bottomLeft: Float,
+                    thickness: Float, tinted: Float, refraction: Boolean) = with(scope) {
         m.reset()
         c.findRootCoordinates().transformFrom(c, m) // local → root (= wallpaper pixels)
         val v = m.values
@@ -177,10 +233,9 @@ private class FastGlassState {
         m3[6] = v[12]; m3[7] = v[13]; m3[8] = v[15]
         fill.setFloatUniform("toRoot", m3)
         fill.setFloatUniform("size", size.width, size.height)
-        val k = shape.corners(size, layoutDirection, this)
-        fill.setFloatUniform("cornerRadii", k.topLeft, k.topRight, k.bottomRight, k.bottomLeft)
+        fill.setFloatUniform("cornerRadii", topLeft, topRight, bottomRight, bottomLeft)
         fill.setFloatUniform("saturation", DesignTokens.glassSaturation.value)
-        val corner = minOf(k.topLeft, k.topRight, k.bottomLeft, k.bottomRight)
+        val corner = minOf(topLeft, topRight, bottomLeft, bottomRight)
         val height = DesignTokens.glassRefraction.value.dp.toPx().coerceAtMost(corner * DesignTokens.glassRefractionCornerShare.value)
         val amount = (height * DesignTokens.glassRefractionAmount.value * thickness.coerceAtLeast(1f) * (1f - tinted)).coerceAtMost(size.minDimension)
         val on = refraction && height > 0.5f && amount > 0.5f
@@ -188,6 +243,7 @@ private class FastGlassState {
         fill.setFloatUniform("refractionHeight", height.coerceAtLeast(1f))
         fill.setFloatUniform("refractionAmount", -amount) // Kyant passes it negated (samples inwards)
         fill.setFloatUniform("depthEffect", if (DesignTokens.glassDepth.value > 0.5f) 1f else 0f)
+        fill.setFloatUniform("smear", DesignTokens.glassSmear.value)
     }
 
     /**
@@ -207,7 +263,13 @@ private class FastGlassState {
         fill.setFloatUniform("lightFalloff", DesignTokens.glassLightFalloff.value)
     }
 
-    private fun bitmapShader(b: ImageBitmap) = BitmapShader(GpuBitmaps.of(b), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    private fun bitmapShader(b: ImageBitmap, over: ImageBitmap) =
+        BitmapShader(GpuBitmaps.of(b), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            if (b.width != over.width || b.height != over.height) {
+                setLocalMatrix(AndroidMatrix().apply { setScale(over.width.toFloat() / b.width, over.height.toFloat() / b.height) })
+                filterMode = BitmapShader.FILTER_MODE_LINEAR // a shader input is sampled nearest otherwise: blocky
+            }
+        }
 }
 
 /**
@@ -259,7 +321,7 @@ private object FrostCache {
     fun get(w: ImageBitmap, r: Float): ImageBitmap? = if (r <= 0f) null else synchronized(map) { map[w to r] }
     suspend fun compute(w: ImageBitmap, r: Float): ImageBitmap {
         get(w, r)?.let { return it }
-        val b = WallpaperRenderer.softBlur(w, r)
+        val b = WallpaperRenderer.softBlur(w, r, fullSize = false)
         synchronized(map) {
             map.keys.removeAll { it.first !== w } // old wallpaper
             map[w to r] = b
@@ -314,6 +376,7 @@ uniform float4 cornerRadii;
 uniform float refractionHeight;
 uniform float refractionAmount;
 uniform float depthEffect;
+uniform float smear;         // sideways softening of the refracted edge (× displacement)
 uniform float saturation;
 uniform float lensOn;
 uniform float4 tints;        // black, white, veil alpha, veil grey
@@ -350,7 +413,15 @@ half4 lensed(float2 coord) {
     float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));
-    return content(coord + d * grad);
+    float2 q = coord + d * grad;
+    float spread = abs(d) * smear;
+    if (spread < 1.0) return content(q);
+    // the lens stretches a thin ring of the picture across the whole edge zone, which shows as hard streaks on a detailed
+    // wallpaper. Real glass diffuses: average a few samples along the edge, more the further the light is bent.
+    float2 side = float2(-grad.y, grad.x) * (spread / 6.0);
+    half4 sum = content(q) + content(q + side) + content(q - side) + content(q + 2.0 * side) + content(q - 2.0 * side)
+        + content(q + 3.0 * side) + content(q - 3.0 * side);
+    return sum / 7.0;
 }
 float gaussCdf(float x) { return 1.0 / (1.0 + exp(-1.702 * x)); } // logistic ≈ Gaussian CDF (AGSL has no tanh/erf)
 half4 main(float2 coord) {

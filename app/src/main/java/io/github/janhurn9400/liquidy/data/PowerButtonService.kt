@@ -8,14 +8,17 @@ import kotlinx.coroutines.launch
 
 /**
  * Optional accessibility service: opens Android's power menu from the Control Center's power button on phones without
- * root or Shizuku (GLOBAL_ACTION_POWER_DIALOG), and in Duo style draws the status symbols over other apps
- * ([StatusOverlay]). It reads no window content; it only gets the package name of the app in front and may take a
+ * root or Shizuku (GLOBAL_ACTION_POWER_DIALOG), and opens the Control Center and Notification Center
+ * over other apps, in Duo style with floating status symbols ([StatusOverlay]). It reads no window content; it only gets the package name of the app in front and may take a
  * screenshot to measure the brightness behind the symbols (see res/xml/power_button_service.xml).
  */
 class PowerButtonService : AccessibilityService() {
     private val scope = kotlinx.coroutines.MainScope()
     override fun onServiceConnected() {
         instance = this; StatusOverlay.attach(this)
+        io.github.janhurn9400.liquidy.ui.island.IslandOverlay.attach(this)
+        io.github.janhurn9400.liquidy.ui.island.Banners.attach(this)
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.attach(this)
         // the key filter follows the volume plugin being loaded / switched off / removed
         scope.launch {
             androidx.compose.runtime.snapshotFlow {
@@ -23,14 +26,39 @@ class PowerButtonService : AccessibilityService() {
             }.collect { updateKeyFilter() }
         }
     }
-    override fun onUnbind(intent: android.content.Intent?): Boolean { StatusOverlay.detach(); instance = null; return super.onUnbind(intent) }
-    override fun onDestroy() { scope.cancel(); StatusOverlay.detach(); instance = null; super.onDestroy() }
+    override fun onUnbind(intent: android.content.Intent?): Boolean { detachAll(); instance = null; return super.onUnbind(intent) }
+    override fun onDestroy() { scope.cancel(); detachAll(); instance = null; super.onDestroy() }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         // only the package and the kind of change are used — never the event's text
-        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (recent.size >= RECENT) recent.removeFirst()
+            recent.addLast("${android.os.SystemClock.uptimeMillis()} ${event.packageName} ${event.className} changes=${event.contentChangeTypes}")
             StatusOverlay.onForeground(event.packageName?.toString(), event.contentChangeTypes)
+        }
+    }
+
+    /** The last window events, kept in memory only, for [dump]. */
+    private val recent = ArrayDeque<String>()
+
+    override fun dump(fd: java.io.FileDescriptor, writer: java.io.PrintWriter, args: Array<out String>?) {
+        writer.println(StatusOverlay.state())
+        writer.println(io.github.janhurn9400.liquidy.ui.island.IslandOverlay.state())
+        writer.println("notifications=${NotificationStore.items.size} liveActivities=${LiveActivities.all.size} now=${android.os.SystemClock.uptimeMillis()}")
+        LiveActivities.describe().forEach { writer.println(it) }
+        StatusOverlay.touches.forEach { writer.println(it) }
+        recent.forEach { writer.println(it) }
+    }
+    private fun detachAll() {
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.detach()
+        io.github.janhurn9400.liquidy.ui.island.Banners.detach()
+        io.github.janhurn9400.liquidy.ui.island.IslandOverlay.detach()
+        StatusOverlay.detach()
     }
     override fun onInterrupt() {}
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig); StatusOverlay.onConfigChanged(); io.github.janhurn9400.liquidy.ui.island.IslandOverlay.onConfigChanged()
+        io.github.janhurn9400.liquidy.ui.search.SearchOverApps.onConfigChanged()
+    }
 
     /** Volume keys go to the volume plugin while it is loaded (the filter is only requested then). */
     override fun onKeyEvent(event: android.view.KeyEvent): Boolean {
@@ -41,6 +69,7 @@ class PowerButtonService : AccessibilityService() {
     }
 
     companion object {
+        private const val RECENT = 40
         @Volatile private var instance: PowerButtonService? = null
 
         /**
@@ -65,6 +94,9 @@ class PowerButtonService : AccessibilityService() {
         fun keepEnabled(c: Context) {
             val app = c.applicationContext
             val wanted = app.getSharedPreferences("status_overlay", Context.MODE_PRIVATE).getBoolean("on", false) ||
+                app.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("on", false) ||
+                app.getSharedPreferences("banners", Context.MODE_PRIVATE).getBoolean("on", false) ||
+                app.getSharedPreferences("lockscreen", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.VolPlugin.ID)
             if (!wanted || enabled(app)) return
             fun switchOn() {
@@ -77,7 +109,7 @@ class PowerButtonService : AccessibilityService() {
                     SecureSettings.putInt(app, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
                     android.util.Log.i("PowerButtonService", "switched back on via the secure-settings permission"); return
                 }
-                if (Privileged.run("settings put secure enabled_accessibility_services '$all'"))
+                if (Privileged.run("settings put secure enabled_accessibility_services ${shellQuote(all)}"))
                     Privileged.run("settings put secure accessibility_enabled 1")
                 android.util.Log.i("PowerButtonService", "switched back on via ${Privileged.via}")
             }
@@ -88,6 +120,9 @@ class PowerButtonService : AccessibilityService() {
 
         /** The running service (overlays of plugins are added through it), null when it is off. */
         val running: android.accessibilityservice.AccessibilityService? get() = instance
+
+        /** A system action of a gesture (Tweaks); false when the service is off. */
+        fun perform(action: Int): Boolean = instance?.performGlobalAction(action) == true
 
         /** true when the service is on and opened the menu. */
         fun showPowerMenu(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) == true

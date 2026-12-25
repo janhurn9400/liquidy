@@ -87,8 +87,23 @@ class HomeGeometry(
     val duoDotsHomeX: Float get() = px(openCenter)
     val duoDotsTodayX: Float get() = px(rightGridCenter)
 
-    private val colPitch get() = if (unfolded) openColPitch else if (duo) DUO_COL_PITCH else DesignTokens.gridColPitch.value
-    private val rowPitch get() = if (duo) DUO_ROW_PITCH else DesignTokens.gridRowPitch.value
+    // Phones wider or taller than the measured 402 × 874 pt (e.g. Pixel 9 Pro, 427 × 952): the columns spread so both
+    // side margins stay equal and the rows spread a little, as the original does on its larger models. Icons keep
+    // their size; on very wide screens the grid stops growing and stays centred.
+    private val widthExtra get() = width / density - PHONE_W
+    private val columnsExtra get() = widthExtra.coerceIn(-PHONE_MAX_NARROWER, PHONE_MAX_WIDER)
+    private val rowExtra get() = ((height / density - PHONE_H) / DesignTokens.GRID_ROWS).coerceIn(0f, PHONE_MAX_ROW_EXTRA)
+    private val phoneLeft get() = DesignTokens.gridSide.value + (widthExtra - columnsExtra) / 2
+    private val columns get() = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns
+    private val rows get() = io.github.janhurn9400.liquidy.data.Tweaks.gridRows
+    // another grid (Tweaks) fills the same span between the first and the last column / row
+    private val phoneColPitch get() = (DesignTokens.gridColPitch.value * (DesignTokens.GRID_COLUMNS - 1) + columnsExtra) / (columns - 1)
+    private val phoneRowPitch get() = (DesignTokens.gridRowPitch.value + rowExtra) * (DesignTokens.GRID_ROWS - 1) / (rows - 1)
+    /** The dock's icons spread with the columns on wider phones (they used to stay put and look bunched in the middle). */
+    private val phoneDockPitch get() = DesignTokens.dockIconPitch.value + columnsExtra / (DesignTokens.GRID_COLUMNS - 1)
+
+    private val colPitch get() = if (unfolded) openColPitch else if (duo) DUO_COL_PITCH else phoneColPitch
+    private val rowPitch get() = if (duo) DUO_ROW_PITCH else phoneRowPitch
     // Taller than the Duo (unfolded or folded) (e.g. Z Fold after matching the width, design/UiScale): grid vertically
     // centred in the extra space instead of sticking to the top
     private val row0 get() = DUO_ROW0 + ((height / density - if (unfolded) DUO_HEIGHT_PT else DUO_FOLDED_HEIGHT_PT) / 2f).coerceAtLeast(0f)
@@ -98,31 +113,31 @@ class HomeGeometry(
     private val duoColumnX get() = width - px(DUO_COLUMN_FROM_RIGHT) // centre of the right column
 
     val icon: Float get() = px(DesignTokens.iconSize.value)
-    val perPage: Int get() = DesignTokens.GRID_COLUMNS * DesignTokens.GRID_ROWS
+    val perPage: Int get() = columns * rows
 
     /** Icon top-left of a slot, page-local (page 0 at pager position 0). */
     fun slotPosition(slot: Int): Offset {
-        val col = slot % DesignTokens.GRID_COLUMNS
-        val row = slot / DesignTokens.GRID_COLUMNS
+        val col = slot % columns
+        val row = slot / columns
         if (duo) return Offset(px(firstColCenter + colPitch * col) - icon / 2, px(row0 + rowPitch * row) - icon / 2)
         return Offset(
-            px(DesignTokens.gridSide.value + DesignTokens.gridColPitch.value * col),
-            px(DesignTokens.gridTop.value + DesignTokens.gridRowPitch.value * row),
+            px(phoneLeft + phoneColPitch * col),
+            px(DesignTokens.gridTop.value + phoneRowPitch * row),
         )
     }
 
     /** Nearest slot to the icon centre [center] (page-local); limited to [count] (= behind the last icon). */
     fun slotAt(center: Offset, count: Int): Int {
         if (duo) {
-            val c = ((center.x - px(firstColCenter)) / px(colPitch)).roundToInt().coerceIn(0, DesignTokens.GRID_COLUMNS - 1)
-            val r = ((center.y - px(row0)) / px(rowPitch)).roundToInt().coerceIn(0, DesignTokens.GRID_ROWS - 1)
-            return (r * DesignTokens.GRID_COLUMNS + c).coerceAtMost(count)
+            val c = ((center.x - px(firstColCenter)) / px(colPitch)).roundToInt().coerceIn(0, columns - 1)
+            val r = ((center.y - px(row0)) / px(rowPitch)).roundToInt().coerceIn(0, rows - 1)
+            return (r * columns + c).coerceAtMost(count)
         }
-        val col = ((center.x - px(DesignTokens.gridSide.value) - icon / 2) / px(DesignTokens.gridColPitch.value))
-            .roundToInt().coerceIn(0, DesignTokens.GRID_COLUMNS - 1)
-        val row = ((center.y - px(DesignTokens.gridTop.value) - icon / 2) / px(DesignTokens.gridRowPitch.value))
-            .roundToInt().coerceIn(0, DesignTokens.GRID_ROWS - 1)
-        return (row * DesignTokens.GRID_COLUMNS + col).coerceAtMost(count)
+        val col = ((center.x - px(phoneLeft) - icon / 2) / px(phoneColPitch))
+            .roundToInt().coerceIn(0, columns - 1)
+        val row = ((center.y - px(DesignTokens.gridTop.value) - icon / 2) / px(phoneRowPitch))
+            .roundToInt().coerceIn(0, rows - 1)
+        return (row * columns + col).coerceAtMost(count)
     }
 
     /** Hit area of a cell: icon plus label area below it. */
@@ -133,16 +148,16 @@ class HomeGeometry(
     }
 
     // ── Widgets ───────────────────────────────────────────────────────────────
-    /** Edge length of a widget with [cols]×[rows] cells (small 164, wide 349.33; height 4 rows = 2·164 + row gap). */
+    /** Edge length of a widget with [cols]×[rows] cells (small 164, wide 349.33; every two more rows add two row pitches). */
     fun widgetSize(cols: Int, rows: Int): Size {
-        if (duo) { // Duo: small = gap + icon + 2·4.5 pt (measured 157 pt), height 4 rows = small + 2 row pitches
+        if (duo) { // Duo: small = gap + icon + 2·4.5 pt (measured 157 pt), each row beyond two adds a row pitch — 4×6 = 556 pt, simulator 550
             val w = if (cols >= 4) 2 * colPitch + small else small
-            val h = if (rows >= 4) small + 2 * rowPitch else small
+            val h = small + (rows - 2).coerceAtLeast(0) * rowPitch
             return Size(px(w), px(h))
         }
-        val w = if (cols >= 4) DesignTokens.widgetWide.value else DesignTokens.widgetSmall.value
-        val h = if (rows >= 4) 2 * DesignTokens.widgetSmall.value + (2 * DesignTokens.gridRowPitch.value - DesignTokens.widgetSmall.value)
-            else DesignTokens.widgetSmall.value
+        // the small widget, stretched or squeezed with the pitch, plus a pitch per further column / row
+        val w = DesignTokens.widgetSmall.value + (phoneColPitch - DesignTokens.gridColPitch.value) + (cols - 2).coerceAtLeast(0) * phoneColPitch
+        val h = DesignTokens.widgetSmall.value + (phoneRowPitch - DesignTokens.gridRowPitch.value) + (rows - 2).coerceAtLeast(0) * phoneRowPitch
         return Size(px(w), px(h))
     }
 
@@ -203,10 +218,31 @@ class HomeGeometry(
             val cy = height * DUO_DOCK_CY + px(DUO_DOCK_PITCH) * (index - (count - 1) / 2f)
             return Offset(duoColumnX - icon / 2, cy - icon / 2)
         }
-        val pitch = px(DesignTokens.dockIconPitch.value)
-        val cx = width / 2 + pitch * (index - (count - 1) / 2f)
+        return dockRestPosition(index, count) - Offset(dockScroll(), 0f)
+    }
+
+    /** Scrolling dock (Tweaks): how far it is scrolled, px. Set by HomeScreen. */
+    var dockScroll: () -> Float = { 0f }
+
+    /** [dockPosition] without the scroll. More than [DesignTokens.DOCK_SLOTS] icons start at the first slot and run on. */
+    fun dockRestPosition(index: Int, count: Int): Offset {
+        if (duo) return dockPosition(index, count)
+        val cx = width / 2 + dockPitch * (index - (minOf(count, DesignTokens.DOCK_SLOTS) - 1) / 2f)
         val d = dockRect
         return Offset(cx - icon / 2, d.top + (d.height - icon) / 2)
+    }
+
+    val dockPitch: Float get() = px(phoneDockPitch)
+
+    fun dockMaxScroll(count: Int): Float = if (duo) 0f else (count - DesignTokens.DOCK_SLOTS).coerceAtLeast(0) * dockPitch
+
+    /** 1 for a dock icon in one of the visible slots, fading to 0 as it scrolls past the first or last one. */
+    fun dockVisibility(left: Float): Float {
+        if (duo) return 1f
+        val first = width / 2 - dockPitch * (DesignTokens.DOCK_SLOTS - 1) / 2f - icon / 2
+        val last = first + dockPitch * (DesignTokens.DOCK_SLOTS - 1)
+        val over = maxOf(first - left, left - last, 0f)
+        return (1f - over / (dockPitch * DesignTokens.SCROLL_DOCK_FADE)).coerceIn(0f, 1f)
     }
 
     /** Is [p] in the dock area (drop)? iPhone: below the dock top; Duo: right column. */
@@ -221,9 +257,10 @@ class HomeGeometry(
     }
 
     fun dockIndexAt(x: Float, count: Int): Int {
-        val pitch = px(DesignTokens.dockIconPitch.value)
-        val first = width / 2 - pitch * count / 2f // count+1 slots when inserting
-        return ((x - first) / pitch).toInt().coerceIn(0, count)
+        val pitch = dockPitch
+        // count+1 slots when inserting; a scrolling dock stops growing and counts from its scroll instead
+        val first = width / 2 - pitch * minOf(count, DesignTokens.DOCK_SLOTS) / 2f
+        return ((x + dockScroll() - first) / pitch).toInt().coerceIn(0, count)
     }
 
     // ── Pill ──────────────────────────────────────────────────────────────────
@@ -287,6 +324,11 @@ class HomeGeometry(
 private const val DOCK_ABOVE_NAV = 8f // pt gap between dock and gesture bar area [ESTIMATED]
 
 // iPhone Duo dimensions [MEASURED] Device Hub recordings 10-08 21:28/21:29 (simulator iPhone Duo, iOS 27.1; 0.634 pt/px)
+private const val PHONE_W = 402f
+private const val PHONE_H = 874f
+private const val PHONE_MAX_WIDER = 60f        // columns stop spreading there [ESTIMATED]
+private const val PHONE_MAX_NARROWER = 24f
+private const val PHONE_MAX_ROW_EXTRA = 18f    // ≈ the original's row spread on its largest phone [ESTIMATED]
 private const val DUO_CONTENT_CENTER = 0.4803f // grid centre ÷ dock column centre (434 / 904 pt)
 private const val DUO_STRIDE_SHARE = 0.4176f   // grid distance ÷ width (397 / 951 pt)
 private const val DUO_SIDE_SHARE = 0.4711f     // Today/App Library per page ÷ width (448 / 951 pt)

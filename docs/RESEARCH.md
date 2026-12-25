@@ -40,6 +40,8 @@ Measurement scripts: see `tools/measure/`.
 | App icons | several glass layers, sharper; **tilt sparkle removed**; light rim at the top | [SOURCED] + [MEASURED] rim | [Design Compass](https://designcompass.org/en/2026/09/16/ios-27-liquid-glass-icons/) |
 | Icon styles | Default / Dark / Clear / Tinted ("Customise" panel, IMG_3127) | [SOURCED] + screenshot | Design Compass |
 | Widgets | new: full-screen widget (XL) | [SOURCED] | [TechCrunch](https://techcrunch.com/2026/06/09/ios-27-features-we-didnt-see-on-stage/) |
+| Extra-large widget (4 × 6) | fills a whole Home Screen page, also in the Today view and in Smart Stacks; own size in the size bar and at the end of the resize handle. Offered by Calendar, Photos, Weather, Reminders, Music, News, Notes, Stocks, TV, Home, Shortcuts — not by Clock or Batteries. Foldable simulator: 334 × 550 pt on both displays | [SOURCED] | [MacRumors](https://www.macrumors.com/2026/09/23/50-new-things-iphone-can-do-ios-27/), [app list](https://appdook.com/news/ios-27-extra-large-widgets-iphone-home-screen-apps), [size](https://github.com/ricsantos/ios-widget-sizes) |
+| Compact lock-screen clock | Font & Colour › button with two bars at the top right: the time shrinks to the date's height and sits beside it in one row; per lock screen; tapping again brings the full clock back with its font / weight / glass. While compact the panel only offers the colours | [SOURCED] | [MacRumors](https://www.macrumors.com/how-to/ios-use-compact-lock-screen-clock/), [Calpaper](https://calpaper.app/guides/compact-clock-iphone-lock-screen/) |
 | Search | swipe down → search with "Siri Suggestions" at the top, search field above the keyboard at the bottom (IMG_3131) | [SOURCED] + screenshot | [Macworld](https://www.macworld.com/article/3236198/ios-27-is-driving-my-fingers-insane.html) |
 | Edit menu | Add Widget / Customise / Edit Wallpaper / Edit Pages — **no undo/redo** in the shipped version | [MEASURED] IMG_3125 | — |
 
@@ -69,7 +71,8 @@ Basic structure (4×6, dock of 4, pages, folders, App Library) unchanged. We do 
 | T-LABEL-COLOR | on a light wallpaper **dark, warm tinted** ≈ `#493A36` (iOS tints labels to match the wallpaper) | — |
 | T-WIDGET-S | small widget **164.33 × 164.33 pt**, r = **27.75 pt** continuous (fit 0.37 px); vertically exactly 2 rows (icon top row 1 to icon bottom row 2), horizontally **4 pt** wider than the icons on each side; x = 26 / 211.33 pt | 493 px |
 | T-WIDGET-LABEL | widget label cap top 8.67 pt below the widget | 26 px |
-| T-WIDGET-GRID | S 2×2, M 4×2, L 4×4, XL 4×6 (full screen, iOS 27) | [SOURCED] layout gist / TechCrunch |
+| T-WIDGET-GRID | S 2×2, M 4×2, L 4×4, XL 4×6 (full screen, iOS 27); height = small + (rows − 2) × row pitch → XL 565 pt, foldable 556 pt (simulator 550) | [SOURCED] layout gist / TechCrunch, height [DERIVED] |
+| T-WIDGET-XL | an XL widget keeps its page to itself: what was there moves to the next page if it fits, otherwise onto an own page right behind | [ESTIMATED] |
 
 **Layout formula:** `iconX(col) = 30 + col·92.67`, `iconY(row) = 90 + row·100.33` (pt). Row 6 ends at 655.67 pt + label.
 
@@ -213,6 +216,9 @@ Deceleration `UIScrollView.DecelerationRate.normal` = 0.998/ms, `.fast` = 0.99/m
 Done by measurement: model/dimensions ✔ · pill exists in iOS 27 ✔ · tap feedback ✔ · icon corner rounder ✔ · no undo/redo ✔ · default icon size ✔
 
 Still open:
+- [ ] iOS 27 extra-large widgets: a screenshot of Weather "Forecast", Calendar "List" and Reminders "List" at 4 × 6 (ours are [ESTIMATED]); where do the icons go when a widget on a full page is made extra large?
+- [ ] iOS 27 compact clock: does it glide or jump when toggled? (Order and gap are settled: the time is **left** of the
+  date, about 20 pt apart [MEASURED], review video 1:32.)
 - [ ] iPhone **17 Pro** or **16 Pro**? (dimensions identical — documentation only)
 - [ ] Tap an icon and **drag the finger away** (without launching the app): does the darkening fade back softly or jump?
 - [ ] How long do you have to press an icon / empty area for edit mode? (feel: ~0.5 s or ~1 s?)
@@ -239,7 +245,7 @@ Still open:
 | T-TODAY | Today view (12.5 s) | widgets without labels, top 91.67, margin 26.33, gap 21.33; wallpaper strongly blurred; Batteries widget = dark tinted glass (inside ≈ 35 % of the background brightness) | [MEASURED] |
 | T-WIDGET-HANDLE | size handle (39.55 s) | curved glass bean ≈ 13 pt thick, centre line 3 pt inside the edge, legs ≈ 26 pt | [MEASURED] |
 | M-WIDGET-RESIZE | resize via the handle (39.5–48 s) | frame follows the finger, icons reflow live (always from the starting layout), blur = distance to the next size (user observation), snap spring 0.35/0.86 [ESTIMATED] | [MEASURED]/[ESTIMATED] |
-| T-WIDGET-MENU | widget context menu (15.2 s) | size bar at the top (small · medium · large · extra large greyed out), current one with a grey background; menu centred below the widget | [MEASURED] |
+| T-WIDGET-MENU | widget context menu (15.2 s) | size bar at the top (small · medium · large · extra large, greyed out unless the widget offers it), current one with a grey background; menu centred below the widget | [MEASURED] |
 | T-PICKER | widget picker (26.5 s) | sheet from 123 pt, search field white 11 % (field 57 vs. sheet 32 brightness), widgets at their real size, title bold + grey subtitle | [MEASURED] |
 
 ## Control Center (user's iPhone recording 10-19 16-26, 1206 px = 402 pt)
@@ -273,7 +279,8 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
 
 | ID | Value | Status |
 |---|---|---|
-| M-PUSH | Settings › General: the new page slides in from the right, exponential ease-out (≈ 55 % after 50 ms, 80 % after 100 ms, 90 % after 150 ms, at rest ≈ 330 ms); the old page does not fade — it moves ≈ ⅓ left and dims slightly; the new page casts a soft edge shadow. Back = reverse. Used by the setup pages and the switch guides. The user found the measured 330 ms too fast (the screen recording likely drops early frames) → 500 ms, ease 4.5 | [MEASURED] 1.83–2.22 s, then adjusted by the user (dim and shadow strength [ESTIMATED]) |
+| M-PUSH | Settings › General: the new page slides in from the right, exponential ease-out (≈ 55 % after 50 ms, 80 % after 100 ms, 90 % after 150 ms, at rest ≈ 330 ms); the old page does not fade — it moves ≈ ⅓ left and dims slightly; the new page casts a soft edge shadow. Back = reverse. Used by the setup pages, the switch guides and the Settings category and subpages. The user found the measured 330 ms too fast (the screen recording likely drops early frames) → 500 ms, ease 4.5 | [MEASURED] 1.83–2.22 s, then adjusted by the user (dim and shadow strength [ESTIMATED]) |
+| M-FLICK | Swipe up that closes Control Center / Notification Center: a swipe of at most 250 ms and at least 24 pt also counts by its average speed, because a very short flick can read as 0 in the velocity tracker (M-CC.flick / M-NC.flick still decide). | [ESTIMATED] |
 
 ### Control Center resize and pages — user's iPhone recording 2026-11-26 (17-41-57)
 
@@ -313,6 +320,98 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
   latency, privacy). Current behaviour: pull from below the zone follows the finger; from inside it the panel opens on
   its spring once Android takes over. Possible later: read the raw touchscreen via root/Shizuku (`getevent`) only
   during such a gesture.
+
+### Normal phone style (2026-12-23, not yet tried on a phone)
+- Android's status bar stays; two invisible zones as tall as the status bar take the pulls: right half → Control Center,
+  left half → Notification Center (same split as on the home screen, `StatusOverlayLayout.PHONE_ZONE_SHARE`). Not taller,
+  or they would cover the apps' toolbars. A tap there does nothing.
+- By the finding above every such pull is handed to Android, so the panels open on their spring instead of following the finger.
+- With root / Shizuku `statusbar-expansion` is disabled during the pull. Without either Android's shade opens below our
+  panel; the service dismisses it (`GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE`) after 60 / 350 / 900 ms [ESTIMATED] and
+  whenever System UI reports the shade while a panel is open.
+- No zones on the lock screen, in apps switched off, below 600 dp screen height (landscape), or while an app hides the status bar.
+
+## Half-built features finished (2026-12-23)
+| ID | Value | Status |
+|---|---|---|
+| M-REMINDER-TICK | tapping a reminder's circle in the widget ticks it in place: stays 1.2 s with the filled circle, then fades in 0.3 s; a second tap brings it back | [ESTIMATED] |
+- Widget Suggestions: on return to the home screen a stack may show one more widget that is nowhere on the home screen
+  (Calendar with an event within 50 min, Batteries at ≤ 20 % or charging, Weather with rain coming) while it scores clearly above the
+  stack's own. Never saved; "Add to Stack" in its menu keeps it. Thresholds [ESTIMATED] (data/SmartRotate).
+- Mute (data/MutedApps): new notifications of a muted app are snoozed as they arrive, except calls, alarms and ongoing
+  ones. The original delivers them silently to its Notification Center instead; a listener can't silence without hiding.
+
+## Search (2026-12-23, not yet tried on a phone)
+- **Over any app** (`ui/search/SearchOverApps.kt`, opt-in, phone style): pull down in the middle of the status bar or from the Dynamic
+  Island. [SOURCED] MacStories and Beebom on iOS 27: the "Search or Ask" field opens from the Island in any app. Layout over apps reuses
+  our home search page [ESTIMATED], needs a recording. It shows a still picture of the app behind, not a live one.
+- **Show More** [SOURCED] MacStories: four suggested apps become eight.
+- **Shortcuts**: the apps' own Android shortcuts; only while Liquidy is the default home app. Locked and hidden apps offer none.
+- **Ask**: Android has no system assistant a launcher can query. A question opens the chosen app (Gemini, ChatGPT, Claude …) with the text
+  filled in; the user sends it there. No spoken input, answers or on-screen awareness.
+
+## Home Screen gaps (2026-12-23, not yet tried on a phone)
+- **Lock / hide apps** (`data/AppLocks.kt`; app menu › Require Unlock): guards only what Liquidy opens and shows. Recents, other launchers,
+  Android's settings and its own shade still reach the app; no launcher can change that. Locked: launch, shortcuts and cards ask for the
+  screen lock, cards show no text, no Live Activity, the app's Android widgets are covered. Our own photo and calendar widgets are not covered.
+  Hidden: only in the App Library's Hidden folder, which always exists (so it gives nothing away) and closes when the home screen is left.
+- **Icon ↔ widget**: size bar in the icon's menu; our own widget for the calendar, clock and photos app, else the app's Android widget of
+  that size. Menu wording, order and the lock dialog's layout [ESTIMATED], needs a recording.
+- **Focus pages** = Android's Do Not Disturb (its modes switch it on too); Android tells no launcher which mode it is, so there is one
+  Focus set, not one per Focus. Pages have no ids: the other set is recognised by contents (at least half in common).
+- **New apps**: App Library only, or also the home screen (default).
+- **Dark / tinted icons**: a motif that is mostly black is turned light, otherwise it vanished on the dark and tinted plates; icons without
+  a monochrome layer keep light and dark parts in Clear and Tinted instead of one flat shape. Thresholds [ESTIMATED].
+
+## Dynamic Island, Live Activities, banners (2026-12-23, not yet tried on a phone)
+Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `ActivityViews.kt`, `Banners.kt`. Phone style only, opt-in.
+| Value | | Source |
+|---|---|---|
+| Compact leading / trailing | 52.33 × 36.67 pt each | [SOURCED] developer.apple.com, HIG "Live Activities", 393 × 852 pt |
+| Expanded | 371 pt wide (408 on 430 pt), 84–160 pt high, so 11 pt side margin | [SOURCED] / margin [DERIVED] |
+| Minimal (second activity) | circle 36.67 pt | [SOURCED] |
+| Pill without contents | 126 × 36.67 pt, 11 pt from the top; on Android centred on the camera when that is in the middle | [ESTIMATED] |
+| Key line around the island in dark mode | 0.75 pt, white 22 % | existence [SOURCED] HIG; values [ESTIMATED] |
+| Timer: round pause and X buttons and the time left; compact: ring and time | round 48 pt | parts [SOURCED] technobezz.com "How to use the Dynamic Island"; order and sizes [ESTIMATED] |
+| Call: one row, picture, line above the name, round red and green handset buttons right | round 48 pt | [ESTIMATED] from memory, no page with exact positions found; needs a recording |
+| Expanded corner, contents, all M-ISLAND and M-BANNER springs, hold 350 ms, banner 5 s, music stays 60 s after pausing | | [ESTIMATED] — needs a recording |
+
+- **Width**: the middle part is only as wide as the camera needs (cutout + 2 × 10 pt, at least 56 pt, at most 126 pt), so it
+  stays clear of Android's status icons (on a Pixel 9 Pro the 126 pt original covered part of the signal bars). The switch
+  "Original Island Width" brings the original back.
+- **System messages** (data/SystemNotices): charging, low battery (20 / 10 %), silent / ring, Do Not Disturb, headphones,
+  flashlight widen the island for 2.5 s; a touch puts it away. Halves 72 pt. Which messages the original shows is from
+  general knowledge; wording, colours, width and time [ESTIMATED], needs a recording. No headphone battery level (would need
+  Bluetooth access).
+- Clearing Now Playing on the lock screen (swipe left, Clear) takes it out of the island too, as in iOS 27 [SOURCED]
+  macrumors.com 2026-06-09; it returns when playback is paused and started again. iOS 27's separate alarm volume needs
+  nothing here: Android already keeps alarm and ring volume apart.
+- Music card: an output button opens Android's output switcher. No star button.
+- Which notifications count: ongoing + call (category or CallStyle), navigation, a chronometer that is a timer / stopwatch, or one the
+  app asks to promote (Android 16 Live Updates). Music comes from the media session. Order: call, navigation, timer, other, music.
+- The island's window is only as large as the pill (the status bar beside it stays touchable, StatusOverlay's pull zones shrink by
+  `reachPx`); it grows before the pill expands and shrinks after it has collapsed. No activity = no window.
+- An activity is left out while its own app is in front; no island on Android's lock screen, in landscape, under Android's
+  shade or over our Notification Center, which lists the same activities as cards (swipe = Clear; music returns when played again).
+- Compose announces global state changes only once a ComposeView exists. After a boot the service may be alone, so
+  IslandOverlay sends the apply notifications itself.
+- Timer buttons come from the clock app as words. Known words (`timerSign`, English and German) become a sign; anything else, such as
+  "+1 min", keeps its words in a capsule. A call gets round buttons only if its app says which button hangs up or answers.
+- Not like the original yet: a call's speaker and mute buttons, the star button of the music card, a light card in light mode, Live Activities in
+  landscape (iOS 27 keeps them there).
+- Banners need Android's pop-ups off (`heads_up_notifications_enabled` = 0; sound stays): WRITE_SECURE_SETTINGS, root or Shizuku. Restored
+  when banners are turned off or the service stops; someone who had pop-ups off before keeps them off. If Liquidy is uninstalled
+  or killed for good while banners are on, the setting stays: `adb shell settings put global heads_up_notifications_enabled 1`.
+- **Banner arrival** [MEASURED]: from an iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 5:36.8 to 5:37.1, filmed phone,
+  30 fps). The banner does not drop from the top: it starts at about a fifth of its size near its left end, faint and blurred,
+  and grows into place in about 0.3 s without overshoot (width 19 / 39 / 61 / 82 / 92 / 100 % after 1 / 3 / 4 / 6 / 7 / 9 frames).
+  The vertical centre stays put. The blur radius is [ESTIMATED]; how it leaves is not shown in the video.
+- Please check on the iPhone: pill size and spring when expanding, the split of the second activity, how long a banner stays and how it leaves.
+
+## Undo and redo of moves (2026-12-23, not yet tried on a phone)
+Code: `ui/home/LayoutHistory.kt`, `data/ShakeDetector.kt`. From the same review video (3:55 to 4:20): shaking while editing offers
+Undo, Redo and Cancel, and it now goes back more than one step. Only moves can be taken back (dock and folders included);
+removing, adding or resizing something starts the history again. Shake strength is [ESTIMATED].
 
 ### Control Center opening — user's iPhone recording 2026-11-29
 
@@ -628,3 +727,257 @@ Frame by frame (same recording, model frame = a·zoom(home, s about the screen c
 1.33 → 1.75 → 2.15, alpha 1 → 0.63 → 0.25 → 0.15 → 0 in the first four 60 fps frames; below the sheet's edge the home
 stays as it is. → M-NC.homeOut (120 ms), homeOutTau 30 ms (alpha = e^(−t/τ)), homeOutScale 1.15 at 67 ms with
 scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0.33 / 0.19 / 0.11).
+
+## Lock Screen and notifications
+
+- Display As (Count / Stack / List) and Scheduled Summary follow the original's Settings › Notifications [from memory, not measured]. Liquidy keeps List as its default (the layout it had); the original's default is Stack.
+- The summary snoozes a chosen app's notifications with Android until the next delivery time (the same way "Mute" does), so Android may still play their sound when they are posted. Calls, alarms, reminders, directions and ongoing ones pass. The delivered ones share one stack. Default times 8:00 and 18:00 [ESTIMATED].
+- Photo Shuffle: chosen photos; changes each opening, hourly or daily. The original also changes on tap; not built.
+- Focus link: one Lock Screen, shown while Do Not Disturb is on (Android's counterpart of a Focus); the earlier one comes back afterwards.
+- Depth Effect (subject in front of the clock) is not built: it needs on-device subject segmentation, which Android does not ship without an extra library.
+
+## Phones larger than 402 × 874 pt
+
+- Seen on a Pixel 9 Pro (427 × 952 dp): the grid stuck to the left with a wider right margin, because columns and rows had fixed positions. Columns now spread so both side margins stay equal (up to 60 pt extra), rows spread by up to 12 pt each; widgets follow. Icons keep their size [ESTIMATED from the original's larger models].
+
+## Finishing
+
+- Holding Flashlight, Timer or Camera in the Control Center offers choices, as a card in the middle (the original grows the control itself). Focus has its own list, see "Focus modes".
+- The output button opens Android's output switcher (Android 14+), else the volume panel.
+- Screen Time widget: today's time from usage events. StandBy: an Android screen saver (Settings › Display › Screen saver) with widget, photo and clock pages side by side, faces above one another, red 22:00–6:00, a tap leaves; all sizes T-STANDBY [ESTIMATED].
+- A phone that reports more than 440 × 956 dp (small "Display size" setting, seen on a Pixel 9 Pro: 512 × 1142) is scaled up to the original's largest model (up to 125 %), so icons, dock and spacing keep their proportions.
+- Clear / Tinted: an icon whose plate cannot be removed is masked by contrast against its most common brightness, so it is not a blank or pale square [ESTIMATED].
+- Dark / Clear / Tinted take an adaptive icon's foreground layer as the motif. Seen on real apps before: a white figure on black came out inverted, a white drawing on a light plate nearly vanished.
+- Depth Effect: DeepLab v3 (TensorFlow/MediaPipe model, Apache-2.0, `app/src/main/assets/depth_subject.tflite`) run on the device with LiteRT (Apache-2.0); people, animals and vehicles only, mask sharpened with a guided filter; drawn over the clock for photo wallpapers, switchable in the editor. Thresholds [ESTIMATED].
+- Weather and Astronomy lock-screen wallpapers: drawn in code (SkyWallpapers.kt). Weather follows the app's Open-Meteo data; Astronomy shows the Moon's mean phase, the planets' mean longitudes (not their exact positions) or stars. Looks [ESTIMATED].
+- Shortcuts widget (ShortcutsWidget.kt): shows apps' own shortcuts, most used apps first; unlike the original you can't choose them yet. Layout [ESTIMATED].
+- Notes widget (NotesWidget.kt): the launcher's own notes, plain text. Layout [ESTIMATED].
+- Spatial photos: with Depth Effect on, tilting the phone moves the cut-out subject a few dp against the photo (TiltParallax.kt). The original builds a 3D scene; this is two layers. Values [ESTIMATED].
+- Units (Units.kt): temperature and wind speed, Automatic follows the region. Wind is shown by the lock screen's Wind widget.
+
+## Wallpaper options, Extend, numerals and photo styles (2026-12-23)
+
+- Wallpaper options button in the edit view (photo wallpapers) at the measured place (332 / 710 pt): Depth Effect and Extend. Menu layout [ESTIMATED]; it replaces the Depth Effect capsule.
+- Extend [SOURCED: MacRumors / 9to5Mac 2026, the original generates new content with Apple Intelligence]: ours shows the photo's whole width, moved down for the clock, and carries its top and bottom rows outwards, softening them. No generative model. Placement [ESTIMATED].
+- Numerals (the globe in Font & Colour, seen 113 s of the 11-30 recording): 15 systems, digits from Android's fallback fonts; Rails falls back to Sans. The exact list and order of the original were not measured.
+- Photo styles "Retro Illustration" and "Animation" (names from Image Playground [SOURCED: 9to5Mac]) as photo variants: on-device filters, not generated pictures [ESTIMATED]. Making a wallpaper from a text description is not built: it needs an image-generation model or an online service.
+## Stocks, News and Contacts widgets
+
+All dimensions and colours are [ESTIMATED] (design/DesignTokens.kt); nothing was measured against the original.
+Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change),
+News from Global Voices (CC BY; language edition where there is one) or an RSS/Atom feed the user enters (Google News was dropped: its feed is for personal, non-commercial readers only), Contacts from the starred entries of the address book.
+Own widgets sit under the home screen's gesture layer, so their tappable parts register in `ui/widgets/WidgetTaps`.
+- Removing a widget right after adding it (nothing moved since) restores the pages, so apps it pushed to the next page come back. A choice for this launcher; not measured on the original.
+
+## Timer ruler and large connectivity (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 6:00 to 6:55; a filmed phone, so ±2 pt).
+- **Timer** [MEASURED]: tapping the control opens a black panel at the top: minute ticks 8.8 pt apart under a fixed pointer,
+  numbers every 5, ticks up to the chosen minute bright and the rest dim, "Start Timer" left and the time right. Holding the
+  control still offers the presets. Springs, flick distance, the range up to 180 minutes: [ESTIMATED]. Code: `TimerPanel.kt`.
+- **Connectivity 4 × 4** [MEASURED]: in edit mode it resizes to two columns of four capsules inside the grid. Ours holds the
+  same eight switches as the expanded panel. Code: `ConnectivityWide`.
+
+## Search or Ask (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 9:08 to 9:40; a filmed phone, so ±3 pt). Code: `ui/search/AskPanel.kt`.
+- Pulling down from the top **middle** no longer brings the Notification Center: a dark glass field grows out of the island,
+  the suggested apps sit in a card below it, the keyboard is up, and the home screen stays sharp behind. Top left still opens
+  the Notification Center and top right the Control Center. Phone style only. [MEASURED] sizes and timing.
+- The results while typing are the ones of search, on a dimmed background: the video does not show them. [ESTIMATED]
+- Swipe down lower on the home screen is still search.
+
+## Battery symbol (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video at 4:43 (old and new side by side, percentage off): the outline with a smaller fill inside is
+gone. The symbol is one solid capsule whose charged share is opaque. [MEASURED] shape; the faint empty part (40 %) is [ESTIMATED]
+because the filmed phone was at 91 %. Own status bar only (`IosStatusBar`).
+
+Also from the video (7:25): the reception bars have fully round ends, a gap of a good half bar and heights of
+0.39 / 0.56 / 0.75 / 1. [MEASURED] on the Control Center's cellular tile; the status rows, the tile glyph and the island's
+battery use the same shapes.
+
+Before Searching (video 9:35 to 10:05) also has "Suggest App Shortcuts" and "Show Recent Searches", both off on the new
+phone. Built in `ui/search/BeforeSearching.kt`; where the rows sit is [ESTIMATED], the video does not show them switched on.
+
+## Lock screen on wake (2026-12-24, not yet tried on a phone)
+
+Settings › Appearance "Show on Wake" (off by default, needs the accessibility service and the Notification Center). At
+screen off the service starts `ui/lock/LockScreenActivity` (showWhenLocked), which shows the Notification Center already
+down. Android keeps the lock: swipe up = `requestDismissKeyguard`. While locked (`data/LockScreen`): no card actions,
+replies or editing; opening anything asks to unlock first; the camera is Android's secure camera; only the flashlight
+switches. Without "Show Previews While Locked" (default) notifications show only their app, calendar / reminders / notes /
+screen time widgets only their name; VISIBILITY_SECRET notifications never show. Skipped during calls.
+
+## Shake alert (2026-12-24, not yet tried on a phone)
+Video 4:19 to 4:23, a filmed phone (±4 pt): card ≈ 270 pt wide, capsules ≈ 42 pt high with 7 pt between them, 14 pt side
+padding; the lone title is in the regular weight, about 30 pt below the card's top. [MEASURED] These are the `T-ALERT` sizes, so
+the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
+the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
+
+## Search engine choice (2026-12-24, not yet tried on a phone)
+
+Settings › Search: Google (default), Yahoo, Bing, DuckDuckGo, Ecosia, the original's list as remembered (not checked
+against a source). Web rows and, when switched on, suggestions go only to the chosen engine; Yahoo has no suggestions.
+
+A countdown that has just been started opens the island by itself for ≈ 3.5 s (pause and X on the left, time on the right),
+then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±1 s.
+
+## Liquid Glass settings preview (2026-12-24)
+From the review video at 27:28: a light card with title, subtitle and text on top and the picture below, the round button and
+search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone, ±4 pt.
+
+## Month calendar widget (2026-12-24, not yet tried on a phone)
+
+`ui/widgets/MonthWidget.kt`: month and year in red, the current week on a band, today in a red circle; medium and large
+have arrows, a tap on the title returns to this month. From the original's video (youtube GngAGGNcT7U, ~3:10), sizes
+estimated.
+## Control Center page indicator (2026-12-24)
+Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
+connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].
+Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.
+
+## Look and feel pass on the user's Pixel (2026-12-24)
+- Glass over a detailed wallpaper showed hard streaks around every edge (dock, search pill, icons): the lens stretches a thin
+  ring of the picture across the edge zone. The fast wallpaper glass now averages 7 samples along the edge there
+  (`T-GLASS.smear`, [ESTIMATED]; checked by computing the lens on the phone's screenshot, not yet on the phone).
+- On phones wider than 402 pt the grid columns spread but the dock icons did not. The dock pitch now grows by the same
+  amount (review video 2:46: dock icons stand nearly under the grid columns) [MEASURED] filmed phone.
+
+## Opening an app and swiping home on the user's Pixel (screen recordings, 2026-12-24)
+- Without the Animation Module the window faded in from the middle of the screen (thumbnail scale-up). It now uses the plain
+  scale-up from the icon's rect. Not yet checked on the phone.
+- Swiping home, the system's icon surface showed the app's plain icon on a white plate, which then jumped to the glass icon.
+  Icons drawn on glass now get no surface: the window shrinks onto the real icon. Not yet checked on the phone.
+- Also seen, not changed: the Home Screen's icons are missing for the first part of the swipe home (only wallpaper) and fade in
+  near the end. The recording does not show whether the launcher or the system causes this.
+## Assistant on the phone (2026-12-24)
+
+Not measured from the original: this is Liquidy's own stand-in for the system assistant. Layout values in `AskLayout` are [ESTIMATED].
+
+- Model: Gemma 4 E2B (2.6 GB) or E4B (3.5 GB), Apache-2.0, from huggingface.co/litert-community, pinned to a revision and checked against its SHA-256. Downloaded by Android's download manager over Wi-Fi only.
+- Runtime: LiteRT-LM 0.19.1, GPU first, processor as fallback. Loaded for the first question, dropped one minute after the panel closes.
+- Tools: open an app (not locked, hidden or excluded ones), timer, alarm; with the switches on also Wikipedia, Open-Meteo weather and a web search (Brave with the user's key, or the user's SearXNG over https).
+- Text from the internet can try to give the model orders, so after a lookup no action runs for that question.
+- Other assistant apps only take text; they return no answer, so they are offered as a button that hands the question over.
+- Not yet tried on a phone: loading the model, speed, memory use and whether it picks the right tool.
+
+## Tweaks (Settings › Tweaks, data/Tweaks)
+
+Not part of the original: customizations iPhone jailbreaks were known for, all off by default. Own code and artwork, no root.
+
+- Page effects (M-TWEAK-PAGE, `ui/home/PageEffects.kt`): Barrel, Cube, Cube Inside, Stack, Spin, Flip. Angles [ESTIMATED].
+- Scrolling dock (normal style): up to 8 apps, four visible (T-TWEAK-DOCK), snaps to an icon (M-TWEAK-DOCK). Icons stored
+  in the layout as usual; turning it off moves the extra ones to the home screen.
+- Gestures: double tap on an empty spot, swipe up, swipe down (T-TWEAK-SWIPE). Lock screen, screenshot and recent apps
+  go through the accessibility service.
+- Theme: hide names / badges / search pill, clear dock, own carrier name (Control Center).
+
+Own additions after classic jailbreak tweaks (no tweak code or artwork), none measured on a reference:
+- Endless pages (normal style): paging wraps from the last page back to the first, Today View and App Library included.
+- Icon swipes: swiping up on an app icon shows its notifications and shortcuts, swiping down the apps kept under it.
+- Grid (normal style): 4×6, 4×7, 5×6 or 5×7 with the icon size unchanged and tighter pitches.
+- Apps on the lock screen: the two bottom buttons can be any app (hidden apps are not offered); opening goes through unlock, locked apps ask again.
+- Folders inside folders: one level. A folder held over another goes into it; tapping it changes the open panel's content and closing steps back out. The inner folder is drawn as a pale tile with its mini grid (not glass).
+
+## Home Screen layout checked against the official iOS 27 product picture (2026-12-24)
+apple.com/os/ios, hero phone picture (280 × 572 px, straight on; measured only, not stored or bundled). Icon size, column and
+row pitch, side margin, label position, widget size and gap, dock height, side inset and icon pitch, and the gap from the
+Search pill to the dock all agree with the tokens to about 1 pt; the pill measures ≈ 76 × 30.5 pt (token 78.7 × 30). No
+value changed. [MEASURED] ±1.5 pt.
+
+## Glass edge (2026-12-24)
+apple.com/os/ios, the close-up of a glass toolbar capsule (≈ 3 px per pt; measured only, not stored or bundled). The very
+edge is a dark hairline ≈ 0.5 pt all around: the background darkens by 0.35–0.53 at the sides and 0.13–0.22 at top and
+bottom, with the bright rim directly inside it. Before, we darkened only the sides, at 0.12 over 1.33 pt (T-GLASS.edge,
+T-GLASS.rimDark, T-GLASS.rimDarkTop). [MEASURED] from one picture of a light-appearance toolbar.
+
+**Island beside Android's timer chip** (2026-12-24, [MEASURED] on a Pixel 9 Pro screenshot): over an app the compact island covered about 4 dp of the chip, so its two halves are 46 pt wide there for timers and calls (T-ISLAND.chip).
+## Control Center glass (2026-12-24)
+The tiles now use the folders' glass (lens, light rim, dark hairline) instead of a flat white veil. Their backdrop can't be
+sampled live cheaply, so one picture is taken as the panel appears (home screen: our own layers; over other apps: the
+accessibility service's screenshot, taken when the finger lands) and blurred by T-CC.blur (`GlassStill`). Secure windows
+give no picture and keep the flat fill. Checked in a render; not yet on a phone.
+
+## Glass fixes from the phone check (2026-12-24)
+Over a light app the Control Center turned pale grey. The dim now grows until what lies behind is at most
+`T-CC.maxBack` bright ([ESTIMATED]). The lock screen buttons and the notification list's header buttons use the
+cards' glass instead of a faint fill with an edge.
+
+## Home Screen behaviour checked against the iPhone User Guide (iOS 27), 2026-12-24
+Source pages under support.apple.com/guide/iphone/ [SOURCED: behaviour only, not looks]:
+- `organize-your-apps-in-folders-iph822ece7dd`: touch and hold a folder, tap Rename.
+- `add-edit-and-remove-widgets-iphb8f1bf206`: touch and hold a widget, tap Edit Widget (Edit Stack for a Smart Stack).
+- `move-apps-and-widgets-on-the-home-screen-iphd2fc8ce30`: Reset Home Screen Layout removes folders and arranges
+  downloaded apps alphabetically after the preinstalled ones. That widgets go too and the confirm wording are [ESTIMATED].
+- `find-and-use-your-apps-in-app-library-iph87abad19a`: new apps "Add to Home Screen" or "App Library Only".
+- Same page: "Show in App Library" puts notification badges on apps there, off by default. Touch and hold an app
+  there until the icons jiggle and it moves to the Home Screen. Badges are on large icons, category and list, not the
+  small cluster icons [ESTIMATED]. The hold time is M-CTXMENU.toEdit [ESTIMATED].
+
+## Two documented gestures (2026-12-24)
+iPhone User Guide: "Use and customize Control Center" (swipe through the icons on the right edge to jump between groups)
+and "Perform quick actions" (touch and hold an app too long before choosing and all apps begin to jiggle;
+`M-CTXMENU.toEdit` delay [ESTIMATED]). Both added.
+
+## Matching what is documented (2026-12-24)
+Rule from the user: copy only what the original does. Removed: the extra Control Center dim over light pictures (no
+source; white text is now hard to read over white, to be captured). Added: the little circle under the page icons while
+editing starts a new group (iPhone User Guide, "Use and customize Control Center"); a touched tile's glow reaches its
+neighbours (WWDC25 session 219; reach and strength [ESTIMATED]); swiping across the Dynamic Island moves between
+activities (User Guide, "Dynamic Island"). A third island bubble is not drawn: no source shows its place.
+
+## Island: what Apple documents (2026-12-24)
+- [SOURCED] Swiping up on an incoming call's banner declines it (iPhone User Guide, "Answer or decline incoming calls"). Done for the expanded call while it rings; threshold M-ISLAND.decline is [ESTIMATED].
+- [DERIVED] The call banner no longer closes by itself after M-ISLAND.alert while the call rings (the guide has you answer or tap from that banner; it names no timeout).
+- [SOURCED] Changed text in a Live Activity blurs over into the new text (Apple, "Animating data updates in widgets and Live Activities"). Duration M-ISLAND.text and the blur radius are [ESTIMATED].
+- Searched and not found (still guesses): island spring values, how long an alert or a banner stays, the call card's layout, swiping an activity away, and how Control Center stays readable over a white app.
+
+## Focus modes (2026-12-24)
+- [SOURCED] Tapping the Control Center's Focus control lists the Focuses; tapping one turns it on and ends another; ⋯ picks an ending such as "For 1 hour" (iPhone User Guide, "Turn on or schedule a Focus on iPhone").
+- [SOURCED] The Lock Screen's Focus button offers Do Not Disturb, Personal, Sleep and Work. A linked Lock Screen appears when its Focus is on, and choosing that Lock Screen turns the Focus on (iPhone User Guide, "Link a Focus to your Lock Screen").
+- Android: Do Not Disturb is Android's own. Personal, Sleep and Work are modes Liquidy adds (AutomaticZenRule); they need "Do Not Disturb" access. An app can switch only the modes it added, so Android's Bedtime or Driving mode cannot be chosen and shows as Do Not Disturb. Each mode's people and apps are set in Android's mode settings.
+- Not built: custom Focuses, "Until I leave this location", schedules, a Home Screen page set per Focus. "Until this evening" (19:00) and the look of the lists are [ESTIMATED]; the glyphs are Material icons.
+
+## Lock Screen and Search checked against the iPhone User Guide (iOS 27), 2026-12-24
+Pages under support.apple.com/guide/iphone/ [SOURCED: behaviour only, looks and distances are ours]:
+- `access-features-from-the-lock-screen-iphcd5c65ccf`: swipe left on the Lock Screen opens the camera; swipe up from the
+  middle shows earlier notifications (so it no longer unlocks); Show Previews is Always / When Unlocked / Never.
+- `wake-unlock-and-lock-iph5a0b5b9c5`: swipe up from the bottom unlocks.
+- `create-a-custom-lock-screen-iph4d0e6c351`: swipe up on a Lock Screen in the gallery, trash, Delete This Wallpaper.
+- `search-on-iphone-iph3c511548`: × in the search field starts a new search; Search can be taken off the Home Screen.
+Camera swipe distance (T-NC.cameraSwipe) and the delete button's look are [ESTIMATED].
+
+Documented but not built: swipe right for widgets, Control Center and swipe-down Search on the Lock Screen, the Allow
+Access When Locked switches, pinching notifications to change the layout (the guide gives no direction), quick actions
+(timer, Focus) in Search.
+## App switcher (2026-12-24)
+- [SOURCED] It shows the open apps; you swipe right to browse, tap one to return to it, and swipe an app up to quit it (iPhone User Guide, "Switch between open apps on iPhone" and "Quit and reopen an app on iPhone").
+- [ESTIMATED] Card size, spacing, no overlap, icon and name above the card, dimmed blurred wallpaper, tap beside the cards to leave, and M-SWITCHER.
+- Android: the swipe up and pause from the bottom edge belongs to the system and cannot be taken over, so Liquidy's opens with a swipe up on the lower quarter of the Home Screen (or the "Recent apps" gesture action). Other apps' tasks and pictures need Shizuku (IActivityTaskManager as the shell user); without it Android's own switcher opens through the accessibility service.
+- Privacy: off by default; pictures are held in memory while the switcher is open and dropped when it closes or the home screen is left. Stand-in snapshots (apps that block screenshots) are not shown. Hidden apps are left out, locked apps get no picture and ask to be unlocked. This lock only covers Liquidy: Android's own switcher still shows them.
+
+
+## What the Lock Screen reaches, 2026-12-25
+
+iPhone User Guide (iOS 27), access-features-from-the-lock-screen-iphcd5c65ccf: swipe right for widgets, swipe down for
+Search, swipe down from the top-right corner for Control Center, and "Allow Access When Locked" decides which of them are
+reachable. [SOURCED]
+
+- Our choice, not Apple's: Today View, Search and Control Center start switched off.
+- Search on the Lock Screen offers apps and the calculator only, and opening an app asks to unlock. Contacts, files,
+  photos, settings and shortcuts stay behind the unlock (our caution).
+- Today View on the Lock Screen draws the launcher's own widgets with their content, to look at. Android's widgets belong
+  to the Home Screen's widget host and are left out (our limit).
+- With notifications in the list, a drag down on them still pushes the list down (measured earlier), so Search is pulled
+  from above the list, or anywhere when there is none. How the original splits these two is not documented. [ESTIMATED]
+- Android keeps pulls that start in its status bar.
+
+## Notification Center, Control Center and widgets against the iPhone User Guide (iOS 27), 2026-12-25
+
+- view-and-respond-to-notifications-iph6534c01bc and change-notification-settings-iph7c3d96bab: "Pinch the notifications
+  on the Lock Screen to change the layout" (count, stack, list). [SOURCED] Direction is not stated: fingers together for
+  more compact is a guess; the 0.75 threshold (M-NC-PINCH) is [ESTIMATED].
+- use-and-customize-control-center-iph59095ec58: the power button is touched and held until it vibrates. [SOURCED] A tap
+  no longer opens anything. The menu that follows is Android's (no slider).
+- add-edit-and-remove-widgets-iphb8f1bf206: a Smart Stack can be added from the widget gallery. [SOURCED] What a new one
+  holds (weather, calendar, reminders), its gallery glyph and its place in the list are our choice.
+- Not matched: muting an app keeps the original's notifications in Notification Center, ours are snoozed with Android and
+  come back afterwards (a listener cannot silence another app). Disconnecting Wi-Fi without turning it off is not open to apps.

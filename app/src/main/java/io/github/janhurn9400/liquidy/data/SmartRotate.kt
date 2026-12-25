@@ -26,6 +26,20 @@ object SmartRotate {
         return best.takeIf { it != current && scores[it] >= MIN_SCORE && scores[it] > scores.getOrElse(current) { 0f } + MARGIN }
     }
 
+    /**
+     * "Widget Suggestions": one of our own widgets that is not in the [stack] (nor anywhere else, [present]) but clearly
+     * more useful right now than everything in it — an event soon (≤ 50 min), battery low or charging, rain. Null = none.
+     * Blocks briefly like [pick].
+     */
+    fun suggest(context: Context, stack: List<WidgetSpec>, present: Set<String>, cols: Int, rows: Int, ranked: List<String>): WidgetSpec? {
+        val best = stack.maxOfOrNull { score(context, it, ranked) } ?: return null
+        return SUGGESTABLE.filter { it !in present && (rows < XL_ROWS || it in IosWidgetTypes.extraLarge) }
+            .map { WidgetSpec(it, cols, rows) }
+            .map { it to score(context, it, ranked) }
+            .filter { (_, s) -> s >= SUGGEST_SCORE && s > best + MARGIN }
+            .maxByOrNull { it.second }?.first
+    }
+
     private fun score(context: Context, w: WidgetSpec, ranked: List<String>): Float {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return when (w.type) {
@@ -74,5 +88,9 @@ object SmartRotate {
     }
 
     private const val MIN_SCORE = 3f
+    // a widget nobody put there needs a stronger reason than paging within the stack [ESTIMATED]
+    private const val SUGGEST_SCORE = 5f
+    private const val XL_ROWS = 6
+    private val SUGGESTABLE = listOf(IosWidgetTypes.CALENDAR, IosWidgetTypes.BATTERY, IosWidgetTypes.WEATHER)
     private const val MARGIN = 1.5f
 }

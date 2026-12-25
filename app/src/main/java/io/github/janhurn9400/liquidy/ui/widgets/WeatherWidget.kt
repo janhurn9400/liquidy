@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -48,9 +48,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Weather (small 2×2, medium 4×2, large 4×4) after the iPhone screenshots 10-11 16:35 (docs/reference/widgets/01–03):
+ * Weather (small 2×2, medium 4×2, large 4×4, extra large 4×6) after the iPhone screenshots 10-11 16:35 (docs/reference/widgets/01–03):
  * sky gradient, location + arrow, large temperature, condition + H/L; medium with 6 hours, large additionally 5 days with
- * temperature bars. All dimensions in pt of the iPhone widget (small 162.5 pt tall) and scaled with the real height.
+ * temperature bars, extra large (iOS 27 "Forecast") 10 days [ESTIMATED, no reference yet]. All dimensions in pt of the iPhone widget (small 162.5 pt tall) and scaled with the real height.
  */
 @Composable
 internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: WeatherRepository.Place? = null) {
@@ -59,7 +59,7 @@ internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: Weat
     val places by WeatherRepository.places.collectAsState()
     // fixed location (widget setting) or the current location
     val state = if (place != null) places[place.key] ?: WeatherRepository.State.Loading else here
-    LaunchedEffect(place) {
+    LaunchedWhileStarted(place) {
         while (true) {
             if (place != null) {
                 WeatherRepository.refreshPlace(place)
@@ -72,7 +72,7 @@ internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: Weat
         }
     }
     BoxWithConstraints(modifier.background(if (LocalWidgetTinted.current) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(*SKY_STOPS))) {
-        val s = maxHeight.value / (if (rows >= 4) REF_LARGE_H else REF_SMALL_H)
+        val s = maxHeight.value / (if (rows >= 6) REF_XL_H else if (rows >= 4) REF_LARGE_H else REF_SMALL_H)
         val w = (state as? WeatherRepository.State.Ready)?.w
         if (w == null) {
             Box(Modifier.fillMaxSize().padding((PAD * s).dp), contentAlignment = Alignment.BottomStart) {
@@ -82,7 +82,8 @@ internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: Weat
             return@BoxWithConstraints
         }
         when {
-            rows >= 4 -> WeatherLarge(w, s)
+            rows >= 6 -> WeatherLarge(w, s, XL_DAYS, DAY_PITCH_XL)
+            rows >= 4 -> WeatherLarge(w, s, LARGE_DAYS, DAY_PITCH)
             cols >= 4 -> WeatherMedium(w, s)
             else -> WeatherSmall(w, s)
         }
@@ -138,7 +139,7 @@ private fun WeatherMedium(w: WeatherRepository.Weather, s: Float) {
 }
 
 @Composable
-private fun WeatherLarge(w: WeatherRepository.Weather, s: Float) {
+private fun WeatherLarge(w: WeatherRepository.Weather, s: Float, days: Int, dayPitch: Float) {
     Column(Modifier.fillMaxSize().padding(horizontal = (PAD * s).dp, vertical = (PAD_V * s).dp)) {
         TopRow(w, s)
         Spacer(Modifier.height((LARGE_GAP1 * s).dp))
@@ -148,7 +149,7 @@ private fun WeatherLarge(w: WeatherRepository.Weather, s: Float) {
         Spacer(Modifier.height((LARGE_GAP2 * s).dp))
         Divider(s)
         Spacer(Modifier.height((LARGE_GAP3 * s).dp))
-        DayRows(w, s)
+        DayRows(w.days.take(days), s, dayPitch)
     }
 }
 
@@ -202,12 +203,12 @@ private fun HourRow(w: WeatherRepository.Weather, s: Float) {
 }
 
 @Composable
-private fun DayRows(w: WeatherRepository.Weather, s: Float) {
+private fun DayRows(days: List<WeatherRepository.Day>, s: Float, pitch: Float) {
     val locale = Locale.getDefault()
-    val lo = w.days.minOfOrNull { it.min } ?: 0; val hi = (w.days.maxOfOrNull { it.max } ?: 1).coerceAtLeast(lo + 1)
+    val lo = days.minOfOrNull { it.min } ?: 0; val hi = (days.maxOfOrNull { it.max } ?: 1).coerceAtLeast(lo + 1)
     Column {
-        w.days.forEach { d ->
-            Box(Modifier.fillMaxWidth().height((DAY_PITCH * s).dp)) {
+        days.forEach { d ->
+            Box(Modifier.fillMaxWidth().height((pitch * s).dp)) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     BasicText(d.date.dayOfWeek.getDisplayName(JTextStyle.SHORT, locale).removeSuffix("."), maxLines = 1,
                         modifier = Modifier.width(((DAY_ICON_X - PAD) * s - ROW_ICON * s / 2).dp), style = text(SMALL_TEXT * s, FontWeight.SemiBold))
@@ -215,7 +216,7 @@ private fun DayRows(w: WeatherRepository.Weather, s: Float) {
                     BasicText("${d.min}°", maxLines = 1, modifier = Modifier.width(((DAY_LOW_RIGHT - DAY_ICON_X) * s - ROW_ICON * s / 2).dp),
                         style = text(SMALL_TEXT * s, FontWeight.SemiBold, TextAlign.End, Color.White.copy(alpha = LOW_ALPHA)))
                     // Bar: track over the week, filled from the low to the high, colour by temperature
-                    Canvas(Modifier.weight(1f).height((DAY_PITCH * s).dp).padding(horizontal = (8f * s).dp)) {
+                    Canvas(Modifier.weight(1f).height((pitch * s).dp).padding(horizontal = (8f * s).dp)) {
                         val y = size.height / 2; val th = BAR_H * s * density
                         drawLine(Color.Black.copy(alpha = TRACK_ALPHA), Offset(0f, y), Offset(size.width, y), th, StrokeCap.Round)
                         val x0 = size.width * (d.min - lo) / (hi - lo).toFloat(); val x1 = size.width * (d.max - lo) / (hi - lo).toFloat()
@@ -339,6 +340,7 @@ private val SKY_STOPS = arrayOf(
 // Dimensions in pt of the iPhone widget (920 px = 402 pt) [MEASURED 01–03]
 private const val REF_SMALL_H = 163f
 private const val REF_LARGE_H = 363f
+private const val REF_XL_H = 564f // large + two row pitches [DERIVED]
 private const val PAD = 17.5f
 private const val PAD_V = 14f
 private const val PLACE_TEXT = 16f
@@ -352,6 +354,9 @@ private const val HOUR_ROW_H = 72f // hour to temperature ≈ 70 pt [MEASURED 03
 private const val HOUR_EDGE = 28.8f
 private const val HOUR_COL_W = 48f
 private const val DAY_PITCH = 31f
+private const val LARGE_DAYS = 5
+private const val XL_DAYS = 10
+private const val DAY_PITCH_XL = 34f // ten rows fill the extra-large widget [ESTIMATED]
 private const val DAY_ICON_X = 88.7f
 private const val DAY_LOW_RIGHT = 146f
 private const val DAY_HIGH_W = 36f

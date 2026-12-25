@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import io.github.janhurn9400.liquidy.glass.IconGlass
 import androidx.compose.ui.graphics.asImageBitmap
 
 /**
@@ -15,9 +17,25 @@ import androidx.compose.ui.graphics.asImageBitmap
  * so T-ICON-R stays live-adjustable in the debug panel.
  * Legacy icons: white background, icon centred at 80 %.
  */
-class IconLayers(val glyph: ImageBitmap, val mono: ImageBitmap)
+/** [mono] is only the source of [monoGlass] and is not kept: one bitmap less per installed app. */
+class IconLayers(val glyph: ImageBitmap, mono: ImageBitmap) {
+    /** Liquid Glass depth, computed with the layers (off the main thread): see [IconGlass]. */
+    val shadow: ImageBitmap = IconGlass.shadow(glyph.asAndroidBitmap()).frozen().asImageBitmap()
+    val monoGlass: ImageBitmap = IconGlass.translucent(mono.asAndroidBitmap()).frozen().asImageBitmap()
+}
 
 object IconRenderer {
+    private const val FOREGROUND_MIN = 0.02f    // share of the icon [ESTIMATED]
+    private const val FOREGROUND_PLATE = 0.9f   // more: the foreground is a plate or picture itself [ESTIMATED]
+    private const val TILE_MIN_SIZE = 0.4f      // share of the canvas [ESTIMATED], as the next ones
+    private const val TILE_MIN_FILL = 0.9f
+    private const val TILE_STRAY = 0.01f
+    private const val TILE_MIN_CONTRAST = 24
+    private const val TILE_PLATE_ALPHA = 0.1f
+    private const val DARK_GREY_MAX = 110 // [ESTIMATED], as the next ones
+    private const val MONO_FLOOR = 0.45f // [ESTIMATED]
+    private const val GREY_SPREAD = 30
+    private const val DARK_MOTIF_SHARE = 0.6f
     private const val LEGACY_SCALE = 0.8f // [ESTIMATED] iOS has no legacy icons
 
     /** [fullBleed]: glyph from an icon pack — fills the square (the squircle mask clips when drawing). */
@@ -29,9 +47,12 @@ object IconRenderer {
             drawable.draw(canvas)
         } else if (drawable is AdaptiveIconDrawable) {
             val inset = (sizePx * 0.25f).toInt()
-            listOfNotNull(drawable.background, drawable.foreground).forEach { layer ->
-                layer.setBounds(-inset, -inset, sizePx + inset, sizePx + inset)
-                layer.draw(canvas)
+            listOfNotNull(drawable.background, drawable.foreground).forEach { it.setBounds(-inset, -inset, sizePx + inset, sizePx + inset) }
+            drawable.background?.draw(canvas)
+            drawable.foreground?.let { layer ->
+                val motif = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).also { layer.draw(Canvas(it)) }
+                // a foreground that is a plate or picture itself has nothing to lift off
+                if (coverage(motif) in FOREGROUND_MIN..FOREGROUND_PLATE) IconGlass.drawRaised(canvas, motif) else canvas.drawBitmap(motif, 0f, 0f, null)
             }
         } else {
             canvas.drawColor(android.graphics.Color.WHITE)
@@ -46,14 +67,14 @@ object IconRenderer {
     /**
      * Layers for the iOS icon styles (Dark/Clear/Tinted, recording7):
      *  - [IconLayers.glyph]: motif in original colours without the background plate (Dark = colourful motif on black),
-     *  - [IconLayers.mono]: monochrome mask (monochrome layer from API 33, otherwise from [glyph]) for Clear/Tinted.
+     *  - `mono`: monochrome mask (monochrome layer from API 33, otherwise from [glyph]) for Clear/Tinted.
      * Same geometry as [render] (layer 1.5× of the icon), so the motifs sit congruently.
      */
-    fun layers(drawable: Drawable, sizePx: Int, fullBleed: Boolean = false): IconLayers {
+    fun layers(drawable: Drawable, sizePx: Int, fullBleed: Boolean = false): Pair<ImageBitmap, ImageBitmap> {
         // The plate is removed at GLYPH_SUPERSAMPLE× resolution and the result is box-filtered down in 2:1 steps —
         // anti-aliased motif edges instead of the pixel steps a per-pixel decision leaves at icon size.
         val big = sizePx * GLYPH_SUPERSAMPLE
-        val hi = Bitmap.createBitmap(big, big, Bitmap.Config.ARGB_8888)
+        var hi = Bitmap.createBitmap(big, big, Bitmap.Config.ARGB_8888)
         val c = Canvas(hi)
         val bigInset = (big * 0.25f).toInt()
         if (fullBleed && drawable !is AdaptiveIconDrawable) {
@@ -64,9 +85,19 @@ object IconRenderer {
             val sz = (big * LEGACY_SCALE).toInt(); val o = (big - sz) / 2
             drawable.setBounds(o, o, o + sz, o + sz); drawable.draw(c)
         }
-        knockOutPlate(hi)
+        // An adaptive icon says what is plate and what is motif: its foreground is taken as it is. Guessing from the flat
+        // picture turned a white figure on black inside out and erased a white drawing on a light plate. Only a
+        // foreground that carries a plate of its own (or draws nothing) still goes through the knock-out.
+        val foreground = (drawable as? AdaptiveIconDrawable)?.foreground?.let { layer ->
+            Bitmap.createBitmap(big, big, Bitmap.Config.ARGB_8888).also {
+                layer.setBounds(-bigInset, -bigInset, big + bigInset, big + bigInset); layer.draw(Canvas(it))
+            }
+        }
+        if (foreground != null && coverage(foreground) in FOREGROUND_MIN..FOREGROUND_PLATE) hi = foreground
+        else knockOutPlate(hi, rimmed = drawable !is AdaptiveIconDrawable)
         var glyph = hi
         while (glyph.width > sizePx) glyph = Bitmap.createScaledBitmap(glyph, glyph.width / 2, glyph.height / 2, true)
+        lightened(glyph)?.let { glyph = it }
         val inset = (sizePx * 0.25f).toInt()
         val monoLayer = (drawable as? AdaptiveIconDrawable)?.monochrome
         val mono = if (monoLayer != null) {
@@ -75,7 +106,76 @@ object IconRenderer {
             }
         } else glyph.copy(Bitmap.Config.ARGB_8888, true)
         Canvas(mono).drawColor(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
-        return IconLayers(glyph.frozen().asImageBitmap(), mono.frozen().asImageBitmap())
+        // no layer of its own: brighter parts more opaque, so a motif of several colours doesn't become one flat shape
+        if (monoLayer == null && !contrastTile(mono, glyph)) shadeByBrightness(mono, glyph)
+        return glyph.frozen().asImageBitmap() to mono.frozen().asImageBitmap() // glyph, mono
+    }
+
+    /**
+     * A motif that is mostly black or dark grey would vanish on the plates of Dark and Tinted: its dark greys are turned light,
+     * colours stay. null = the motif is fine as it is (dark details in a colourful motif are left alone).
+     */
+    private fun lightened(glyph: Bitmap): Bitmap? {
+        val w = glyph.width; val h = glyph.height
+        val px = IntArray(w * h).also { glyph.getPixels(it, 0, w, 0, 0, w, h) }
+        fun darkGrey(p: Int): Boolean {
+            val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
+            return maxOf(r, g, b) < DARK_GREY_MAX && maxOf(r, g, b) - minOf(r, g, b) < GREY_SPREAD
+        }
+        val motif = px.count { (it ushr 24) > 128 }
+        if (motif == 0 || px.count { (it ushr 24) > 128 && darkGrey(it) } < motif * DARK_MOTIF_SHARE) return null
+        for (i in px.indices) if (darkGrey(px[i])) px[i] = (px[i] and 0xFF000000.toInt()) or (px[i].inv() and 0xFFFFFF)
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * An icon whose plate could not be removed (a picture or a panel with writing on it) would be a pale or blank square
+     * in Clear and Tinted: the mask then follows the contrast against its most common brightness, so the writing shows
+     * and the panel stays faint. false = not such a tile, or one without anything on it.
+     */
+    private fun contrastTile(mask: Bitmap, glyph: Bitmap): Boolean {
+        val w = glyph.width; val h = glyph.height
+        val px = IntArray(w * h).also { glyph.getPixels(it, 0, w, 0, 0, w, h) }
+        var left = w; var right = -1; var top = h; var bottom = -1; var solid = 0
+        for (i in px.indices) if ((px[i] ushr 24) > 128) {
+            solid++
+            left = minOf(left, i % w); right = maxOf(right, i % w); top = minOf(top, i / w); bottom = maxOf(bottom, i / w)
+        }
+        if (solid == 0) return false
+        val box = (right - left + 1) * (bottom - top + 1)
+        if (box < w * h * TILE_MIN_SIZE || solid < box * TILE_MIN_FILL) return false
+        fun light(p: Int) = (0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)).toInt()
+        val histogram = IntArray(256)
+        for (p in px) if ((p ushr 24) > 128) histogram[light(p).coerceIn(0, 255)]++
+        var seen = 0
+        val plate = histogram.indices.first { seen += histogram[it]; seen * 2 >= solid }
+        // the strongest contrast that more than a few stray pixels reach
+        val differences = IntArray(256)
+        for (p in px) if ((p ushr 24) > 128) differences[kotlin.math.abs(light(p) - plate).coerceIn(0, 255)]++
+        var above = 0
+        val strongest = (255 downTo 0).firstOrNull { above += differences[it]; above > solid * TILE_STRAY } ?: 0
+        if (strongest < TILE_MIN_CONTRAST) return false
+        for (i in px.indices) {
+            val t = (kotlin.math.abs(light(px[i]) - plate) / strongest.toFloat()).coerceAtMost(1f)
+            val a = (px[i] ushr 24) * (TILE_PLATE_ALPHA + (1 - TILE_PLATE_ALPHA) * t)
+            px[i] = (a.toInt() shl 24) or 0xFFFFFF
+        }
+        mask.setPixels(px, 0, w, 0, 0, w, h)
+        return true
+    }
+
+    /** Alpha of the white [mask] × [MONO_FLOOR]…1 by the brightness of [glyph], measured against its brightest part. */
+    private fun shadeByBrightness(mask: Bitmap, glyph: Bitmap) {
+        val w = glyph.width; val h = glyph.height
+        val px = IntArray(w * h).also { glyph.getPixels(it, 0, w, 0, 0, w, h) }
+        fun light(p: Int) = 0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)
+        val top = px.maxOf { if ((it ushr 24) > 128) light(it) else 0f }
+        if (top < 1f) return
+        for (i in px.indices) {
+            val a = (px[i] ushr 24) * (MONO_FLOOR + (1 - MONO_FLOOR) * (light(px[i]) / top).coerceAtMost(1f))
+            px[i] = (a.toInt() shl 24) or 0xFFFFFF
+        }
+        mask.setPixels(px, 0, w, 0, 0, w, h)
     }
 
     /**
@@ -125,7 +225,14 @@ object IconRenderer {
      * contrast edge); enclosed plate-coloured holes (e.g. inside a ring) are then removed by comparing with the plate
      * colour of the same row.
      */
-    private fun knockOutPlate(bmp: Bitmap) {
+    private fun coverage(bmp: Bitmap): Float {
+        val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+        return px.count { (it ushr 24) > 128 } / px.size.toFloat()
+    }
+
+    /** [rimmed]: icon packs and old icons may draw a rim at the very edge, which goes with the plate; adaptive icons have
+     *  none, and writing that reaches the edge there must stay. */
+    private fun knockOutPlate(bmp: Bitmap, rimmed: Boolean = true) {
         val w = bmp.width; val h = bmp.height
         val px = IntArray(w * h).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
         val opaque = px.count { (it ushr 24) > 200 }
@@ -186,7 +293,7 @@ object IconRenderer {
         for (i in px.indices) {
             val x = i % w; val y = i / w
             val band = inset * PLATE_RIM_BAND
-            val rim = rowPlate[y] != NO_PLATE && (x < band || y < band || x >= w - band || y >= h - band)
+            val rim = rimmed && rowPlate[y] != NO_PLATE && (x < band || y < band || x >= w - band || y >= h - band)
             if (plate[i] || (rim && !solidMotif(px, i, w, plate, band))) { px[i] = 0; continue }
             // soft edge: the closer a pixel is to the plate colour, the more transparent it gets, and the plate's share is
             // taken out of its colour (anti-aliased motif edges otherwise became jagged steps with a dark plate-coloured seam)

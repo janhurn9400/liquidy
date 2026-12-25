@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
@@ -138,19 +139,22 @@ fun IosStatusBar(info: StatusInfo, height: Float, density: Float, color: Color) 
             var x = size.width * (1f - SIDE_SHARE) - total / 2
             if (info.airplane) { airplane(Offset(x + cellW / 2, cy), 7f * u, color); x += cellW + gap }
             else if (cellW > 0) {
-                for (k in 0 until 4) {
-                    val h = (4.5f + 2.4f * k) * u
-                    drawRoundRect(color.copy(alpha = if (k < info.cell) 1f else 0.3f), Offset(x + k * 4.6f * u, cy + 5.5f * u - h),
-                        Size(3.1f * u, h), CornerRadius(1f * u))
-                }
+                signalBars(x, cy + 5.5f * u, 11.5f * u, info.cell, color)
                 x += cellW + gap
             }
             if (wifiW > 0) { wifi(Offset(x + wifiW / 2, cy + 4.5f * u), 8.5f * u, info.wifi + 1, color, dimNone = false); x += wifiW + gap }
-            // Battery: outline semi-transparent, fill by level (charging green, low red), cap on the right
-            drawRoundRect(color.copy(alpha = 0.4f), Offset(x, cy - bh / 2), Size(bw, bh), CornerRadius(4f * u), style = Stroke(1f * u))
             val fill = if (info.charging) CHARGE_GREEN else if (info.battery < 0.2f) LOW_RED else color
-            drawRoundRect(fill, Offset(x + 2f * u, cy - bh / 2 + 2f * u), Size((bw - 4f * u) * info.battery.coerceAtLeast(0.05f), bh - 4f * u), CornerRadius(2.5f * u))
-            drawRoundRect(color.copy(alpha = 0.4f), Offset(x + bw + 1f * u, cy - 2f * u), Size(1.5f * u, 4f * u), CornerRadius(1f * u))
+            batteryCapsule(Offset(x, cy - bh / 2), Size(bw, bh), info.battery, color, fill)
+            if (info.charging) {
+                // the bolt in the middle of the cell, with a dark edge so it reads on the green fill and on the empty part
+                val h = bh * 1.15f; val w = h * 0.55f; val l = x + (bw - w) / 2; val t = cy - h / 2
+                val bolt = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(l + w * 0.65f, t); lineTo(l, t + h * 0.58f); lineTo(l + w * 0.45f, t + h * 0.58f)
+                    lineTo(l + w * 0.35f, t + h); lineTo(l + w, t + h * 0.42f); lineTo(l + w * 0.55f, t + h * 0.42f); close()
+                }
+                drawPath(bolt, Color.Black.copy(alpha = 0.55f), style = Stroke(1.6f * u))
+                drawPath(bolt, Color.White)
+            }
         }
     }
 }
@@ -188,3 +192,29 @@ private const val DOT_D = 3.5f
 private const val SIDE_SHARE = 0.19f
 private val CHARGE_GREEN = Color(0xFF34C759)
 private val LOW_RED = Color(0xFFFF3B30)
+
+/** The four reception bars (RESEARCH "Battery symbol"): fully round ends, gaps a good half of a bar. 1.5 × [height] wide. */
+fun DrawScope.signalBars(left: Float, bottom: Float, height: Float, level: Int, color: Color) {
+    val w = height * 0.27f
+    for (i in 0 until 4) {
+        val h = height * BAR_HEIGHTS[i]
+        drawRoundRect(color.copy(alpha = color.alpha * if (i < level) 1f else 0.3f), Offset(left + i * height * 0.41f, bottom - h),
+            Size(w, h), CornerRadius(w / 2))
+    }
+}
+
+private val BAR_HEIGHTS = floatArrayOf(0.39f, 0.56f, 0.75f, 1f)
+
+/** The battery: one solid capsule of [body] size, the charged share in [fill], the rest faint, the cap to its right. */
+fun DrawScope.batteryCapsule(topLeft: Offset, body: Size, level: Float, color: Color, fill: Color) {
+    val path = androidx.compose.ui.graphics.Path().apply {
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(topLeft.x, topLeft.y, topLeft.x + body.width, topLeft.y + body.height,
+            CornerRadius(body.height * 0.33f)))
+    }
+    val rest = color.copy(alpha = color.alpha * 0.4f)
+    drawPath(path, rest)
+    clipPath(path) { drawRect(fill, topLeft, Size(body.width * level.coerceIn(0.08f, 1f), body.height)) }
+    val u = body.height / 12f
+    drawRoundRect(if (level >= 1f) fill else rest, Offset(topLeft.x + body.width + u, topLeft.y + body.height / 3f),
+        Size(1.5f * u, body.height / 3f), CornerRadius(u))
+}

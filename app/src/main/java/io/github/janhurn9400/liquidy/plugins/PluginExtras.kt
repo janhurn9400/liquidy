@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -94,7 +95,7 @@ fun PluginExtraChips(id: String, modifier: Modifier = Modifier) {
             if (i > 0) Spacer(Modifier.width(L.chipGap.dp))
             var bounds by remember { mutableStateOf(Rect.Zero) }
             val on = active(e)
-            Row(Modifier.height(L.chipH.dp).clip(RoundedCornerShape(50)).background(CHIP)
+            Row(Modifier.heightIn(min = L.chipH.dp).clip(RoundedCornerShape(50)).background(CHIP)
                 .onGloballyPositioned { bounds = it.boundsInRoot() }
                 .clickable(remember { MutableInteractionSource() }, null) { PluginTip.open = PluginTip.Open(id, e, bounds) }
                 .padding(horizontal = L.chipPadX.dp), verticalAlignment = Alignment.CenterVertically) {

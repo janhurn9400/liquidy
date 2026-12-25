@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -102,6 +103,38 @@ internal fun ContactRow(c: UniversalSearch.Contact, last: Boolean, onOpen: () ->
     if (!last) Line(SIDE + ICON + GAP)
 }
 
+/** Question for the assistant: its icon, "Ask …", the question below. */
+@Composable
+internal fun AskRow(a: io.github.janhurn9400.liquidy.data.AppSearch.Assistant, question: String, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val icon = remember(a.pkg) { runCatching { context.packageManager.getApplicationIcon(a.pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+    Row(rowMod(onClick), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(ICON.dp).clip(RoundedCornerShape((ICON * 0.24f).dp))) { icon?.let { Image(it, null, Modifier.size(ICON.dp)) } }
+        Spacer(Modifier.width(GAP.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(stringResource(R.string.search_ask, a.label), maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText())
+            BasicText(question.trim(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText().copy(fontSize = 14.sp, color = GREY))
+        }
+        Arrow()
+    }
+    Line(SIDE + ICON + GAP)
+}
+
+/** App shortcut: the app's icon, what it does, the app's name, its glyph at the right. */
+@Composable
+internal fun ShortcutRow(h: io.github.janhurn9400.liquidy.data.AppSearch.Hit, last: Boolean, onClick: () -> Unit) {
+    Row(rowMod(onClick), verticalAlignment = Alignment.CenterVertically) {
+        Image(h.app.icon, null, Modifier.size(ICON.dp).clip(RoundedCornerShape((ICON * 0.24f).dp)))
+        Spacer(Modifier.width(GAP.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(h.shortcut.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText())
+            BasicText(h.app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText().copy(fontSize = 14.sp, color = GREY))
+        }
+        h.shortcut.glyph?.let { Image(it, null, Modifier.size(18.dp), alpha = 0.85f) }
+    }
+    if (!last) Line(SIDE + ICON + GAP)
+}
+
 /** Hint row (e.g. "Allow contacts in search"). */
 @Composable
 internal fun HintRow(text: String, onClick: () -> Unit) {
@@ -119,7 +152,7 @@ internal fun CalculatorRow(expr: String, result: String) {
 }
 
 @Composable
-private fun rowMod(onClick: () -> Unit) = Modifier.fillMaxWidth().height(ROW_H.dp)
+private fun rowMod(onClick: () -> Unit) = Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
     .clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = SIDE.dp)
 
 @Composable

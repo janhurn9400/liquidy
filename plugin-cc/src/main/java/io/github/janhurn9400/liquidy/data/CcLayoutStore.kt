@@ -22,6 +22,22 @@ class CcLayoutStore(context: Context) {
 
     fun remove(id: String) { items.removeAll { it.id == id }; save() }
 
+    /** Starts a new group: what is added from now on begins on a new page. */
+    fun addBreak() {
+        if (items.isEmpty() || isBreak(items.last().id)) return
+        items.add(Item(BREAK + System.currentTimeMillis(), COLS, 0)); save()
+    }
+
+    /** Drops groups that stayed empty. */
+    fun dropEmptyGroups() {
+        var i = items.lastIndex
+        while (i >= 0) {
+            if (isBreak(items[i].id) && (i == 0 || i == items.lastIndex || isBreak(items[i + 1].id))) items.removeAt(i)
+            i--
+        }
+        save()
+    }
+
     /** Adds [id] at the end (what doesn't fit flows onto the next page, like the original). */
     fun add(id: String) {
         if (items.any { it.id == id }) return
@@ -38,6 +54,10 @@ class CcLayoutStore(context: Context) {
 
     companion object {
         private const val KEY = "items"
+        private const val BREAK = "break:"
+
+        /** A page break between two groups, not a control. */
+        fun isBreak(id: String) = id.startsWith(BREAK)
         const val COLS = 4
 
         val DEFAULT = listOf(
@@ -53,7 +73,8 @@ class CcLayoutStore(context: Context) {
 
         /** Sizes a control can take (w × h cells); the first is its size when added. */
         fun sizesFor(id: String): List<Pair<Int, Int>> = when (id) {
-            "connectivity", "media" -> listOf(2 to 2)
+            "connectivity" -> listOf(2 to 2, 4 to 4) // 4 × 4: every switch with its name, the rest of the page stays
+            "media" -> listOf(2 to 2)
             "volume", "brightness" -> listOf(1 to 2)
             "focus" -> listOf(2 to 1, 1 to 1, 1 to 2, 2 to 2)
             else -> listOf(1 to 1, 2 to 1, 1 to 2, 2 to 2) // round, wide, tall, large [MEASURED] user's iPhone recording
@@ -62,7 +83,7 @@ class CcLayoutStore(context: Context) {
         /** Rows the packed layout needs. */
         fun rowsUsed(items: List<Item>, rowsPerPage: Int): Int {
             val p = pack(items, rowsPerPage)
-            return items.maxOfOrNull { (p[it.id]?.second ?: 0) + it.h } ?: 0
+            return items.maxOfOrNull { (p[it.id]?.second ?: 0) + maxOf(it.h, 1) } ?: 0
         }
 
         /** Pages the layout fills. */
@@ -76,9 +97,16 @@ class CcLayoutStore(context: Context) {
             val taken = HashSet<Long>()
             fun key(c: Int, r: Int) = r.toLong() * 64 + c
             val out = LinkedHashMap<String, Pair<Int, Int>>()
+            var floor = 0 // first row of the current group
+            var end = 0   // first row below everything placed
             for (it in items) {
+                if (isBreak(it.id)) {
+                    floor = (maxOf(end, floor) + rowsPerPage - 1) / rowsPerPage * rowsPerPage
+                    out[it.id] = 0 to floor
+                    continue
+                }
                 val w = it.w.coerceIn(1, COLS)
-                var r = 0
+                var r = floor
                 search@ while (r < 200) {
                     if (r % rowsPerPage + it.h > rowsPerPage) { r++; continue } // would cross into the next page
                     for (c in 0..COLS - w) {
@@ -86,6 +114,7 @@ class CcLayoutStore(context: Context) {
                         if (fits) {
                             for (dx in 0 until w) for (dy in 0 until it.h) taken.add(key(c + dx, r + dy))
                             out[it.id] = c to r
+                            end = maxOf(end, r + it.h)
                             break@search
                         }
                     }
