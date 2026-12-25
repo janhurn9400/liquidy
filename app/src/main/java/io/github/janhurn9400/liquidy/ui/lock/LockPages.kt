@@ -1,5 +1,10 @@
 package io.github.janhurn9400.liquidy.ui.lock
 
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import io.github.janhurn9400.liquidy.MainActivity
+import io.github.janhurn9400.liquidy.ui.widgets.openWidgetApp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Alignment
@@ -214,11 +219,24 @@ internal class LockToday(private val context: Context) : LockScreen.Pull {
         else -> this
     }
 
+    private fun open(type: String) {
+        // the Lock Screen is gone by the time anything opens
+        val app = context.applicationContext
+        LockScreen.unlockThen {
+            openWidgetApp(app, type)
+            // Reminders and Notes are sheets on the Home Screen: go there to see them
+            if (type == IosWidgetTypes.REMINDERS || type == IosWidgetTypes.NOTES)
+                runCatching { app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+
     @Composable
     private fun Cell(spec: WidgetSpec, r: Rect, density: Float, wallpaper: ImageBitmap) {
         Box(Modifier.offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
             .size((r.width / density).dp, (r.height / density).dp)
-            .clip(glassRect(DesignTokens.widgetCorner.dp))) {
+            .clip(glassRect(DesignTokens.widgetCorner.dp))
+            // a tap opens the widget's app, after the passcode; parts with their own tap (a contact, a story) come first
+            .then(if (spec.type in NOTHING_TO_OPEN) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null) { open(spec.type) })) {
             WithWallpaperGlass(wallpaper) {
                 // locked without previews: personal widgets only say what they are, like the Lock Screen's own
                 if (LockScreen.redact && spec.type in PERSONAL) Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E)), Alignment.Center) {
@@ -231,3 +249,6 @@ internal class LockToday(private val context: Context) : LockScreen.Pull {
 
 private val PERSONAL = setOf(IosWidgetTypes.CALENDAR, IosWidgetTypes.MONTH, IosWidgetTypes.REMINDERS, IosWidgetTypes.NOTES,
     IosWidgetTypes.SCREEN_TIME, IosWidgetTypes.CONTACTS)
+
+/** Widgets that open nothing on the Home Screen either (see [openWidgetApp]): no passcode to ask for. */
+private val NOTHING_TO_OPEN = setOf(IosWidgetTypes.BATTERY, IosWidgetTypes.WEATHER)
