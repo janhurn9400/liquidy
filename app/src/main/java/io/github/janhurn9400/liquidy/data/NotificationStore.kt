@@ -62,12 +62,21 @@ object NotificationStore {
         private set
 
     @Volatile private var service: NotificationListenerService? = null
+    private const val REBIND_WAIT_MS = 4000L
     private val cache = HashMap<String, Item>()
 
     /** Asks Android to (re)bind the listener when access is granted but it isn't connected (e.g. right after an update). */
     fun ensureBound(c: Context) {
         if (service != null || !NotificationBadges.hasAccess(c)) return
-        runCatching { NotificationListenerService.requestRebind(android.content.ComponentName(c, NotificationBadges::class.java)) }
+        val name = android.content.ComponentName(c, NotificationBadges::class.java)
+        runCatching { NotificationListenerService.requestRebind(name) }
+        // a listener lost to a crash is not rebound by asking alone: let go of it first, then ask again (Android 14+)
+        if (android.os.Build.VERSION.SDK_INT >= 34) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (service == null) runCatching {
+                NotificationListenerService.requestUnbind(name)
+                NotificationListenerService.requestRebind(name)
+            }
+        }, REBIND_WAIT_MS)
     }
 
     internal fun attach(s: NotificationListenerService?) { service = s; if (s == null) { items = emptyList(); cache.clear() } }
