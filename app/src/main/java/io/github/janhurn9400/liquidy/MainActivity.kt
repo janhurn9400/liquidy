@@ -315,6 +315,7 @@ class MainActivity : ComponentActivity() {
                         state = e,
                         onDone = { chosen, bitmap ->
                             val s = chosen.copy(userChosen = true)
+                            io.github.janhurn9400.liquidy.glass.WallpaperStore.chosenNow = true
                             // Take over the image immediately (no flash of the old one), copy the photo permanently into app storage
                             wallpaper = bitmap
                             renderedFor = s
