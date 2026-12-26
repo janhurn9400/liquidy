@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.os.PowerManager
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
@@ -89,6 +90,10 @@ object VolumeHud {
     private var pressJob: Job? = null
     private var downAt = 0L
     private var keyHeld = false
+    /** Volume keys whose press we took (their release is ours too), and the one that is repeating. */
+    private val taken = mutableSetOf<Int>()
+    private var heldKey = 0
+    private var repeatJob: Job? = null
     private var shotPending = false
 
     private var host: AccessibilityService? = null
@@ -105,16 +110,43 @@ object VolumeHud {
     private const val STREAM = AudioManager.STREAM_MUSIC
 
     fun onKey(s: AccessibilityService, e: KeyEvent): Boolean {
-        val up = e.keyCode == KeyEvent.KEYCODE_VOLUME_UP
-        if (!up && e.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return false
-        val am = s.getSystemService(AudioManager::class.java)
-        if (am.mode != AudioManager.MODE_NORMAL) return false // calls, ringing: Android's own handling
-        if (!s.getSystemService(PowerManager::class.java).isInteractive) return false
-        when (e.action) {
-            KeyEvent.ACTION_DOWN -> keyDown(s, am, up, e.repeatCount)
-            KeyEvent.ACTION_UP -> keyUp()
+        val code = e.keyCode
+        val up = code == KeyEvent.KEYCODE_VOLUME_UP
+        if (!up && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false
+        // releases first: a press we took ends here even if a call or screen-off arrived while it was held
+        if (e.action == KeyEvent.ACTION_UP) {
+            if (!taken.remove(code)) return false // its press went to Android
+            if (code == heldKey) { stopRepeat(); keyUp() }
+            return true // down and up both taken, or Android would still react to the release
         }
-        return true // down and up both taken, or Android would still react to the release
+        if (e.repeatCount > 0) return code in taken // we repeat on our own, see below
+        val am = s.getSystemService(AudioManager::class.java)
+        val power = s.getSystemService(PowerManager::class.java)
+        if (am.mode != AudioManager.MODE_NORMAL) return false // calls, ringing: Android's own handling
+        if (!power.isInteractive) return false
+        taken.add(code)
+        stopRepeat()
+        heldKey = code
+        keyDown(s, am, up, 0)
+        // Android makes key repeats after the accessibility key filter, so a taken key never repeats: a held button
+        // is stepped here, with Android's own repeat timing
+        repeatJob = scope.launch {
+            delay(ViewConfiguration.getKeyRepeatTimeout().toLong())
+            var n = 1
+            while (am.mode == AudioManager.MODE_NORMAL && power.isInteractive) {
+                val max = am.getStreamMaxVolume(STREAM)
+                val atEnd = am.getStreamVolume(STREAM).let { if (up) it >= max else it <= 0 }
+                keyDown(s, am, up, n++)
+                if (atEnd) break // that step started the stretch; nothing left to change
+                delay(ViewConfiguration.getKeyRepeatDelay().toLong())
+            }
+        }
+        return true
+    }
+
+    private fun stopRepeat() {
+        repeatJob?.cancel(); repeatJob = null
+        heldKey = 0
     }
 
     private fun keyDown(s: AccessibilityService, am: AudioManager, up: Boolean, repeat: Int) {
@@ -294,6 +326,7 @@ object VolumeHud {
 
     /** The service went away: drop the windows. */
     fun remove() {
+        stopRepeat(); taken.clear()
         removeDim()
         val v = view ?: return
         runCatching { host?.getSystemService(WindowManager::class.java)?.removeView(v) }
