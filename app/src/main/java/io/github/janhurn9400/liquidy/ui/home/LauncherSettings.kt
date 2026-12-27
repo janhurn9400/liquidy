@@ -1,5 +1,8 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -224,7 +227,9 @@ private fun Sidebar(selected: Category?, tick: Int, onSelect: (Category) -> Unit
 @Composable
 private fun CategoryList(tick: Int, largeTitle: Boolean, onSelect: (Category) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(30.dp))
+        // below Android's status bar where it shows (folded with the Duo style: the title ran into the clock)
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        Spacer(Modifier.height(maxOf(30.dp, statusBar + 8.dp)))
         if (largeTitle) BasicText(stringResource(R.string.launcher_settings), Modifier.padding(bottom = 18.dp),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
         HeaderCard(compact = false)

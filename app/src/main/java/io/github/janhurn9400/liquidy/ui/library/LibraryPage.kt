@@ -80,6 +80,9 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
     val iconGap get() = px(DesignTokens.libTileIconGap.value)
     val tile get() = (columnWidth - 2 * side - gap) / 2
     val quadrant get() = (tile - 2 * pad - iconGap) / 2
+    /** Tiles larger than on the measured 402 pt phone: the rows move apart by as much, else a tile covers the name above it. */
+    private val rowPitch get() = px(DesignTokens.libRowPitch.value) +
+        if (duo) 0f else (tile - px((402f - 2 * DesignTokens.libSide.value - DesignTokens.libGap.value) / 2)).coerceAtLeast(0f)
     val mini get() = px(DesignTokens.libMini.value)
     val miniGap get() = px(DesignTokens.libMiniGap.value)
     private val miniInset get() = (quadrant - 2 * mini - miniGap) / 2
@@ -94,7 +97,7 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
 
     fun tileTopLeft(i: Int) = Offset(
         side + (i % 2) * (tile + gap),
-        gridTop + (i / 2) * px(DesignTokens.libRowPitch.value),
+        gridTop + (i / 2) * rowPitch,
     )
 
     private val gridTop get() = if (duo) px(DUO_LIB_GRID_TOP) else px(DesignTokens.libGridTop.value)
@@ -114,7 +117,7 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
 
     fun contentHeight(tiles: Int): Float {
         val rows = (tiles + 1) / 2
-        return gridTop + rows * px(DesignTokens.libRowPitch.value)
+        return gridTop + rows * rowPitch
     }
 
     fun maxScroll(tiles: Int) = (contentHeight(tiles) - height).coerceAtLeast(0f)
