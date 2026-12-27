@@ -1,6 +1,6 @@
 id=ioshome_privapp
 name=Liquidy Animation Module
-version=1.3
-versionCode=4
+version=1.4
+versionCode=5
 author=janhurn9400
-description=Lets the Liquidy launcher use its own animations when opening and closing apps. Android only allows this for system apps, so the module adds the installed Liquidy app as a system app. Changes nothing else. Source: github.com/janhurn9400/liquidy
+description=Lets the Liquidy launcher use its own animations when opening and closing apps. Android only allows this for system apps, so the module adds the installed Liquidy app as a system app. That also grants Liquidy the secure settings permission behind Unlock Once. Changes nothing else. Source: github.com/janhurn9400/liquidy
