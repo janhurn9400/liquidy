@@ -77,24 +77,30 @@ object GlassAlign {
     /** Bumped whenever a ROM rule changes the computed crop — corrections made against the old one are dropped. */
     private const val MODEL_VERSION = 2
     private fun key(id: Int) = "c_$id"
+    /** A foldable's two displays (and a tablet's two orientations) crop the wallpaper differently: one correction each. */
+    private fun key(c: Context, id: Int): String {
+        val b = c.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+        return "c_${id}_${b.width()}x${b.height()}"
+    }
 
     /** Loads the correction saved for wallpaper [id] (none = identity). */
     fun load(c: Context, id: Int) {
         val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getInt("model", 1) != MODEL_VERSION) prefs.edit().clear().putInt("model", MODEL_VERSION).apply()
-        val s = prefs.getString(key(id), null)
+        val s = prefs.getString(key(c, id), null) ?: prefs.getString(key(id), null) // saved before the sizes: any display
         current.value = s?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 }
             ?.let { Correction(it[0], it[1], it[2]) } ?: Correction()
         aligned.value = s != null
     }
 
     fun save(c: Context, id: Int, corr: Correction) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key(id), "${corr.zoom},${corr.dx},${corr.dy}").apply()
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key(c, id), "${corr.zoom},${corr.dx},${corr.dy}").apply()
         current.value = corr
         aligned.value = true
     }
 
-    private fun hasSaved(c: Context, id: Int) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(key(id))
+    private fun hasSaved(c: Context, id: Int) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.keys
+        .any { it == key(id) || it.startsWith(key(id) + "_") }
 
     /**
      * ROMs whose wallpaper display we compute exactly: AOSP-like (LineageOS, Pixel, emulator — WallpaperCropModel) and
@@ -170,8 +176,11 @@ fun GlassAlignScreen(base: ImageBitmap, initial: GlassAlign.Correction, onReset:
             BasicText(stringResource(R.string.glass_align_hint), style = TextStyle(fontFamily = Inter, fontSize = 15.sp,
                 color = Color.White, shadow = textShadow, textAlign = TextAlign.Center))
         }
+        // Duo style: the dock is a column at the right edge; the controls end left of it, or they cover the pane to align
+        val dockInset = GlassAlign.dockRect?.takeIf { it.height > it.width }
+            ?.let { with(androidx.compose.ui.platform.LocalDensity.current) { (androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width - it.left).toDp() } }
         Column(
-            Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
+            Modifier.align(Alignment.Center).fillMaxWidth().padding(end = dockInset ?: 0.dp).padding(horizontal = 24.dp, vertical = 20.dp)
                 .clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = PANEL_DARK)).padding(16.dp),
         ) {
             val sliderColors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White,

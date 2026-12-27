@@ -482,6 +482,8 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         applyOrientation(newConfig)
+        // folded, unfolded or rotated: the glass alignment of this display
+        io.github.janhurn9400.liquidy.glass.GlassAlign.load(this, systemWallpaperId)
     }
 
     override fun onStart() {
