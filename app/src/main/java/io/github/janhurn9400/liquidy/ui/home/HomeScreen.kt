@@ -979,6 +979,8 @@ fun HomeScreen(
         Box(
             Modifier
                 .fillMaxSize()
+                // search open: the field lies above the search page, otherwise the page takes its taps (cursor, clear button)
+                .zIndex(if (model.searchOpen) 1f else 0f)
                 .graphicsLayer {
                     // In the Today view the pill is gone, but the search field appears when pulling down (morph)
                     // iPhone layout: page dots / pill slide away with the page like the dock (user's iPhone 10-18) instead of
