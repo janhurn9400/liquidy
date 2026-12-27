@@ -52,7 +52,7 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
     private fun px(v: Float) = v * density
     val densityValue: Float get() = density
     private val wPt get() = width / density
-    private val unfolded get() = duo && width > height
+    private val unfolded get() = duo && io.github.janhurn9400.liquidy.data.FoldableStyle.isWide(width, height)
     /**
      * Width of the App Library column in px, from the display size (Duo values as anchors, applies to every foldable):
      * unfolded from the App Library edge (47.1 % of the width) to 8 pt before the dock column centre (Duo 448 pt);
@@ -65,7 +65,12 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
     }
     private val colPt get() = columnWidth / density
     /** Side margin of the tiles: 65.5 pt for a 448 pt column, proportionally on narrower columns (min. 20 pt). */
-    val side get() = if (duo) px((DUO_LIB_SIDE * colPt / DUO_LIB_WIDTH).coerceIn(20f, DUO_LIB_SIDE)) else px(DesignTokens.libSide.value)
+    val side get() = if (duo) px((DUO_LIB_SIDE * colPt / DUO_LIB_WIDTH).coerceIn(20f, DUO_LIB_SIDE)) else px(DesignTokens.libSide.value) + wideInset
+    /**
+     * Duo style off on a large screen (unfolded foldable, tablet): keep the tiles at the largest phone's size in a centred
+     * column instead of stretching two tiles over the whole width. [ESTIMATED] no iPad recording to measure.
+     */
+    private val wideInset get() = if (duo) 0f else ((width - px(MAX_PHONE_LIB_WIDTH)) / 2f).coerceAtLeast(0f)
     /** Duo list/search field: column x values relative to the right column edge (measured at 448 pt). */
     val duoFieldRight get() = colPt - (DUO_LIB_WIDTH - 338f)
     val duoCloseX get() = colPt - (DUO_LIB_WIDTH - 375f)
@@ -83,7 +88,7 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
     val search: Rect
         get() {
             if (duo) return Rect(Offset(side, px(DUO_LIB_SEARCH_TOP)), Size(columnWidth - 2 * side, px(DUO_LIB_SEARCH_H)))
-            val s = px(DesignTokens.libSearchSide.value)
+            val s = px(DesignTokens.libSearchSide.value) + wideInset
             return Rect(Offset(s, px(DesignTokens.libSearchTop.value)), Size(width - 2 * s, px(DesignTokens.libSearchHeight.value)))
         }
 
@@ -115,6 +120,7 @@ class LibraryGeometry(private val density: Float, val width: Float, val height: 
     fun maxScroll(tiles: Int) = (contentHeight(tiles) - height).coerceAtLeast(0f)
 }
 
+private const val MAX_PHONE_LIB_WIDTH = 440f // the original's widest phone
 private const val DUO_LIB_WIDTH = 448f       // reference column width (Duo)
 private const val DUO_LIB_LEFT_SHARE = 0.4711f // = HomeGeometry DUO_SIDE_SHARE
 private const val DUO_LIB_DOCK_FROM_RIGHT = 47f

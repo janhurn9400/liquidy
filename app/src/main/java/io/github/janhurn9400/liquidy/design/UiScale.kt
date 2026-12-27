@@ -38,16 +38,25 @@ object UiScale {
      */
     private const val PHONE_WIDTH_PT = 402f
     private const val PHONE_HEIGHT_PT = 874f
+    /** Android's tablet limit: below it a screen counts as a phone. */
+    private const val TABLET_WIDTH_PT = 600f
+    /** Large screens: a window flatter than this can't hold the six rows and the dock at full size [ESTIMATED]. */
+    private const val MIN_FULL_SIZE_HEIGHT_PT = 780f
 
     fun compute(duo: Boolean, widthPx: Int, heightPx: Int, density: Float): Float {
         if (widthPx <= 0 || heightPx <= 0) return 1f
         if (!duo) {
-            val f = minOf(minOf(widthPx, heightPx) / density / PHONE_WIDTH_PT, maxOf(widthPx, heightPx) / density / PHONE_HEIGHT_PT)
+            val short = minOf(widthPx, heightPx) / density
+            // Large screen with Duo style off, window too flat for the phone layout (unfolded foldable in landscape
+            // ≈ 841 × 701 dp): the search pill lay over the last row
+            val tall = heightPx / density
+            if (short >= TABLET_WIDTH_PT && tall < MIN_FULL_SIZE_HEIGHT_PT) return (tall / PHONE_HEIGHT_PT).coerceAtLeast(MIN_FACTOR)
+            val f = minOf(short / PHONE_WIDTH_PT, maxOf(widthPx, heightPx) / density / PHONE_HEIGHT_PT)
             return if (f >= 1f - SAME_SIZE_TOLERANCE) 1f else f.coerceAtLeast(MIN_FACTOR)
         }
-        val landscape = widthPx > heightPx
-        val f = minOf(widthPx / density / (if (landscape) DUO_WIDTH_PT else DUO_FOLDED_WIDTH_PT),
-            heightPx / density / (if (landscape) DUO_HEIGHT_PT else DUO_FOLDED_HEIGHT_PT))
+        val unfolded = io.github.janhurn9400.liquidy.data.FoldableStyle.isWide(widthPx.toFloat(), heightPx.toFloat())
+        val f = minOf(widthPx / density / (if (unfolded) DUO_WIDTH_PT else DUO_FOLDED_WIDTH_PT),
+            heightPx / density / (if (unfolded) DUO_HEIGHT_PT else DUO_FOLDED_HEIGHT_PT))
         // The Duo itself and almost equally sized displays: unchanged
         return if (kotlin.math.abs(f - 1f) < SAME_SIZE_TOLERANCE) 1f else f.coerceIn(MIN_FACTOR, MAX_FACTOR)
     }
