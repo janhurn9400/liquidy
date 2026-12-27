@@ -176,7 +176,8 @@ fun LauncherSettingsSheet(model: HomeModel, onClose: () -> Unit) {
                 }
                 val back = !wide && selected != null
                 val btnModifier = if (duo) Modifier.offset { IntOffset(((screenW - DUO_COLUMN_FROM_RIGHT - 22f) * density).roundToInt(), ((DUO_BUTTON_Y - 22f) * density).roundToInt()) }
-                    else Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 16.dp)
+                    else Modifier.align(Alignment.TopEnd)
+                        .padding(top = maxOf(36.dp, WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 4.dp), end = 16.dp)
                 // No ×: you leave the settings like an app with the home gesture (or Back) — user 10-15
                 if (back) Box(btnModifier) { GlassBackButton(onClick = { selected = null }) }
             }
@@ -275,6 +276,13 @@ private fun HeaderCard(compact: Boolean) {
 
 // ── Sections ────────────────────────────────────────────────────────────────────────
 
+/** Top space of a detail page: below Android's status bar where it shows (folded, the titles ran into the clock). */
+@Composable
+private fun TopPad() {
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Spacer(Modifier.height(maxOf(TOP_PAD.dp, statusBar + 8.dp)))
+}
+
 @Composable
 private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolean) {
     val context = LocalContext.current
@@ -300,7 +308,7 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
 private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolean, openSub: (SubPage) -> Unit) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(TOP_PAD.dp))
+        if (c == Category.About) Spacer(Modifier.height(TOP_PAD.dp)) else TopPad()
         // About starts with a full-width banner: keep it below a hole-punch camera
         if (c == Category.About) {
             val cutout = androidx.compose.foundation.layout.WindowInsets.Companion.displayCutout.getTop(LocalDensity.current) / LocalDensity.current.density
@@ -1039,7 +1047,7 @@ private fun IconPackPage(backLabel: String, onBack: () -> Unit) {
     val chosen = io.github.janhurn9400.liquidy.data.IconPacks.selected
     val noRipple = remember { MutableInteractionSource() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(TOP_PAD.dp))
+        TopPad()
         Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(10.dp, 17.dp)) {
                 val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
@@ -1127,7 +1135,7 @@ private fun FontPage(backLabel: String, model: HomeModel, onBack: () -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(TOP_PAD.dp))
+        TopPad()
         Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(10.dp, 17.dp)) {
                 val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
@@ -1257,7 +1265,7 @@ private fun StatusOverAppsPage(backLabel: String, model: HomeModel, onBack: () -
     }
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         item {
-            Spacer(Modifier.height(TOP_PAD.dp))
+            TopPad()
             Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Canvas(Modifier.size(10.dp, 17.dp)) {
                     val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
@@ -1329,7 +1337,7 @@ private fun GlassPage(backLabel: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val noRipple = remember { MutableInteractionSource() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(TOP_PAD.dp))
+        TopPad()
         Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(10.dp, 17.dp)) {
                 val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
@@ -1425,7 +1433,7 @@ private fun ModulePage(backLabel: String, tick: Int, onBack: () -> Unit) {
     val active = remember(tick) { context.checkSelfPermission("android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED }
     fun view(url: String) = open(context, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(TOP_PAD.dp))
+        TopPad()
         Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(10.dp, 17.dp)) {
                 val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
@@ -1491,7 +1499,7 @@ private fun ReportPage(backLabel: String, onClose: () -> Unit, onBack: () -> Uni
     val intro = stringResource(R.string.settings_report_template)
     var copied by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(TOP_PAD.dp))
+        TopPad()
         Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(10.dp, 17.dp)) {
                 val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
