@@ -191,6 +191,10 @@ installs a small app that posts test notifications. More in [`ARCHITECTURE.md`](
 Built by [janhurn9400](https://github.com/janhurn9400) with AI pair programming (Claude). Early preview (0.x) — please
 report what you find.
 
+## Support
+
+Liquidy is free and open source. If you like it, you can [buy me a coffee](https://buymeacoffee.com/janhurn9400). It's entirely voluntary and unlocks nothing extra.
+
 ## License
 
 [GPL-3.0](LICENSE). Forks are welcome; anything built on this code and distributed must stay open source under the
