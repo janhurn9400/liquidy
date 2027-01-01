@@ -21,8 +21,8 @@ class HomeGeometry(
 
     private fun px(dp: Float) = dp * density
 
-    /** Unfolded = landscape → two pages side by side (Duo). */
-    val unfolded: Boolean get() = duo && width > height
+    /** Unfolded = wide or nearly square → two pages side by side (Duo). */
+    val unfolded: Boolean get() = duo && io.github.janhurn9400.liquidy.data.FoldableStyle.isWide(width, height)
 
     /** Width of a home page (paging step): unfolded 448 pt (two pages visible), otherwise screen width. */
     // ── Unfolded: everything derived from the display size (applies to every foldable) ─────────────────────────────

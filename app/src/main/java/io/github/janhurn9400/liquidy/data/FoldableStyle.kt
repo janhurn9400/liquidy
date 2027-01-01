@@ -20,6 +20,15 @@ object FoldableStyle {
     private var tabletPortrait by mutableStateOf(false)
     val duoStyle: Boolean get() = chosen && !tabletPortrait
 
+    /**
+     * Duo style: is this window an unfolded display (two pages side by side)? Not just "landscape": the inner screen of
+     * several foldables is nearly square and a little taller than wide (Pixel 9 Pro Fold 2076 × 2152 ≈ 0.96, Galaxy Z
+     * Fold6 1856 × 2160 ≈ 0.86), while folded displays are narrow (≤ 0.7, iPhone Duo outer 466 × 678 pt).
+     */
+    fun isWide(width: Float, height: Float): Boolean = width > height * WIDE_ASPECT
+
+    private const val WIDE_ASPECT = 0.75f
+
     /** Set by MainActivity on every size change. */
     fun updateWindow(c: Context, widthPx: Int, heightPx: Int) { tabletPortrait = isTablet(c) && heightPx > widthPx }
 

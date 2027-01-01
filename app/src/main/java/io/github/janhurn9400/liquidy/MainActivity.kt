@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
         // home task — otherwise a second instance runs with its own state and an empty card shows
         // in recent apps.
         if (redirectToHomeTask()) return
+        applyOrientation(resources.configuration)
         Tunables.init(this)
 
         // Pre-render icons at 1.5× size so larger T-ICON values in the debug panel stay sharp
@@ -468,7 +469,27 @@ class MainActivity : ComponentActivity() {
     private var statusHidden = false
     private var androidWidgets: io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost? = null
 
-    override fun onStart() { super.onStart(); runCatching { androidWidgets?.host?.startListening() } }
+    /**
+     * The manifest locks portrait, like the original's phone Home Screen. Large screens (tablet, unfolded foldable) rotate
+     * like the original's tablet. Android 16+ ignores the lock there anyway; this covers Android 13–15.
+     */
+    private fun applyOrientation(config: android.content.res.Configuration) {
+        val wanted = if (config.smallestScreenWidthDp >= 600) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (requestedOrientation != wanted) requestedOrientation = wanted
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOrientation(newConfig)
+        // folded, unfolded or rotated: the glass alignment of this display
+        io.github.janhurn9400.liquidy.glass.GlassAlign.load(this, systemWallpaperId)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        runCatching { androidWidgets?.host?.startListening() }
+    }
     override fun onStop() {
         super.onStop()
         runCatching { androidWidgets?.host?.stopListening() }
