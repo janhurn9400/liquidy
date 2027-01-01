@@ -315,6 +315,7 @@ class MainActivity : ComponentActivity() {
                         state = e,
                         onDone = { chosen, bitmap ->
                             val s = chosen.copy(userChosen = true)
+                            io.github.janhurn9400.liquidy.glass.WallpaperStore.chosenNow = true
                             // Take over the image immediately (no flash of the old one), copy the photo permanently into app storage
                             wallpaper = bitmap
                             renderedFor = s
@@ -598,8 +599,6 @@ class MainActivity : ComponentActivity() {
             if (svc != null && vol != null) {
                 val h = android.os.Handler(mainLooper); val t0 = android.os.SystemClock.uptimeMillis()
                 vol.onKey(svc, android.view.KeyEvent(t0, t0, android.view.KeyEvent.ACTION_DOWN, testVol, 0))
-                var n = 1; var t = 400L // Android's key repeat: after 400 ms, then every 50 ms
-                while (t < hold) { val r = n; h.postDelayed({ vol.onKey(svc, android.view.KeyEvent(t0, t0 + t, android.view.KeyEvent.ACTION_DOWN, testVol, r)) }, t); n++; t += 50 }
                 h.postDelayed({ vol.onKey(svc, android.view.KeyEvent(t0, t0 + hold, android.view.KeyEvent.ACTION_UP, testVol, 0)) }, maxOf(hold.toLong(), 80L))
             }
         }

@@ -132,6 +132,11 @@
         </service>
         <!-- In-app update: PackageInstaller result (confirmation dialog / outcome), see data/AppUpdater -->
         <receiver android:name=".data.InstallResultReceiver" android:exported="false" />
+        <receiver android:name=".data.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- Debug test: quick reply target for the Notification Center's test notification -->
         <receiver android:name=".data.TestNotifications" android:exported="false" />
         <!-- Bug report screen recording + the invisible step that opens the GitHub issue after stopping -->

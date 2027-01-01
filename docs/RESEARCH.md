@@ -513,6 +513,9 @@ Buttons on the iPhone's left edge; the bar sits beside them. Values in T-VOL / M
 - **Held button** [MEASURED]: a black crescent bulges ≈ 4 pt in from the screen edge at that button (up: 704–952 px,
   i.e. 0.32 × the bar's length above its centre, ≈ 83 pt long) and pushes the bar ≈ 6.3 pt inwards; in ≈ 3 frames,
   out again on release.
+- **Held button, repeat** [ANDROID]: one step on the press, then Android's key-repeat timing (by default after 400 ms,
+  every 50 ms). The recordings weren't fitted for the original's step rate. The plugin makes the repeats itself:
+  Android creates them after the accessibility key filter, so a filtered key arrives as one press and one release.
 - **Held at full / silent** [MEASURED 9.9–11.6 s]: the bar stretches that way while the button stays down — top
   758 → 672 px (+29 pt), bottom −5 pt, i.e. +24 pt longer, and thinner 22 → 12 px (4 pt); approaches over ≈ 1.2 s,
   springs back on release in ≈ 0.4 s.

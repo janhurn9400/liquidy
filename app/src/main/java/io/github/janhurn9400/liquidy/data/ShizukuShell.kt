@@ -64,7 +64,7 @@ object ShizukuShell {
         if (!ready) return false
         exec.execute {
             if (!ensure()) return@execute
-            runCatching { proc!!.outputStream.apply { write("$cmd >/dev/null 2>&1\n".toByteArray()); flush() } }
+            runCatching { proc!!.outputStream.apply { write("{ $cmd\n} >/dev/null 2>&1\n".toByteArray()); flush() } }
                 .onFailure { proc = null }
         }
         return true
@@ -82,6 +82,9 @@ object ShizukuShell {
         return proc != null
     }
 }
+
+/** [s] as one word for `sh`: for anything another app had a say in (component names), so it can't add commands. */
+fun shellQuote(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
 /**
  * Who may switch system settings for the Control Center: root (Magisk), else Shizuku, else nobody — then the

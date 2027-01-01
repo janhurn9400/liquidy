@@ -66,7 +66,13 @@ class PowerButtonService : AccessibilityService() {
             val app = c.applicationContext
             val wanted = app.getSharedPreferences("status_overlay", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.VolPlugin.ID)
-            if (!wanted || enabled(app)) return
+            if (!wanted) return
+            if (enabled(app)) {
+                // switched on but not running: a crash while an update was installing leaves it like that until it is
+                // switched off and on again. Wait first, at a normal start it connects a moment after the launcher.
+                if (instance == null && SecureSettings.granted(app)) main.postDelayed({ if (instance == null && enabled(app)) reconnect(app) }, RECONNECT_WAIT_MS)
+                return
+            }
             fun switchOn() {
                 val ours = "${app.packageName}/${PowerButtonService::class.java.name}"
                 val list = android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
@@ -77,13 +83,36 @@ class PowerButtonService : AccessibilityService() {
                     SecureSettings.putInt(app, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
                     android.util.Log.i("PowerButtonService", "switched back on via the secure-settings permission"); return
                 }
-                if (Privileged.run("settings put secure enabled_accessibility_services '$all'"))
+                if (Privileged.run("settings put secure enabled_accessibility_services ${shellQuote(all)}"))
                     Privileged.run("settings put secure accessibility_enabled 1")
                 android.util.Log.i("PowerButtonService", "switched back on via ${Privileged.via}")
             }
             ShizukuShell.refresh()
             if (SecureSettings.granted(app) || Privileged.via != Privileged.Via.None) switchOn()
             else RootShell.probe { ok -> if (ok) switchOn() } // Magisk answers a remembered "allow" without a prompt
+        }
+
+        private val main = android.os.Handler(android.os.Looper.getMainLooper())
+        private const val RECONNECT_WAIT_MS = 5000L
+        private const val RECONNECT_GAP_MS = 600L
+        @Volatile private var reconnecting = false
+
+        /** Takes our service out of Android's list and puts it back, so that Android binds it afresh. */
+        private fun reconnect(app: Context) {
+            if (reconnecting) return
+            val name = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            val list = android.provider.Settings.Secure.getString(app.contentResolver, name).orEmpty().split(':').filter { it.isNotBlank() }
+            val others = list.filterNot { it.startsWith("${app.packageName}/") && it.endsWith("PowerButtonService") }
+            reconnecting = true
+            if (!SecureSettings.putString(app, name, others.joinToString(":"))) { reconnecting = false; return }
+            main.postDelayed({
+                // read again: another app's service may have been switched meanwhile
+                val now = android.provider.Settings.Secure.getString(app.contentResolver, name).orEmpty().split(':').filter { it.isNotBlank() }
+                SecureSettings.putString(app, name, (now + "${app.packageName}/${PowerButtonService::class.java.name}").distinct().joinToString(":"))
+                SecureSettings.putInt(app, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                reconnecting = false
+                android.util.Log.i("PowerButtonService", "reconnected after it stopped running")
+            }, RECONNECT_GAP_MS)
         }
 
         /** The running service (overlays of plugins are added through it), null when it is off. */
